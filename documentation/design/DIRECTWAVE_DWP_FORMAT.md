@@ -38,8 +38,8 @@ Mostly opaque global settings, copied verbatim by the creator. Known/derived fie
 | 0x04   | u32     | 38                | version (38 = FL Studio 20.x specimen, 37 = FL Studio Mobile factory files) |
 | 0x08   | u32     | 6                 | unknown                  |
 | 0x0C   | u32     | 16                | unknown                  |
-| 0x24   | u32     | 1                 | unknown (program count?) |
-| 0x28   | u32     | 47259             | **file size − 48** (verified in all seven specimens); patched by the creator |
+| 0x24   | u32     | 1                 | tag of the program block (0x0001), see *Banks (DWB)* |
+| 0x28   | u32     | 47259             | **file size − 48** (verified in all seven specimens); patched by the creator. It is the payload length of the program block. |
 | 0x30   | u32     | 100               | unknown (a volume?)      |
 | 0x34   | u32     | 30                | unknown                  |
 | 0x42   | f32     | 1.0               | unknown, probably the master volume (1.0 in five factory files, 0.83/0.45 elsewhere) |
@@ -213,6 +213,35 @@ export and FLM zip imports) is a single `<Name>` folder containing both `<Name>.
 the WAV files. The detector therefore looks for each sample (last path component of tag
 0x01F6) next to the .dwp file, then in a `<dwp base name>` sub-folder, then in a sub-folder
 named like the second-to-last component of the stored path.
+
+### How DirectWave resolves the sample path (tested)
+
+Eight generated programs, identical apart from the sample path block 0x01F6 and the location
+of their WAV files, were loaded into FL Studio Desktop (Windows) from `C:\DirectWaveTest`. All
+of them loaded without an error message, but only these played:
+
+| 0x01F6 | WAV files | plays |
+|--------|-----------|-------|
+| (monolithic control, FLAC embedded) | - | yes |
+| `D:\<Name>\<sample>.wav` (drive and folder do not exist) | `<Name>\` next to the .dwp | yes |
+| `<Name>\<sample>.wav` (relative) | `<Name>\` next to the .dwp | yes |
+| `C:\DirectWaveTest\<Name>\<sample>.wav` (the real path) | `<Name>\` next to the .dwp | yes |
+| like the previous one, but 66151 frames (not a multiple of 512) | `<Name>\` next to the .dwp | yes |
+| `<sample>.wav` (file name only) | `<Name>\` next to the .dwp | no |
+| `<sample>.wav` (file name only) | next to the .dwp | no |
+| empty (only the sample name 0x01F5) | `<Name>\` next to the .dwp | no |
+
+DirectWave therefore resolves a sample from the **last two components** of the stored path - the
+folder and the file name - relative to the folder of the .dwp file; the drive and the folders
+above are ignored, and a path without a folder component is not found (not even next to the
+.dwp). The sample name block 0x01F5 is not used to find the file. The block rule for embedded
+audio (see below) does not apply to WAV files, which can have any length.
+
+The creator writes non-monolithic programs accordingly: the WAV files go into a `<Name>` folder
+next to `<Name>.dwp` and 0x01F6 is `D:\<Name>\<sample>.wav`, so no path of the converting
+machine ends up in the file. The WAV files keep the resolution of the source and the field at
+offset 36 of the audio format block is set to it; 16 and 32 bit are what real programs carry,
+24 bit is not yet verified. How FL Studio on macOS treats the backslashes is not known.
 
 ## Monolithic files
 
@@ -618,12 +647,93 @@ behavior is baked into their audio to calibrate the measurement. The plug-in wra
 own parameter list is *not* a way to read the values: it shows the channel settings of FL
 Studio, not the 47 DirectWave parameters.
 
+## Banks (DWB)
+
+Decoded from one specimen: *The Boyfriend Soundfont (by NyxTheShield).dwb* (version 0x26, 8
+programs on the MIDI channels 1-8), which comes with the DWP of its first program.
+
+The first 0x24 bytes of a program file are a header which banks share - they are byte-identical
+apart from the magic (`DwPr` / `DwBk`). In a program file the header is followed by exactly one
+block: the fields at 0x24 and 0x28 of the preamble table are the tag (0x0001) and the payload
+length of that **program block**, whose payload is the rest of the file. A bank is the same header
+followed by:
+
+| tag    | count | length | content |
+|-------:|------:|-------:|---------|
+| 0x0206 | 1     | 7      | bank settings, `01 00 00 00 00 00 01` in the specimen, meaning unknown |
+| 0x0005 | 16    | 628    | one block per MIDI channel, see below |
+| 0x0001 | 128   | var    | one program block per program slot |
+
+The payload of a program block is the content of a DWP file from offset 0x30 on (the remainder of
+the preamble and the program blocks), so a field at offset X of a DWP is at X - 0x30 in the slot
+(e.g. the sample count at 0x1A). Program 0 of the specimen is identical to the shipped DWP in all
+144 blocks apart from the path block 0x0067, which in the bank points to a temporary file
+(`...\Temp\Image-Line\DirectWave\temp_conv0000.dwp`). The field at slot offset 0x0C (DWP 0x3C)
+is the index of the slot. Slots without a program still carry the complete block structure: the
+slots 8-15 of the specimen have the name but no sample container, the slots 16-127 the name `---`
+and an empty path. All programs of the specimen have the same name (the 31 character truncated
+name of the DWP they were loaded from).
+
+The detector reads a program by putting the header with the magic `DwPr` and the 12 byte header
+of the program block in front of the payload, which gives the bytes of the DWP file of that
+program, and parses it like a DWP.
+
+The creator writes a bank the other way round: the header and the bank settings block are copied
+from the specimen, the channel blocks from its unused channel 8 (with the MIDI channel, the
+program slot, the volume and the panning patched) and each program block carries a DWP created as
+for a single program minus its first 48 bytes, with the slot index patched at 0x0C. An empty slot
+is a DWP with the name `---`, an empty path and no sample container. Built from the slots of the
+specimen, this layout reproduces the specimen except for the playing state in the channel blocks
+(offsets 4 and 548-555), and the empty slot written by the creator is byte-identical to the
+specimen's slots 16-127. Like DirectWave, the creator assigns the program slot of a channel to
+the channel's number. DirectWave also accepts FLAC (0x0206) sample data in banks, which the
+creator writes, although the specimen only uses PCM: a test bank with a FLAC and a PCM version of
+the same program played both.
+
+### Channel block (0x0005, 628 bytes)
+
+DirectWave shows these parameters per channel: instrument (= program slot), output, pitch-bend
+range (-999..+999, default +200), pitch-bend position (0..1, default 0.5 = center), modwheel
+position (0..1), volume, panning (0..1, default 0.5 = center), expression (0..1), mute and solo.
+The fields were located with probe banks which changed one candidate field per channel:
+
+| offset | type | specimen                             | meaning |
+|-------:|------|--------------------------------------|---------|
+| 0      | u32  | 0..15                                | MIDI channel |
+| 4      | u32  | 79, 89, 72, 60, 78, 78, 89, 64, 60...| probably the last played note (60 on the unused channels), state |
+| 520    | u32  | 0..15                                | instrument: the program slot which the channel plays |
+| 524    | u8   | 0                                    | **mute** (any value other than 0, tested 1-0x80) |
+| 525    | u8   | 0                                    | **solo** (any value other than 0, tested 1 and 2) |
+| 526-527| u8   | 0                                    | no visible effect |
+| 532    | s32  | 200                                  | **pitch-bend range** in cents, signed (+123 and -50 tested) |
+| 548    | f32  | tiny values or +inf (twice)          | state, not used |
+| 564    | f32  | 0                                    | **pitch-bend position**, -1..1 with 0 = center (0.2 shows a positive bend) |
+| 568    | f32  | 0                                    | **modwheel position** |
+| 572    | f32  | 0.7874 (= 100/127)                   | **volume**, displayed as 0..1 |
+| 576    | f32  | 0.5                                  | **panning** (0.5 = center) |
+| 580    | f32  | 1.0                                  | **expression** |
+
+All other bytes are 0. Writing values into 528, 536-560 and 584-620 had no visible effect; the
+output is not identified since FL Studio offers only one output for DirectWave. The detector
+reads the volume, multiplied by the expression, as a MIDI channel volume relative to its default
+of 100/127 (40 * log10, the curve of the General MIDI recommendation). DirectWave displays the
+raw value (0.787 and 0.5), so the curve is an assumption. A program has no pitch-bend range of its
+own (pitch bend only appears as a source of the modulation matrix), therefore the range of the
+channel is applied to all zones of the program it plays; when writing, the range of the first zone
+is set on the channel. The pitch-bend and modwheel positions are playing state and not converted.
+
+### Sample data
+
+All 92 sample containers of the specimen carry their audio as uncompressed PCM (0x0205) - also a
+version 0x26 file, so the PCM variant is not only written by older versions. The PCM blocks have
+exactly `(frameCount + 512) * bytesPerSample * channels` bytes in 16 bit as well as 32 bit, mono
+and stereo, 44.1 and 48 kHz.
+
 ## Not yet decoded
 
 * The LFO block layout and the source/target enums of the modulation matrix.
 * Trigger groups (round-robin/random cycles) and their location in the opaque bytes.
-* The structure of .dwb banks — no specimens. The file-name fall-back of the detector
-  (see below) covers non-monolithic .dwb exports.
+* The bank settings block (0x0206) and most of the channel blocks (0x0005) of a bank.
 
 ## Detector fall-back: sampled/Automap file names
 

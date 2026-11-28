@@ -18,6 +18,50 @@ public class DirectWaveTag
 {
     /** The magic bytes at the start of a DWP file. */
     protected static final byte []  MAGIC                   = "DwPr".getBytes ();
+    /** The magic bytes at the start of a DWB file (a bank of programs). */
+    protected static final byte []  BANK_MAGIC              = "DwBk".getBytes ();
+
+    /**
+     * The length of the file header which is shared by programs and banks. It is followed by the
+     * blocks of the file: a program file contains one program block, a bank file the bank settings,
+     * the 16 channel blocks and the 128 program blocks.
+     */
+    public static final int         HEADER_SIZE             = 0x24;
+    /**
+     * The tag of a program block. Its payload is the content of a DWP file starting at offset 0x30,
+     * i.e. the remainder of the preamble followed by the program blocks.
+     */
+    public static final int         TAG_PROGRAM             = 0x0001;
+    /** The tag of the bank settings block. */
+    public static final int         TAG_BANK_SETTINGS       = 0x0206;
+    /** The tag of the 16 channel blocks of a bank. */
+    public static final int         TAG_BANK_CHANNEL        = 0x0005;
+    /** The number of MIDI channels of a bank. */
+    public static final int         NUMBER_OF_CHANNELS      = 16;
+    /** The offset of the index of the program slot in the payload of a program block. */
+    public static final int         PROGRAM_SLOT_OFFSET     = 0x0C;
+    /** The name of an empty program slot. */
+    public static final String      EMPTY_PROGRAM_NAME      = "---";
+    /** The offset of the index of the program slot played by the channel in a channel block. */
+    public static final int         CHANNEL_PROGRAM_OFFSET  = 520;
+    /** The offset of the mute flag of the channel (byte, not 0 = muted) in a channel block. */
+    public static final int         CHANNEL_MUTE_OFFSET     = 524;
+    /** The offset of the solo flag of the channel (byte, not 0 = soloed) in a channel block. */
+    public static final int         CHANNEL_SOLO_OFFSET     = 525;
+    /** The offset of the pitch-bend range in cents (signed int, -999..999) in a channel block. */
+    public static final int         CHANNEL_PB_RANGE_OFFSET = 532;
+    /** The offset of the volume of the channel (float, 0..1) in a channel block. */
+    public static final int         CHANNEL_VOLUME_OFFSET   = 572;
+    /** The offset of the panning of the channel (float, 0..1, 0.5 is center) in a channel block. */
+    public static final int         CHANNEL_PANNING_OFFSET  = 576;
+    /** The offset of the expression of the channel (float, 0..1, default 1) in a channel block. */
+    public static final int         CHANNEL_EXPRESS_OFFSET  = 580;
+    /** The limit of the pitch-bend range of a channel in cents. */
+    public static final int         CHANNEL_PB_RANGE_MAX    = 999;
+    /** The default pitch-bend range of a channel in cents. */
+    public static final int         DEFAULT_PB_RANGE        = 200;
+    /** The default volume of a channel, which is the MIDI channel volume 100 of 127. */
+    public static final double      CHANNEL_DEFAULT_VOLUME  = 100.0 / 127.0;
 
     /** The length of the fixed header before the block stream starts (versions 0x25 and 0x26). */
     public static final int         PREAMBLE_SIZE           = 0x5A;
@@ -28,7 +72,8 @@ public class DirectWaveTag
 
     /**
      * The offset of the size field in the preamble. It contains the file size minus 48 (= the size
-     * of everything following the first 48 bytes).
+     * of everything following the first 48 bytes), which is the payload length of the program block
+     * that starts at {@link #HEADER_SIZE}.
      */
     public static final int         PREAMBLE_SIZE_OFFSET    = 0x28;
 
@@ -379,6 +424,22 @@ public class DirectWaveTag
      * factory files.
      */
     protected static final byte []  TEMPLATE_CONTAINER      = HEX.parseHex ("f40100001900000000000000190c1a007f000000000000803f0000003f0000000000020000f50100000e000000000000004c656164202d20416c6f6e652030f60100002400000000000000473a5c355c4c656164202d20416c6f6e655c4c656164202d20416c6f6e6520302e776176f70100002800000000000000006c050000000000020000004000000000442c4702000000a3100400486b05000000000020000000f801000008000000000000000000003f00006400f90100000e000000000000000000000000000000000000000000fa01000030000000000000000000000000000000000000000000803f0000000000000000000000000000000000000000000000000000000000000000fb01000014000000000000000000000050237e3f000000000000000000000000fb01000014000000000000000000000000000000000000000000000000000000fc01000002000000000000000000fd0100001000000000000000c976be3dae47a13ef8fb7d3f295c0f3ffe0100000900000000000000000000000000000000ff01000009000000000000000000000000000000000002000009000000000000000000000000000000000102000009000000000000000000000000000000000202000010000000000000000000000000000000f8fb7d3f6f15d53e0202000010000000000000000000000000000000f8fb7d3f6f15d53e030200001400000000000000020000006e12833a000000000000000000000000030200001400000000000000020000006e12833a000000000000000000000000040200000800000000000000020002000000003f040200000800000000000000040001002549123f04020000080000000000000000000000000000000402000008000000000000000000000000000000040200000800000000000000000000000000000004020000080000000000000000000000000000000402000008000000000000000000000000000000040200000800000000000000000000000000000004020000080000000000000000000000000000000402000008000000000000000000000000000000040200000800000000000000000000000000000004020000080000000000000000000000000000000402000008000000000000000000000000000000040200000800000000000000000000000000000004020000080000000000000000000000000000000402000008000000000000000000000000000000040000000000000000000000");
+
+    /**
+     * The header of a bank, taken from a DWB file written by DirectWave (version 0x26). Apart from
+     * the magic it is identical to the header of the DWP file shipped with it.
+     */
+    protected static final byte []  TEMPLATE_BANK_HEADER    = HEX.parseHex ("4477426b2600000006000000100000000000000013000000000000000000000000000000");
+
+    /** The payload of the bank settings block (meaning unknown), taken from the same bank. */
+    protected static final byte []  TEMPLATE_BANK_SETTINGS  = HEX.parseHex ("01000000000001");
+
+    /**
+     * The payload of a channel block, taken from an unused channel of the same bank. The MIDI
+     * channel (offset 0) and the program slot ({@link #CHANNEL_PROGRAM_OFFSET}) are zeroed, the
+     * volume and panning contain the defaults (100/127 and center) and need to be patched.
+     */
+    protected static final byte []  TEMPLATE_BANK_CHANNEL   = HEX.parseHex ("000000003c0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000c80000000000000000000000000000000000000000000000000000000000000000000000000000002693493f0000003f0000803f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000");
 
 
     /**

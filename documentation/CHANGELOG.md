@@ -2,7 +2,7 @@
 
 ## 21.1.0 (work-in-progress)
 
-* New: Destinations whose samplers support it can store the samples in other audio file formats than WAV (option 'Sample Files - Audio file format', CLI: <prefix>SampleFileFormat): AIFF and FLAC for Ableton Sampler, DecentSampler, SFZ, TAL-Sampler and TX16Wx; AIFF for Elektron Tonverk, NI Maschine and Synthstrom Deluge.
+* New: Destinations whose samplers support it can store the samples in other audio file formats than WAV: AIFF and FLAC for Ableton Sampler, DecentSampler, SFZ, TAL-Sampler and TX16Wx; AIFF for Elektron Tonverk, NI Maschine and Synthstrom Deluge.
 * New: The abbreviation SFX is recognized as a category tag at the start of a name (FX).
 * Performances
   * New: Instruments in performances have a mute and solo state.
@@ -37,6 +37,10 @@
 * Elektron Tonverk Preset
   * New: Option to remove a category tag at the start of the preset name, e.g. 'PAD Poly800 Better Than a 106' is written as 'Poly800 Better Than a 106', since the display of the Tonverk shows only the start of a long name. The tag is removed only if it is written in upper case and still sets the category and the tags of the preset.
   * New: Option to number the presets like the factory presets, starting with a given number, e.g. '176 Poly800 Better Than a 106'. Since the preset folder of the Tonverk has no sub-folders, this keeps the presets of a library together.
+* FL Studio DirectWave
+  * New: Performances are written as DWB banks: each instrument becomes the program of its MIDI channel, which plays it with the volume, panning, mute, solo and pitch-bend range of the instrument.
+  * New: DWB banks are read from their binary structure (previously, only banks with separate WAV files could be read from the names of the sample files). Each program of the bank becomes a multi-sample; as a performance source, each MIDI channel which plays a program becomes an instrument with its MIDI channel, volume, panning, mute and solo, and the pitch-bend range of the channel is applied to the zones.
+  * New: Option 'Monolithic file' (enabled by default, CLI: `-p DirectWaveMonolithic=0` to disable). If disabled, the samples are not embedded into the DWP file but written as WAV files with the resolution of the source into a folder named like the program next to the DWP file, which is how DirectWave stores a program when its 'Monolithic file' option is disabled.
 * ISO/IMG file
   * New: Performances can be read from E-mu EOS (multimaps) and Roland S-7xx images.
 * Kontakt

@@ -19,9 +19,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
+import de.mossgrabers.convertwithmoss.core.IInstrumentSource;
 import de.mossgrabers.convertwithmoss.core.IMultisampleSource;
 import de.mossgrabers.convertwithmoss.core.INotifier;
+import de.mossgrabers.convertwithmoss.core.IPerformanceSource;
 import de.mossgrabers.convertwithmoss.core.detector.AbstractDetector;
+import de.mossgrabers.convertwithmoss.core.detector.DefaultInstrumentSource;
+import de.mossgrabers.convertwithmoss.core.detector.DefaultPerformanceSource;
 import de.mossgrabers.convertwithmoss.core.model.IEnvelope;
 import de.mossgrabers.convertwithmoss.core.model.IEnvelopeModulator;
 import de.mossgrabers.convertwithmoss.core.model.IFilter;
@@ -54,15 +58,28 @@ import de.mossgrabers.tools.FileUtils;
 
 /**
  * Detects recursively DirectWave program files in folders. Files must end with <i>.dwp</i> or
- * <i>.dwb</i>. Programs saved with the 'Monolithic file' option disabled are read from the binary
- * block structure; for files which do not follow that structure (e.g. banks) the mapping is
- * reconstructed from the names of the WAV files which DirectWave writes when sampling a plugin (see
- * DIRECTWAVE_DWP_FORMAT.md in the design documentation).
+ * <i>.dwb</i>. Programs are read from their binary block structure. A bank (DWB) contains up to 128
+ * programs in the same structure: when reading presets, every program of the bank which has samples
+ * becomes a multi-sample; when reading performances, the bank becomes a performance with one
+ * instrument per MIDI channel which plays a program. For files which do not follow that structure
+ * the mapping is reconstructed from the names of the WAV files which DirectWave writes when
+ * sampling a plugin (see DIRECTWAVE_DWP_FORMAT.md in the design documentation).
  *
  * @author Jürgen Moßgraber
  */
 public class DirectWaveDetector extends AbstractDetector<MetadataSettingsUI>
 {
+    private static final String [] ENDINGS_PRESET       =
+    {
+        ".dwp",
+        ".dwb"
+    };
+
+    private static final String [] ENDINGS_PERFORMANCES =
+    {
+        ".dwb"
+    };
+
     private static final Map<Integer, LfoWaveform> LFO_WAVEFORMS = new HashMap<> ();
     static
     {
@@ -93,7 +110,23 @@ public class DirectWaveDetector extends AbstractDetector<MetadataSettingsUI>
      */
     public DirectWaveDetector (final INotifier notifier)
     {
-        super ("FL Studio DirectWave", "DirectWave", notifier, new MetadataSettingsUI ("DirectWave"), ".dwp", ".dwb");
+        super ("FL Studio DirectWave", "DirectWave", notifier, new MetadataSettingsUI ("DirectWave"), ENDINGS_PRESET);
+    }
+
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean supportsPerformances ()
+    {
+        return true;
+    }
+
+
+    /** {@inheritDoc} */
+    @Override
+    protected void configureFileEndings (final boolean detectPerformances)
+    {
+        this.fileEndings = detectPerformances ? ENDINGS_PERFORMANCES : ENDINGS_PRESET;
     }
 
 
@@ -107,15 +140,22 @@ public class DirectWaveDetector extends AbstractDetector<MetadataSettingsUI>
         try
         {
             final byte [] content = Files.readAllBytes (file.toPath ());
-            if (content.length >= DirectWaveTag.PREAMBLE_MAX_SIZE + 12 && Arrays.equals (content, 0, DirectWaveTag.MAGIC.length, DirectWaveTag.MAGIC, 0, DirectWaveTag.MAGIC.length))
+            if (hasMagic (content, DirectWaveTag.MAGIC))
             {
                 final Optional<List<DirectWaveChunk>> chunks = parseBlockStream (content);
                 if (chunks.isPresent ())
                     return this.parseChunks (file, chunks.get (), content[DirectWaveTag.PREAMBLE_VERSION_OFFSET] & 0xFF);
             }
 
-            // No parseable DWP structure (e.g. a bank): reconstruct the mapping from the names
-            // of the sample files
+            if (hasMagic (content, DirectWaveTag.BANK_MAGIC))
+            {
+                final Optional<DirectWaveBank> bank = DirectWaveBank.parse (content);
+                if (bank.isPresent ())
+                    return this.readBankPrograms (file, bank.get ());
+            }
+
+            // No parseable DWP structure: reconstruct the mapping from the names of the sample
+            // files
             return this.parseFromFileNames (file);
         }
         catch (final IOException ex)
@@ -123,6 +163,255 @@ public class DirectWaveDetector extends AbstractDetector<MetadataSettingsUI>
             this.notifier.logError ("IDS_NOTIFY_ERR_LOAD_FILE", ex);
             return Collections.emptyList ();
         }
+    }
+
+
+    /** {@inheritDoc} */
+    @Override
+    protected List<IPerformanceSource> readPerformanceFile (final File file)
+    {
+        if (this.waitForDelivery ())
+            return Collections.emptyList ();
+
+        try
+        {
+            final byte [] content = Files.readAllBytes (file.toPath ());
+            final Optional<DirectWaveBank> bankOpt = hasMagic (content, DirectWaveTag.BANK_MAGIC) ? DirectWaveBank.parse (content) : Optional.empty ();
+            if (bankOpt.isEmpty ())
+            {
+                this.notifier.logError ("IDS_DWB_NOT_A_BANK", file.getAbsolutePath ());
+                return Collections.emptyList ();
+            }
+
+            final DirectWaveBank bank = bankOpt.get ();
+            final List<String> programNames = this.createProgramNames (file, bank);
+            this.notifier.log ("IDS_DWB_PROGRAMS", Integer.toString (countPrograms (programNames)));
+
+            final IPerformanceSource performanceSource = new DefaultPerformanceSource ();
+            performanceSource.setName (FileUtils.getNameWithoutType (file));
+
+            for (final DirectWaveBank.Channel channel: bank.getChannels ())
+            {
+                if (this.waitForDelivery ())
+                    break;
+
+                final int slot = channel.program ();
+                if (slot < 0 || slot >= programNames.size () || programNames.get (slot) == null)
+                    continue;
+
+                // Every instrument gets its own multi-sample, since several channels can play the
+                // same program
+                final Optional<IMultisampleSource> multisampleSource = this.readBankProgram (file, bank, slot, programNames.get (slot), Optional.of (Integer.valueOf (channel.pitchBendRange ())));
+                if (multisampleSource.isEmpty ())
+                    continue;
+
+                final IInstrumentSource instrumentSource = new DefaultInstrumentSource (multisampleSource.get (), channel.midiChannel ());
+                instrumentSource.setName (programNames.get (slot));
+                instrumentSource.setMute (channel.isMuted ());
+                instrumentSource.setSolo (channel.isSoloed ());
+                // The expression scales the volume like the MIDI expression controller does
+                final double volume = channel.volume () * channel.expression ();
+                if (volume <= 0)
+                    instrumentSource.setMute (true);
+                else
+                {
+                    final double gain = volumeToDb (volume);
+                    if (gain != 0)
+                        instrumentSource.setGain (gain);
+                }
+                final double panning = Math.clamp ((channel.panning () - 0.5) * 2.0, -1.0, 1.0);
+                if (panning != 0)
+                    instrumentSource.setPanning (panning);
+                performanceSource.addInstrument (instrumentSource);
+            }
+
+            if (performanceSource.getInstruments ().isEmpty ())
+            {
+                this.notifier.logError ("IDS_DWB_NO_PROGRAMS");
+                return Collections.emptyList ();
+            }
+            return Collections.singletonList (performanceSource);
+        }
+        catch (final IOException ex)
+        {
+            this.notifier.logError ("IDS_NOTIFY_ERR_LOAD_FILE", ex);
+            return Collections.emptyList ();
+        }
+    }
+
+
+    /**
+     * Read all programs of a bank which contain samples.
+     *
+     * @param file The DWB file
+     * @param bank The parsed bank
+     * @return The multi-sample sources, one per program which contains samples
+     * @throws IOException Could not read the sample files
+     */
+    private List<IMultisampleSource> readBankPrograms (final File file, final DirectWaveBank bank) throws IOException
+    {
+        final List<String> programNames = this.createProgramNames (file, bank);
+        this.notifier.log ("IDS_DWB_PROGRAMS", Integer.toString (countPrograms (programNames)));
+
+        final List<IMultisampleSource> result = new ArrayList<> ();
+        for (int slot = 0; slot < programNames.size (); slot++)
+        {
+            if (this.waitForDelivery ())
+                break;
+            if (programNames.get (slot) != null)
+                this.readBankProgram (file, bank, slot, programNames.get (slot), bank.getPitchBendRange (slot)).ifPresent (result::add);
+        }
+
+        if (result.isEmpty ())
+            this.notifier.logError ("IDS_DWB_NO_PROGRAMS");
+        return result;
+    }
+
+
+    /**
+     * Read one program of a bank.
+     *
+     * @param file The DWB file
+     * @param bank The parsed bank
+     * @param slot The index of the program slot
+     * @param name The name to use for the program
+     * @param pitchBendRange The pitch-bend range in cents of the channel which plays the program,
+     *            empty if no channel plays it
+     * @return The multi-sample source if the program could be read
+     * @throws IOException Could not read the sample files
+     */
+    private Optional<IMultisampleSource> readBankProgram (final File file, final DirectWaveBank bank, final int slot, final String name, final Optional<Integer> pitchBendRange) throws IOException
+    {
+        final Optional<List<DirectWaveChunk>> chunks = bank.getProgramChunks (slot);
+        if (chunks.isEmpty ())
+            return Optional.empty ();
+
+        final List<IMultisampleSource> multisampleSources = this.parseChunks (file, chunks.get (), bank.getVersion ());
+        if (multisampleSources.isEmpty ())
+            return Optional.empty ();
+
+        final IMultisampleSource multisampleSource = multisampleSources.get (0);
+        multisampleSource.setName (name);
+
+        // A program has no pitch-bend range of its own, it is a setting of the channel
+        if (pitchBendRange.isPresent ())
+        {
+            final int cents = pitchBendRange.get ().intValue ();
+            for (final IGroup group: multisampleSource.getGroups ())
+                for (final ISampleZone zone: group.getSampleZones ())
+                {
+                    zone.setBendUp (cents);
+                    zone.setBendDown (-cents);
+                }
+        }
+        return Optional.of (multisampleSource);
+    }
+
+
+    /**
+     * Create the names of the programs of a bank. Since DirectWave stores the name of the DWP file
+     * from which a program was loaded, all programs of a bank built from the same file have the
+     * same name. Such names get the number of their program slot appended to keep them apart.
+     *
+     * @param file The DWB file
+     * @param bank The parsed bank
+     * @return The names indexed by the program slot, null for slots without samples
+     */
+    private List<String> createProgramNames (final File file, final DirectWaveBank bank)
+    {
+        final String bankName = FileUtils.getNameWithoutType (file);
+        final List<String> names = new ArrayList<> ();
+        final Map<String, Integer> nameCounts = new HashMap<> ();
+        for (int slot = 0; slot < DirectWaveBank.NUMBER_OF_PROGRAMS; slot++)
+        {
+            final Optional<List<DirectWaveChunk>> chunks = bank.getProgramChunks (slot);
+            if (chunks.isEmpty () || !hasSampleContainers (chunks.get ()))
+            {
+                names.add (null);
+                continue;
+            }
+
+            String name = bankName;
+            for (final DirectWaveChunk chunk: chunks.get ())
+                if (chunk.getTag () == DirectWaveTag.TAG_INSTRUMENT_NAME)
+                {
+                    final String instrumentName = chunk.getPayloadAsText ().trim ();
+                    if (!instrumentName.isEmpty ())
+                        name = instrumentName;
+                    break;
+                }
+            names.add (name);
+            nameCounts.merge (name, Integer.valueOf (1), (a, b) -> Integer.valueOf (a.intValue () + b.intValue ()));
+        }
+
+        for (int slot = 0; slot < names.size (); slot++)
+        {
+            final String name = names.get (slot);
+            if (name != null && nameCounts.get (name).intValue () > 1)
+                names.set (slot, String.format ("%s %03d", name, Integer.valueOf (slot + 1)));
+        }
+        return names;
+    }
+
+
+    /**
+     * Count the program slots which contain samples.
+     *
+     * @param programNames The program names indexed by slot, null for slots without samples
+     * @return The number of programs
+     */
+    private static int countPrograms (final List<String> programNames)
+    {
+        int count = 0;
+        for (final String name: programNames)
+            if (name != null)
+                count++;
+        return count;
+    }
+
+
+    /**
+     * Check if the block stream of a program contains at least one sample container.
+     *
+     * @param chunks The top level chunks of the program
+     * @return True if there is a sample container
+     */
+    private static boolean hasSampleContainers (final List<DirectWaveChunk> chunks)
+    {
+        for (final DirectWaveChunk chunk: chunks)
+            if (chunk.getTag () == DirectWaveTag.TAG_SAMPLE_CONTAINER)
+                return true;
+        return false;
+    }
+
+
+    /**
+     * Convert the volume of a bank channel to a gain relative to the default channel volume. The
+     * channel volume mirrors the MIDI channel volume (the default is 100 of 127), therefore the
+     * curve of the General MIDI recommendation (40 * log10) is applied.
+     *
+     * @param volume The volume in the range of (0..1]
+     * @return The gain in dB, 0 for the default volume
+     */
+    private static double volumeToDb (final double volume)
+    {
+        final double gain = 40.0 * Math.log10 (volume / DirectWaveTag.CHANNEL_DEFAULT_VOLUME);
+        // Values within a hundredth dB are the default
+        return Math.abs (gain) < 0.01 ? 0 : gain;
+    }
+
+
+    /**
+     * Check if the content starts with the given magic bytes and is long enough to contain a
+     * preamble.
+     *
+     * @param content The content of the file
+     * @param magic The magic bytes
+     * @return True if the content starts with the magic bytes
+     */
+    private static boolean hasMagic (final byte [] content, final byte [] magic)
+    {
+        return content.length >= DirectWaveTag.PREAMBLE_MAX_SIZE + 12 && Arrays.equals (content, 0, magic.length, magic, 0, magic.length);
     }
 
 
@@ -135,7 +424,7 @@ public class DirectWaveDetector extends AbstractDetector<MetadataSettingsUI>
      * @param content The content of the DWP file
      * @return The parsed top level chunks or null if the file has no valid block stream
      */
-    private static Optional<List<DirectWaveChunk>> parseBlockStream (final byte [] content)
+    static Optional<List<DirectWaveChunk>> parseBlockStream (final byte [] content)
     {
         for (int offset = DirectWaveTag.PREAMBLE_MIN_SIZE; offset <= DirectWaveTag.PREAMBLE_MAX_SIZE; offset++)
             if (DirectWaveChunk.readIntLE (content, offset) == DirectWaveTag.TAG_INSTRUMENT_NAME)
