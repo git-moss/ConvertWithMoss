@@ -307,8 +307,8 @@ public class Emulator4Creator extends AbstractCreator<Emulator4CreatorUI>
 
 
     /**
-     * Convert the gain of an instrument to the volume of a multimap channel. The volume curve of the
-     * channel is not known, the MIDI volume curve of 40 * log10 (volume / 127) dB is assumed.
+     * Convert the gain of an instrument to the volume of a multimap channel. The volume curve of
+     * the channel is not known, the MIDI volume curve of 40 * log10 (volume / 127) dB is assumed.
      *
      * @param gain The gain in dB
      * @return The volume in the range of 0 to 127
@@ -360,8 +360,8 @@ public class Emulator4Creator extends AbstractCreator<Emulator4CreatorUI>
     /**
      * Create the EMSt master setup chunk from the default one. It contains the name of the
      * multisetup and one 32 byte record per MIDI channel which repeats the preset, volume and
-     * panning of the multimap, followed by the pitch (signed 16 bit), the modulation (0-127) and the
-     * submix. Pitch, modulation and submix keep their defaults (0, 0 and voice).
+     * panning of the multimap, followed by the pitch (signed 16 bit), the modulation (0-127) and
+     * the submix. Pitch, modulation and submix keep their defaults (0, 0 and voice).
      *
      * @param name The name of the multisetup, null to keep the default name
      * @param channelPresets The index of the preset for each channel, -1 if no preset is assigned

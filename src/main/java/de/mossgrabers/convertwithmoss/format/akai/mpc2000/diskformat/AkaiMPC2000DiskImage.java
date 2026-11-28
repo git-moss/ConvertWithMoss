@@ -26,6 +26,8 @@ import de.mossgrabers.tools.ui.Functions;
  */
 public class AkaiMPC2000DiskImage
 {
+    private static final String                   IDS_MPC2000_NOT_A_DISK_IMAGE = "IDS_MPC2000_NOT_A_DISK_IMAGE";
+
     private final byte []                         diskImage;
     private AkaiMPC2000BootSector                 bootSector;
     private int []                                fat;
@@ -104,7 +106,7 @@ public class AkaiMPC2000DiskImage
     private void parseDisk () throws IOException
     {
         if (this.diskImage.length < 512)
-            throw new IOException (Functions.getMessage ("IDS_MPC2000_NOT_A_DISK_IMAGE"));
+            throw new IOException (Functions.getMessage (IDS_MPC2000_NOT_A_DISK_IMAGE));
         final ByteBuffer buffer = ByteBuffer.wrap (this.diskImage);
         this.bootSector = AkaiMPC2000BootSector.parse (buffer);
         this.validateBootSector ();
@@ -113,10 +115,10 @@ public class AkaiMPC2000DiskImage
 
 
     /**
-     * Check that the values of the boot sector describe a FAT file system which fits into the
-     * disk image. Disk images of other samplers (e.g. a Casio FZ disk in an HFE file, which has
-     * no sectors of 512 bytes) result in random values, which would otherwise lead to negative or
-     * huge sizes.
+     * Check that the values of the boot sector describe a FAT file system which fits into the disk
+     * image. Disk images of other samplers (e.g. a Casio FZ disk in an HFE file, which has no
+     * sectors of 512 bytes) result in random values, which would otherwise lead to negative or huge
+     * sizes.
      *
      * @throws IOException The boot sector is not valid
      */
@@ -125,13 +127,13 @@ public class AkaiMPC2000DiskImage
         final AkaiMPC2000BootSector bs = this.bootSector;
         final boolean isValid = isPowerOfTwo (bs.bytesPerSector) && bs.bytesPerSector >= 128 && bs.bytesPerSector <= 4096 && isPowerOfTwo (bs.sectorsPerCluster) && bs.reservedSectors >= 1 && bs.numberOfFATs >= 1 && bs.numberOfFATs <= 4 && bs.rootEntries > 0 && bs.sectorsPerFAT > 0 && bs.totalSectors > 0;
         if (!isValid)
-            throw new IOException (Functions.getMessage ("IDS_MPC2000_NOT_A_DISK_IMAGE"));
+            throw new IOException (Functions.getMessage (IDS_MPC2000_NOT_A_DISK_IMAGE));
 
         final long rootDirSectors = ((long) bs.rootEntries * 32 + bs.bytesPerSector - 1) / bs.bytesPerSector;
         final long dataSectors = (long) bs.totalSectors - bs.reservedSectors - (long) bs.numberOfFATs * bs.sectorsPerFAT - rootDirSectors;
         final long fatEnd = ((long) bs.reservedSectors + bs.sectorsPerFAT) * bs.bytesPerSector;
         if (dataSectors <= 0 || fatEnd > this.diskImage.length)
-            throw new IOException (Functions.getMessage ("IDS_MPC2000_NOT_A_DISK_IMAGE"));
+            throw new IOException (Functions.getMessage (IDS_MPC2000_NOT_A_DISK_IMAGE));
     }
 
 

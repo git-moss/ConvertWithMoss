@@ -64,8 +64,8 @@ public abstract class AbstractWavCreator<T extends WavChunkSettingsUI> extends A
     private static final int    ALAC_FRAME_LENGTH     = 4096;
 
     /**
-     * AIFF and FLAC files are written with integer samples of at most 24 bit: FLAC does not
-     * support more and many players (e.g. Ableton Live) read AIFF only up to 24 bit.
+     * AIFF and FLAC files are written with integer samples of at most 24 bit: FLAC does not support
+     * more and many players (e.g. Ableton Live) read AIFF only up to 24 bit.
      */
     private static final int [] AIFF_FLAC_RESOLUTIONS =
     {

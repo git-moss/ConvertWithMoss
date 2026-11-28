@@ -51,15 +51,15 @@ import de.mossgrabers.tools.ui.Functions;
 
 /**
  * Creator for DirectWave programs. By default a program is written as a monolithic DWP file, which
- * carries all of its samples as FLAC compressed audio and is therefore self-contained. Alternatively,
- * the samples are written as WAV files into a folder named like the program next to the DWP file,
- * which is the layout DirectWave uses when the 'Monolithic file' option is disabled. The file is
- * created from the block structure of a real monolithic DirectWave export, see
+ * carries all of its samples as FLAC compressed audio and is therefore self-contained.
+ * Alternatively, the samples are written as WAV files into a folder named like the program next to
+ * the DWP file, which is the layout DirectWave uses when the 'Monolithic file' option is disabled.
+ * The file is created from the block structure of a real monolithic DirectWave export, see
  * DIRECTWAVE_DWP_FORMAT.md in the design documentation.
  *
  * A performance is written as a DWB bank. Each instrument becomes the program in the slot of its
- * MIDI channel (slot = channel, as DirectWave assigns them) and the channel plays it with the volume
- * and panning of the instrument. A bank can only play one program per channel, therefore an
+ * MIDI channel (slot = channel, as DirectWave assigns them) and the channel plays it with the
+ * volume and panning of the instrument. A bank can only play one program per channel, therefore an
  * instrument which has no channel (Omni) or whose channel is already used is moved to the next free
  * channel; instruments for which no channel is left are dropped. Mute, solo and the pitch-bend
  * range (of the first zone) are set on the channel. The samples of a bank are always embedded.
@@ -255,10 +255,12 @@ public class DirectWaveCreator extends AbstractCreator<DirectWaveCreatorUI>
      */
     private static int getPitchBendRange (final IMultisampleSource multisampleSource)
     {
-        for (final IGroup group: multisampleSource.getNonEmptyGroups (false))
-            for (final ISampleZone zone: group.getSampleZones ())
-                return Math.clamp (zone.getBendUp (), -DirectWaveTag.CHANNEL_PB_RANGE_MAX, DirectWaveTag.CHANNEL_PB_RANGE_MAX);
-        return DirectWaveTag.DEFAULT_PB_RANGE;
+        // Non-empty groups contain at least one zone
+        final List<IGroup> groups = multisampleSource.getNonEmptyGroups (false);
+        if (groups.isEmpty ())
+            return DirectWaveTag.DEFAULT_PB_RANGE;
+        final ISampleZone firstZone = groups.get (0).getSampleZones ().get (0);
+        return Math.clamp (firstZone.getBendUp (), -DirectWaveTag.CHANNEL_PB_RANGE_MAX, DirectWaveTag.CHANNEL_PB_RANGE_MAX);
     }
 
 
@@ -794,8 +796,8 @@ public class DirectWaveCreator extends AbstractCreator<DirectWaveCreatorUI>
      * @param template The template payload of the audio format block
      * @param zone The sample zone
      * @param audioMetadata The metadata of the audio of the zone
-     * @param frames The number of frames of the audio, rounded up to a full audio block if the audio
-     *            is embedded
+     * @param frames The number of frames of the audio, rounded up to a full audio block if the
+     *            audio is embedded
      * @param isMonolithic True if the audio is embedded into the DWP file
      * @return The filled block payload
      */

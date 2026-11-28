@@ -63,6 +63,7 @@ import de.mossgrabers.tools.FileUtils;
  */
 public class Emulator4Detector extends AbstractDetector<MetadataSettingsUI>
 {
+    private static final String  IDS_E4B_NOT_A_BANK  = "IDS_E4B_NOT_A_BANK";
     private static final Pattern NOTE_SUFFIX_PATTERN = Pattern.compile ("_([A-G]#?)(-?\\d+)$");
 
     /** How many banks the last image read held, which decides whether it is reported as empty. */
@@ -121,7 +122,7 @@ public class Emulator4Detector extends AbstractDetector<MetadataSettingsUI>
             {
                 // Images of other formats are silently ignored, they belong to other detectors
                 if (sourceFile.getName ().toLowerCase (Locale.US).endsWith (".e4b"))
-                    this.notifier.logError ("IDS_E4B_NOT_A_BANK", sourceFile.getName ());
+                    this.notifier.logError (IDS_E4B_NOT_A_BANK, sourceFile.getName ());
                 return Collections.emptyList ();
             }
 
@@ -171,7 +172,7 @@ public class Emulator4Detector extends AbstractDetector<MetadataSettingsUI>
             {
                 // Images of other formats are silently ignored, they belong to other detectors
                 if (sourceFile.getName ().toLowerCase (Locale.US).endsWith (".e4b"))
-                    this.notifier.logError ("IDS_E4B_NOT_A_BANK", sourceFile.getName ());
+                    this.notifier.logError (IDS_E4B_NOT_A_BANK, sourceFile.getName ());
                 return results;
             }
 
@@ -276,7 +277,7 @@ public class Emulator4Detector extends AbstractDetector<MetadataSettingsUI>
     {
         if (data.length < 12 || !Emulator4Constants.hasMagic (data, 0, Emulator4Constants.FORM_MAGIC) || !Emulator4Constants.hasMagic (data, 8, Emulator4Constants.FORM_TYPE))
         {
-            this.notifier.logError ("IDS_E4B_NOT_A_BANK", bankName);
+            this.notifier.logError (IDS_E4B_NOT_A_BANK, bankName);
             return Collections.emptyList ();
         }
 
@@ -311,7 +312,7 @@ public class Emulator4Detector extends AbstractDetector<MetadataSettingsUI>
     {
         if (data.length < 12 || !Emulator4Constants.hasMagic (data, 0, Emulator4Constants.FORM_MAGIC) || !Emulator4Constants.hasMagic (data, 8, Emulator4Constants.FORM_TYPE))
         {
-            this.notifier.logError ("IDS_E4B_NOT_A_BANK", bankName);
+            this.notifier.logError (IDS_E4B_NOT_A_BANK, bankName);
             return Optional.empty ();
         }
 

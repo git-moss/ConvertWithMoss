@@ -69,18 +69,18 @@ import de.mossgrabers.tools.FileUtils;
  */
 public class DirectWaveDetector extends AbstractDetector<MetadataSettingsUI>
 {
-    private static final String [] ENDINGS_PRESET       =
+    private static final String []                 ENDINGS_PRESET       =
     {
         ".dwp",
         ".dwb"
     };
 
-    private static final String [] ENDINGS_PERFORMANCES =
+    private static final String []                 ENDINGS_PERFORMANCES =
     {
         ".dwb"
     };
 
-    private static final Map<Integer, LfoWaveform> LFO_WAVEFORMS = new HashMap<> ();
+    private static final Map<Integer, LfoWaveform> LFO_WAVEFORMS        = new HashMap<> ();
     static
     {
         LFO_WAVEFORMS.put (Integer.valueOf (DirectWaveTag.LFO_WAVEFORM_SINE), LfoWaveform.SINE);
@@ -184,7 +184,7 @@ public class DirectWaveDetector extends AbstractDetector<MetadataSettingsUI>
             }
 
             final DirectWaveBank bank = bankOpt.get ();
-            final List<String> programNames = this.createProgramNames (file, bank);
+            final List<String> programNames = createProgramNames (file, bank);
             this.notifier.log ("IDS_DWB_PROGRAMS", Integer.toString (countPrograms (programNames)));
 
             final IPerformanceSource performanceSource = new DefaultPerformanceSource ();
@@ -250,7 +250,7 @@ public class DirectWaveDetector extends AbstractDetector<MetadataSettingsUI>
      */
     private List<IMultisampleSource> readBankPrograms (final File file, final DirectWaveBank bank) throws IOException
     {
-        final List<String> programNames = this.createProgramNames (file, bank);
+        final List<String> programNames = createProgramNames (file, bank);
         this.notifier.log ("IDS_DWB_PROGRAMS", Integer.toString (countPrograms (programNames)));
 
         final List<IMultisampleSource> result = new ArrayList<> ();
@@ -317,7 +317,7 @@ public class DirectWaveDetector extends AbstractDetector<MetadataSettingsUI>
      * @param bank The parsed bank
      * @return The names indexed by the program slot, null for slots without samples
      */
-    private List<String> createProgramNames (final File file, final DirectWaveBank bank)
+    private static List<String> createProgramNames (final File file, final DirectWaveBank bank)
     {
         final String bankName = FileUtils.getNameWithoutType (file);
         final List<String> names = new ArrayList<> ();

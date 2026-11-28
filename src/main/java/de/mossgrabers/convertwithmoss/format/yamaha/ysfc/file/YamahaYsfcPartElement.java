@@ -2318,8 +2318,9 @@ public class YamahaYsfcPartElement
         if (rest != 2 && rest != 5)
             throw new IOException (Functions.getMessage ("IDS_YSFC_UNKNOWN_ELEMENT_STRUCT_SIZE"));
 
-        // Since MODX 1.10 / MONTAGE 2.50: Extended LFO switch (0/1) and the extended LFO speed
-        // 0-415 (16-bit little-endian)
+        // Since MODX 1.10 / MONTAGE 2.50
+        // This is the Extended LFO switch (0,1) and the extended LFO speed 0..415 (16-bit
+        // little-endian)
         if (rest == 5)
             this.unknownBytes = elementDataIn.readNBytes (3);
 
