@@ -576,8 +576,12 @@ public abstract class AbstractKontaktFormat implements IKontaktFormat
         for (final String filename: filePaths)
         {
             File sampleFile = new File (filename);
-            if ((sampleFile.isAbsolute () || filename.startsWith ("/Volumes")) && !sampleFile.exists ())
-                sampleFile = new File (sourceFilePath, sampleFile.getName ());
+            // An absolute path which exists must not be resolved relative to the source folder
+            if (sampleFile.isAbsolute () || filename.startsWith ("/Volumes"))
+            {
+                if (!sampleFile.exists ())
+                    sampleFile = new File (sourceFilePath, sampleFile.getName ());
+            }
             else
             {
                 sampleFile = new File (sourceFilePath, filename);

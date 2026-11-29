@@ -763,7 +763,7 @@ A NKM file contains up to 64 instruments and is supported as well as a source.
 
 The velocity to volume modulator is read with its intensity and its response curve: Kontakt maps its normalized volume value to decibels with *60 · log10(x)*, so the amplitude follows the cube of the velocity. Destination formats which can express the curve reproduce this response, e.g. SFZ writes *amp_velcurve_N* points (see the SFZ section).
 
-Encrypted files are not supported.
+Encrypted files are not supported. If a multi contains at least one instrument of a protected library, Kontakt encrypts the whole multi - all of its instruments - when it is saved, therefore none of them can be read from the NKM file. Remove the instruments of protected libraries in Kontakt and save the multi again, or save the other instruments individually as NKI files, to convert them.
 
 If selected as a destination, a NKI file is written and all samples are placed in a sub-folder with the same name.
 

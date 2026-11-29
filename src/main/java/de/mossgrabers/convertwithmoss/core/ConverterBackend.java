@@ -651,12 +651,16 @@ public class ConverterBackend
      * instrument was usually transposed when it was recorded - another footage, a frequency ratio
      * of one half or two, a transposed patch - and the source plays exactly the same way, so
      * nothing is changed. A multi-sample whose samples are not clearly pitched, or whose zones do
-     * not agree with each other, is not reported at all.
+     * not agree with each other, is not reported at all. Since measuring the pitch takes time, the
+     * check is only done if it is enabled in the settings.
      *
      * @param multisampleSource The multi-sample to check
      */
     private void checkSamplePitch (final IMultisampleSource multisampleSource)
     {
+        if (!this.detectionSettings.checkSamplePitch)
+            return;
+
         // The transposition to the measured pitch has already reported it - but analysing does not
         // transpose
         if (!this.onlyAnalyse && this.detectionSettings.transposeToPitch && this.detectionSettings.needsProcessing ())
@@ -709,12 +713,16 @@ public class ConverterBackend
      * loops which still click and does not recommend the snapping again. If the loops which still
      * click were cross-faded, only loops which start at the beginning of their sample are left,
      * which have no audio for a cross-fade. Nothing is changed and a sample which cannot be read is
-     * simply skipped.
+     * simply skipped. Since measuring the loops takes time, the check is only done if it is enabled
+     * in the settings.
      *
      * @param multisampleSource The multi-sample to check
      */
     private void checkLoopClicks (final IMultisampleSource multisampleSource)
     {
+        if (!this.detectionSettings.checkLoopClicks)
+            return;
+
         final Optional<LoopClickDetector.Result> result = LoopClickDetector.detect (multisampleSource.getGroups ());
         if (result.isPresent ())
         {

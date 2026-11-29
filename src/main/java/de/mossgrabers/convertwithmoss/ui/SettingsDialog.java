@@ -24,10 +24,14 @@ public class SettingsDialog extends PseudoModalDialog
     public CheckBox createFolderStructureCheckbox;
     /** Check-box for only adding new files option. */
     public CheckBox addNewFilesCheckbox;
-    /** Check-box for logging the analysis details option. */
-    public CheckBox analysisDetailsCheckbox;
     /** Check-box for enabling the dark mode option. */
     public CheckBox enableDarkModeCheckbox;
+    /** Check-box for logging the analysis details option. */
+    public CheckBox analysisDetailsCheckbox;
+    /** Check-box for the check of the sample pitch option. */
+    public CheckBox checkSamplePitchCheckbox;
+    /** Check-box for the check of the loop clicks option. */
+    public CheckBox checkLoopClicksCheckbox;
 
 
     /**
@@ -51,19 +55,25 @@ public class SettingsDialog extends PseudoModalDialog
 
         this.createFolderStructureCheckbox = panel.createCheckBox ("@IDS_MAIN_CREATE_FOLDERS", "@IDS_MAIN_CREATE_FOLDERS_TOOLTIP");
         this.addNewFilesCheckbox = panel.createCheckBox ("@IDS_MAIN_ADD_NEW", "@IDS_MAIN_ADD_NEW_TOOLTIP");
-        this.analysisDetailsCheckbox = panel.createCheckBox ("@IDS_MAIN_ANALYSIS_DETAILS", "@IDS_MAIN_ANALYSIS_DETAILS_TOOLTIP");
         this.enableDarkModeCheckbox = panel.createCheckBox ("@IDS_MAIN_ENABLE_DARK_MODE", "@IDS_MAIN_ENABLE_DARK_MODE_TOOLTIP");
+
+        panel.createSeparator ("@IDS_SETTINGS_LOG");
+        this.analysisDetailsCheckbox = panel.createCheckBox ("@IDS_MAIN_ANALYSIS_DETAILS", "@IDS_MAIN_ANALYSIS_DETAILS_TOOLTIP");
+        this.checkSamplePitchCheckbox = panel.createCheckBox ("@IDS_MAIN_CHECK_SAMPLE_PITCH", "@IDS_MAIN_CHECK_SAMPLE_PITCH_TOOLTIP");
+        this.checkLoopClicksCheckbox = panel.createCheckBox ("@IDS_MAIN_CHECK_LOOP_CLICKS", "@IDS_MAIN_CHECK_LOOP_CLICKS_TOOLTIP");
 
         this.setButtons ("@IDS_SETTINGS_DLG_OK", "@IDS_SETTINGS_DLG_CANCEL");
 
         this.traversalManager.add (this.createFolderStructureCheckbox);
         this.traversalManager.add (this.addNewFilesCheckbox);
-        this.traversalManager.add (this.analysisDetailsCheckbox);
         this.traversalManager.add (this.enableDarkModeCheckbox);
+        this.traversalManager.add (this.analysisDetailsCheckbox);
+        this.traversalManager.add (this.checkSamplePitchCheckbox);
+        this.traversalManager.add (this.checkLoopClicksCheckbox);
         this.traversalManager.add (this.getOkButton ());
         this.traversalManager.add (this.getCancelButton ());
         this.traversalManager.register (this.owner);
 
         return panel.getPane ();
     }
-}
+}

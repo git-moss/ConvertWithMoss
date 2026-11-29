@@ -1111,8 +1111,12 @@ public class MaschinePresetAccessor
         for (final String filename: filePaths)
         {
             File sampleFile = new File (filename);
-            if (sampleFile.isAbsolute () && !sampleFile.exists ())
-                sampleFile = new File (sourceFilePath, sampleFile.getName ());
+            // An absolute path which exists must not be resolved relative to the source folder
+            if (sampleFile.isAbsolute ())
+            {
+                if (!sampleFile.exists ())
+                    sampleFile = new File (sourceFilePath, sampleFile.getName ());
+            }
             else
             {
                 sampleFile = new File (sourceFilePath, filename);

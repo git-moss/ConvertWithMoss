@@ -224,7 +224,7 @@ public class RIFFParser
             while (this.getPosition () < finish)
             {
                 final long idscan = this.getPosition ();
-                final int id = this.in.readFourCC ();
+                final int id = this.resyncMissingPadByte (this.in.readFourCC ());
                 if (id == 0)
                 {
                     // Only some final padding?
@@ -305,7 +305,7 @@ public class RIFFParser
                 while (this.getPosition () < finish)
                 {
                     final long idscan = this.getPosition ();
-                    final int id = this.in.readFourCC ();
+                    final int id = this.resyncMissingPadByte (this.in.readFourCC ());
                     if (id == CommonRiffChunkId.LIST_ID.getFourCC ())
                         this.parseLIST (props);
                     else if (isLocalChunkID (id))
@@ -656,6 +656,32 @@ public class RIFFParser
                 sb.append (", no further information available.");
             }
         throw new ParseException (sb.toString ());
+    }
+
+
+    /**
+     * Some applications do not write the pad byte after a chunk with an odd size (e.g. the WAV
+     * files of 24-bit mono samples of some Kontakt libraries). The ID of the next chunk then starts
+     * at the byte which was skipped as the pad byte, which shifts all following chunks by one byte.
+     * If the read ID is unknown but the one which starts at the skipped byte is known, the latter is
+     * used and the last read byte is pushed back since it belongs to the size of the chunk.
+     *
+     * @param id The ID which was read after aligning
+     * @return The ID to use
+     * @throws IOException Could not push back the byte
+     */
+    private int resyncMissingPadByte (final int id) throws IOException
+    {
+        final int padByte = this.in.getSkippedPadByte ();
+        // A pad byte is usually 0, while a chunk ID only contains printable characters
+        if (padByte < 0x20 || padByte > 0x7E || this.riffChunkIds.containsKey (Integer.valueOf (id)))
+            return id;
+
+        final int shiftedID = padByte << 24 | id >>> 8;
+        if (!this.riffChunkIds.containsKey (Integer.valueOf (shiftedID)))
+            return id;
+        this.in.unreadByte (id & 0xFF);
+        return shiftedID;
     }
 
 

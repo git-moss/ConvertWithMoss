@@ -43,6 +43,13 @@ public class DetectSettings
     public boolean                       createFolderStructure;
     /** True, if an analysis run should log the details of every found source. */
     public boolean                       logAnalysisDetails;
+    /**
+     * True, if the pitch of the samples should be measured to note multi-samples which sound away
+     * from their root keys.
+     */
+    public boolean                       checkSamplePitch;
+    /** True, if the loops should be measured to note loops which click at their wrap-around. */
+    public boolean                       checkLoopClicks;
 
     // Parameters for Processing
 

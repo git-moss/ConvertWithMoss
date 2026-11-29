@@ -358,7 +358,7 @@ public class Kontakt5Format extends AbstractKontaktFormat
         this.sourceFolder = sourceFolder;
 
         final NIContainerItem niContainerItem = new NIContainerItem (inputStream);
-        final Optional<KontaktPresetAccessor> presetAccessor = this.readKontaktPreset (niContainerItem, monolithSamples);
+        final Optional<KontaktPresetAccessor> presetAccessor = this.readKontaktPreset (niContainerItem, monolithSamples, sourceFile);
         if (presetAccessor.isEmpty ())
             return Optional.empty ();
 
@@ -393,7 +393,7 @@ public class Kontakt5Format extends AbstractKontaktFormat
     {
         this.sourceFolder = sourceFolder;
         final NIContainerItem niContainerItem = new NIContainerItem (inputStream);
-        final Optional<KontaktPresetAccessor> presetAccessor = this.readKontaktPreset (niContainerItem, monolithSamples);
+        final Optional<KontaktPresetAccessor> presetAccessor = this.readKontaktPreset (niContainerItem, monolithSamples, sourceFile);
         final List<IMultisampleSource> multisampleSources = new ArrayList<> ();
         if (presetAccessor.isPresent ())
         {
@@ -410,10 +410,11 @@ public class Kontakt5Format extends AbstractKontaktFormat
      *
      * @param niContainerItem The NI container item to read from
      * @param monolithSamples If the NKI is inside a monolith, these are the sample files
+     * @param sourceFile The source file which contains the container
      * @return Access to the read Kontakt program-/multi-data
      * @throws IOException Could not read the container
      */
-    private Optional<KontaktPresetAccessor> readKontaktPreset (final NIContainerItem niContainerItem, final Map<Long, ISampleZone> monolithSamples) throws IOException
+    private Optional<KontaktPresetAccessor> readKontaktPreset (final NIContainerItem niContainerItem, final Map<Long, ISampleZone> monolithSamples, final File sourceFile) throws IOException
     {
         final boolean isMonolith = monolithSamples != null;
 
@@ -436,9 +437,23 @@ public class Kontakt5Format extends AbstractKontaktFormat
         }
 
         // Check for encrypted sections
+        final List<String> productIDs = new ArrayList<> ();
         for (final NIContainerDataChunk autorizationChunk: niContainerItem.findAll (NIContainerChunkType.AUTHORIZATION))
-            if (autorizationChunk.getData () instanceof final AuthorizationChunkData authorization && !authorization.getSerialNumberPIDs ().isEmpty ())
-                this.notifier.logError ("IDS_NI_CONTAINER_CONTAINS_ENCRYPTED_SUB_TREE");
+            if (autorizationChunk.getData () instanceof final AuthorizationChunkData authorization)
+                for (final String pid: authorization.getSerialNumberPIDs ())
+                    if (!productIDs.contains (pid))
+                        productIDs.add (pid);
+        if (!productIDs.isEmpty ())
+        {
+            // Kontakt encrypts the preset data of a multi as one block - all of its instruments - as
+            // soon as one instrument is from a protected library. There is no unencrypted copy of
+            // the other instruments in the file. A NKM is also read as a NKI if the destination is
+            // not a performance, therefore check the file ending. The message is thrown, since it
+            // explains completely why nothing was found.
+            if (sourceFile.getName ().toLowerCase ().endsWith (".nkm"))
+                throw new IOException (Functions.getMessage ("IDS_NI_CONTAINER_ENCRYPTED_MULTI", FileUtils.getNameWithoutType (sourceFile), String.join (", ", productIDs)));
+            this.notifier.logError ("IDS_NI_CONTAINER_CONTAINS_ENCRYPTED_SUB_TREE");
+        }
 
         return Optional.empty ();
     }

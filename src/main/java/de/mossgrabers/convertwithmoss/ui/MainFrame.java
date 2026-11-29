@@ -95,6 +95,8 @@ public class MainFrame extends AbstractFrame implements INotifier
 
     private static final String    ENABLE_DARK_MODE                    = "EnableDarkMode";
     private static final String    ANALYSIS_DETAILS                    = "AnalysisDetails";
+    private static final String    CHECK_SAMPLE_PITCH                  = "CheckSamplePitch";
+    private static final String    CHECK_LOOP_CLICKS                   = "CheckLoopClicks";
     private static final String    DESTINATION_CREATE_FOLDER_STRUCTURE = "DestinationCreateFolderStructure";
     private static final String    DESTINATION_ADD_NEW_FILES           = "DestinationAddNewFiles";
     private static final String    DESTINATION_FORMAT                  = "DestinationFormat";
@@ -597,6 +599,8 @@ public class MainFrame extends AbstractFrame implements INotifier
         this.detectSettings.createFolderStructure = this.config.getBoolean (DESTINATION_CREATE_FOLDER_STRUCTURE, true);
         this.addNewFiles = this.config.getBoolean (DESTINATION_ADD_NEW_FILES, false);
         this.detectSettings.logAnalysisDetails = this.config.getBoolean (ANALYSIS_DETAILS, false);
+        this.detectSettings.checkSamplePitch = this.config.getBoolean (CHECK_SAMPLE_PITCH, false);
+        this.detectSettings.checkLoopClicks = this.config.getBoolean (CHECK_LOOP_CLICKS, false);
         this.enableDarkMode = this.config.getBoolean (ENABLE_DARK_MODE, false);
 
         this.setDarkMode (this.enableDarkMode);
@@ -653,6 +657,8 @@ public class MainFrame extends AbstractFrame implements INotifier
         this.config.setBoolean (DESTINATION_CREATE_FOLDER_STRUCTURE, this.detectSettings.createFolderStructure);
         this.config.setBoolean (DESTINATION_ADD_NEW_FILES, this.addNewFiles);
         this.config.setBoolean (ANALYSIS_DETAILS, this.detectSettings.logAnalysisDetails);
+        this.config.setBoolean (CHECK_SAMPLE_PITCH, this.detectSettings.checkSamplePitch);
+        this.config.setBoolean (CHECK_LOOP_CLICKS, this.detectSettings.checkLoopClicks);
         this.config.setBoolean (ENABLE_DARK_MODE, this.enableDarkMode);
     }
 
@@ -725,6 +731,8 @@ public class MainFrame extends AbstractFrame implements INotifier
         this.settingsDialog.createFolderStructureCheckbox.setSelected (this.detectSettings.createFolderStructure);
         this.settingsDialog.addNewFilesCheckbox.setSelected (this.addNewFiles);
         this.settingsDialog.analysisDetailsCheckbox.setSelected (this.detectSettings.logAnalysisDetails);
+        this.settingsDialog.checkSamplePitchCheckbox.setSelected (this.detectSettings.checkSamplePitch);
+        this.settingsDialog.checkLoopClicksCheckbox.setSelected (this.detectSettings.checkLoopClicks);
         this.settingsDialog.enableDarkModeCheckbox.setSelected (this.enableDarkMode);
 
         this.settingsDialog.display ().thenAccept (result -> {
@@ -733,6 +741,8 @@ public class MainFrame extends AbstractFrame implements INotifier
                 this.detectSettings.createFolderStructure = this.settingsDialog.createFolderStructureCheckbox.isSelected ();
                 this.addNewFiles = this.settingsDialog.addNewFilesCheckbox.isSelected ();
                 this.detectSettings.logAnalysisDetails = this.settingsDialog.analysisDetailsCheckbox.isSelected ();
+                this.detectSettings.checkSamplePitch = this.settingsDialog.checkSamplePitchCheckbox.isSelected ();
+                this.detectSettings.checkLoopClicks = this.settingsDialog.checkLoopClicksCheckbox.isSelected ();
                 this.enableDarkMode = this.settingsDialog.enableDarkModeCheckbox.isSelected ();
 
                 this.setDarkMode (this.enableDarkMode);

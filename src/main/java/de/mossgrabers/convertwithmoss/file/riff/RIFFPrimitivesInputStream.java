@@ -8,6 +8,7 @@ import java.io.EOFException;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.PushbackInputStream;
 import java.nio.charset.StandardCharsets;
 
 
@@ -19,8 +20,10 @@ import java.nio.charset.StandardCharsets;
  */
 public class RIFFPrimitivesInputStream extends FilterInputStream
 {
-    private long position;
-    private long mark;
+    private final PushbackInputStream pushbackStream;
+    private long                      position;
+    private long                      mark;
+    private int                       padByte = -1;
 
 
     /**
@@ -30,7 +33,9 @@ public class RIFFPrimitivesInputStream extends FilterInputStream
      */
     public RIFFPrimitivesInputStream (final InputStream in)
     {
-        super (in);
+        super (new PushbackInputStream (in, 1));
+
+        this.pushbackStream = (PushbackInputStream) this.in;
     }
 
 
@@ -168,18 +173,46 @@ public class RIFFPrimitivesInputStream extends FilterInputStream
 
     /**
      * Align to an even byte position in the input stream. This will skip one byte in the stream if
-     * the current read position is not even.
+     * the current read position is not even. The skipped byte is kept, see getSkippedPadByte. A
+     * missing pad byte at the end of the stream is tolerated.
      *
      * @throws IOException Error reading from the file
      */
     public void align () throws IOException
     {
+        this.padByte = -1;
         if (this.position % 2 == 0)
             return;
 
-        if (this.in.skip (1) != 1)
-            throw new EOFException ();
+        final int b = this.in.read ();
+        if (b == -1)
+            return;
+        this.padByte = b;
         this.position++;
+    }
+
+
+    /**
+     * Get the byte which was skipped by the last call to align.
+     *
+     * @return The skipped byte or -1 if no byte was skipped
+     */
+    public int getSkippedPadByte ()
+    {
+        return this.padByte;
+    }
+
+
+    /**
+     * Push back one byte, which is read again by the next read operation.
+     *
+     * @param b The byte to push back
+     * @throws IOException There is already a byte pushed back
+     */
+    public void unreadByte (final int b) throws IOException
+    {
+        this.pushbackStream.unread (b);
+        this.position--;
     }
 
 
@@ -291,4 +324,4 @@ public class RIFFPrimitivesInputStream extends FilterInputStream
             throw new EOFException ();
         this.position += total;
     }
-}
+}

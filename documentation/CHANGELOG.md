@@ -4,6 +4,8 @@
 
 * New: Destinations whose samplers support it can store the samples in other audio file formats than WAV: AIFF and FLAC for Ableton Sampler, DecentSampler, SFZ, TAL-Sampler and TX16Wx; AIFF for Elektron Tonverk, NI Maschine and Synthstrom Deluge.
 * New: The abbreviation SFX is recognized as a category tag at the start of a name (FX).
+* Improved: The notes about samples which sound away from their root keys ('Note: the samples of ... sound +23.8 semitones from their root keys') and about loops which wrap with an audible step ('Note: 1 of the 14 loops of ... wrap with an audible step') are now optional (settings "Warn about sample pitch" and "Warn about loop clicks", on the command line `-cp` and `-cl`) and off by default. If they are off, the samples are not measured at all, which speeds up the conversion. The processing options 'Transpose: Auto', 'Snap loops which click' and 'Only loops which still click' still work without them. The log options are in their own section of the Settings dialog.
+* Fixed: WAV files which lack the pad byte after a chunk of an odd size (e.g. 24-bit mono samples followed by a sample chunk) could not be read ("Can't read sample file. Either not a WAV or broken"). The following chunk is now found at the position where it actually starts.
 * Performances
   * New: Instruments in performances have a mute and solo state.
 * 1010music Blackbox
@@ -45,6 +47,10 @@
   * New: Performances can be read from E-mu EOS (multimaps) and Roland S-7xx images.
 * Kontakt
   * New: NKM: The mute and solo state of the instruments is read and written (Kontakt 2 and 5+).
+  * Improved: A NKM which contains at least one instrument of a protected library is now reported as such, since Kontakt then encrypts all of its instruments. Previously, only "The file contains an encrypted sub-tree (encrypted files are not supported)." was logged.
+  * Fixed: Instruments and multis which store absolute sample paths (e.g. saved by Kontakt 5.4) searched for all of their samples ("Looking for sample in ...") although the samples were found at the stored location.
+* Maschine
+  * Fixed: Sounds which store absolute sample paths searched for all of their samples although the samples were found at the stored location.
 * Roland SP-404MK2
   * New: Read and write the start/end trim and the loop start of a pad, the play mode (reverse, ping-pong loop), GATE (a pad without GATE is a one-shot), FIXED VELOCITY, the mute group (exclusive group; up to 10 groups A-J are written) and the envelope (ATTACK and RELEASE, 127 = 3 seconds; HOLD shortens the played range when read).
   * Fixed: The audio of a sample file starts at byte 512, not at byte 32. Every pad started with 480 bytes of noise (5 ms for a mono and 2.5 ms for a stereo sample), written sample files had the audio 480 bytes too early.
