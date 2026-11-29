@@ -25,8 +25,9 @@
 * Akai MPC60/MPC2000
   * Fixed: Disk images (IMG, HFE) of other samplers (e.g. a Casio FZ disk) caused a 'NegativeArraySizeException' instead of being reported as not being a MPC disk image.
 * Casio FZ-1
-  * New: Files on disk images which are continued from a previous disk are reported instead of being silently ignored; they contain only wave data and can only be read from the first disk. Files which continue on a next disk are read with a dedicated warning, voices whose wave data is completely on the next disk are dropped.
-  * Fixed: Files on disk images (IMG, HFE) were read shifted by one sector (the first sector range includes the file head) and with swapped voice/bank counters: voice files were not found at all and banks contained only one long sample (e.g. bank 'BSN16' now has 7 areas with 6 voices).
+  * New: Files which span several disks are merged automatically if the disk images (IMG, HFE) are in the same folder. A continuation disk on its own is reported and ignored. If the continuation disk is missing, the file is read with a warning, voices whose wave data is completely on the missing disk are dropped.
+  * Fixed: Files on disk images (IMG, HFE) were read shifted by one sector (the first sector range includes the file head) and with swapped voice/bank counters: voice files were not found at all and banks contained only one long sample.
+  * Fixed: Voices without a name (or with the same name) were all stored into one sample file. Such voices are now named 'Voice 01', 'Voice 02', etc. These names are not used for the detection of the category (before, 'Voice' always resulted in the category 'Vocal').
   * Fixed: Written disk images used the wrong order of the bank/voice counters and a sector range without the file head. Disk images written by previous versions are no longer read correctly.
 * E-mu Emulator IV
   * New: Multis can be read as performances (also from ISO/IMG/HDA images). Every channel A1-A16 and B1-B16 which plays a preset becomes an instrument with the volume and panning of the channel.  

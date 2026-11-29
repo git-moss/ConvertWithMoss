@@ -7,8 +7,16 @@ package de.mossgrabers.convertwithmoss.format.casio;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 import de.mossgrabers.convertwithmoss.core.IMultisampleSource;
 import de.mossgrabers.convertwithmoss.core.INotifier;
@@ -41,6 +49,8 @@ public class CasioFZDetector extends AbstractDetector<MetadataSettingsUI>
 {
     /** What the sampler adds to a cut-off value before it reaches the filter chips. */
     private static final int FILTER_CODE_OFFSET = 32;
+    /** The largest number of disks a file is accepted to span. */
+    private static final int MAX_DISKS          = 8;
 
 
     /**
@@ -62,11 +72,22 @@ public class CasioFZDetector extends AbstractDetector<MetadataSettingsUI>
         {
             final CasioFZDisk disk = new CasioFZDisk (sourceFile);
             final List<IMultisampleSource> results = new ArrayList<> ();
+            Map<File, CasioFZDisk> otherDisks = null;
             for (final CasioFZFile file: disk.getFiles ())
-                results.addAll (this.readFile (sourceFile, file, disk.isDiskImage ()));
-            for (final String continuationFile: disk.getContinuationFiles ())
-                this.notifier.logError ("IDS_FZ_CONTINUATION_SKIPPED", continuationFile);
-            if (results.isEmpty ())
+            {
+                CasioFZFile completeFile = file;
+                if (disk.isDiskImage () && file.getNumberOfVoices () > 0 && file.content ().length < file.getExpectedContentLength ())
+                {
+                    // Only read the other disk images of the folder once and only if required
+                    if (otherDisks == null)
+                        otherDisks = readOtherDisks (sourceFile);
+                    completeFile = this.appendContinuations (file, otherDisks);
+                }
+                results.addAll (this.readFile (sourceFile, completeFile, disk.isDiskImage ()));
+            }
+            for (final CasioFZFile continuationFile: disk.getContinuationFiles ())
+                this.notifier.log ("IDS_FZ_CONTINUATION_SKIPPED", continuationFile.name (), Integer.toString (continuationFile.diskNumber () + 1));
+            if (results.isEmpty () && disk.getContinuationFiles ().isEmpty ())
                 this.notifier.logError ("IDS_FZ_NO_INSTRUMENTS_FOUND", sourceFile.getAbsolutePath ());
             return results;
         }
@@ -75,6 +96,83 @@ public class CasioFZDetector extends AbstractDetector<MetadataSettingsUI>
             this.notifier.logError ("IDS_NOTIFY_ERR_LOAD_FILE", ex);
             return Collections.emptyList ();
         }
+    }
+
+
+    /**
+     * A file which does not fit onto one disk is continued on the next disk(s). Find the
+     * continuation parts on the other disks and append their content.
+     *
+     * @param file The first part of the file
+     * @param otherDisks The other disks in the folder of the first disk
+     * @return The file with all found parts appended, missing parts are reported when the file is
+     *         read
+     */
+    private CasioFZFile appendContinuations (final CasioFZFile file, final Map<File, CasioFZDisk> otherDisks)
+    {
+        CasioFZFile completeFile = file;
+        for (int diskIndex = 1; diskIndex < MAX_DISKS && completeFile.content ().length < file.getExpectedContentLength (); diskIndex++)
+        {
+            final Optional<CasioFZFile> continuation = this.findContinuation (file, diskIndex, otherDisks);
+            if (continuation.isEmpty ())
+                break;
+            completeFile = completeFile.appendContinuation (continuation.get ());
+        }
+        return completeFile;
+    }
+
+
+    /**
+     * Find the part of a file on the given disk of a set.
+     *
+     * @param file The first part of the file
+     * @param diskIndex The number of the disk (1 = 2nd disk)
+     * @param otherDisks The other disks in the folder of the first disk
+     * @return The part if found
+     */
+    private Optional<CasioFZFile> findContinuation (final CasioFZFile file, final int diskIndex, final Map<File, CasioFZDisk> otherDisks)
+    {
+        for (final Map.Entry<File, CasioFZDisk> otherDisk: otherDisks.entrySet ())
+            for (final CasioFZFile continuation: otherDisk.getValue ().getContinuationFiles ())
+                if (continuation.isContinuationOf (file, diskIndex))
+                {
+                    this.notifier.log ("IDS_FZ_CONTINUATION_FOUND", file.name (), Integer.toString (diskIndex + 1), otherDisk.getKey ().getName ());
+                    return Optional.of (continuation);
+                }
+        return Optional.empty ();
+    }
+
+
+    /**
+     * Read all other disk images in the folder of the given disk image.
+     *
+     * @param sourceFile The disk image
+     * @return The successfully read disk images sorted by their file names
+     */
+    private static Map<File, CasioFZDisk> readOtherDisks (final File sourceFile)
+    {
+        final Map<File, CasioFZDisk> otherDisks = new LinkedHashMap<> ();
+        final File absoluteSourceFile = sourceFile.getAbsoluteFile ();
+        final File [] files = absoluteSourceFile.getParentFile ().listFiles ();
+        if (files == null)
+            return otherDisks;
+        Arrays.sort (files, Comparator.comparing (File::getName));
+        for (final File file: files)
+        {
+            final String name = file.getName ().toLowerCase (Locale.US);
+            final boolean isImage = name.endsWith (".img") || name.endsWith (".ima");
+            if (!file.isFile () || file.getAbsoluteFile ().equals (absoluteSourceFile) || !isImage && !name.endsWith (".hfe") || isImage && file.length () != CasioFZDisk.DISK_SIZE)
+                continue;
+            try
+            {
+                otherDisks.put (file, new CasioFZDisk (file));
+            }
+            catch (final IOException ex)
+            {
+                // Not a FZ disk image, ignore it
+            }
+        }
+        return otherDisks;
     }
 
 
@@ -89,26 +187,11 @@ public class CasioFZDetector extends AbstractDetector<MetadataSettingsUI>
      */
     private List<IMultisampleSource> readFile (final File sourceFile, final CasioFZFile file, final boolean isFromDiskImage) throws IOException
     {
-        final int numberOfVoices;
-        final int numberOfBanks;
-        switch (file.type ())
-        {
-            case CasioFZDisk.TYPE_FULL_DUMP:
-                numberOfBanks = file.getCounter (0);
-                numberOfVoices = file.getCounter (1);
-                break;
-            case CasioFZDisk.TYPE_VOICE:
-                numberOfVoices = 1;
-                numberOfBanks = 0;
-                break;
-            case CasioFZDisk.TYPE_BANK:
-                numberOfVoices = file.getCounter (1);
-                numberOfBanks = 1;
-                break;
-            default:
-                // Effect, sequence and program files do not contain any samples
-                return Collections.emptyList ();
-        }
+        // Effect, sequence and program files do not contain any samples
+        if (file.type () != CasioFZDisk.TYPE_FULL_DUMP && file.type () != CasioFZDisk.TYPE_VOICE && file.type () != CasioFZDisk.TYPE_BANK)
+            return Collections.emptyList ();
+        final int numberOfBanks = file.getNumberOfBanks ();
+        final int numberOfVoices = file.getNumberOfVoices ();
         final int numberOfWaveBlocks = file.getCounter (2);
 
         final byte [] content = file.content ();
@@ -117,7 +200,8 @@ public class CasioFZDetector extends AbstractDetector<MetadataSettingsUI>
         if (numberOfVoices <= 0 || numberOfVoices > 64 || numberOfBanks > 8 || content.length < parameterLength)
             throw new IOException ("Malformed FZ file: " + file.name ());
         // Some circulating dump files are truncated; the missing wave data plays as silence. On a
-        // disk image this is a file whose wave data is continued on the next disk
+        // disk image this is a file whose wave data is continued on a next disk which was not
+        // found in the folder
         final int expectedLength = parameterLength + numberOfWaveBlocks * CasioFZDisk.SECTOR_SIZE;
         if (content.length < expectedLength)
         {
@@ -157,6 +241,13 @@ public class CasioFZDetector extends AbstractDetector<MetadataSettingsUI>
             voice.read (content, voicesOffset + i * 256);
             voices.add (voice);
         }
+        final List<String> voiceNames = createVoiceNames (voices);
+        // The names created for voices without a name must not be used to detect the category,
+        // 'Voice' would always result in 'Vocal'
+        final Set<String> createdVoiceNames = new HashSet<> ();
+        for (int i = 0; i < voices.size (); i++)
+            if (voices.get (i).name.isBlank ())
+                createdVoiceNames.add (voiceNames.get (i));
 
         // The wave pool with all 16-bit samples; the addresses of the voices are word addresses.
         // Full dumps store the wave memory from address zero. Should the addresses not fit into
@@ -184,9 +275,10 @@ public class CasioFZDetector extends AbstractDetector<MetadataSettingsUI>
         if (banks.isEmpty ())
         {
             final IGroup group = new DefaultGroup ("Group 1");
-            for (final CasioFZVoice voice: voices)
+            for (int voiceIndex = 0; voiceIndex < voices.size (); voiceIndex++)
             {
-                final ISampleZone zone = createZone (voice, wavePool, availableWords, waveBase, bendRangeCents);
+                final CasioFZVoice voice = voices.get (voiceIndex);
+                final ISampleZone zone = createZone (voice, voiceNames.get (voiceIndex), wavePool, availableWords, waveBase, bendRangeCents);
                 if (zone != null)
                 {
                     zone.setKeyLow (Math.clamp (voice.lowKey, 0, 127));
@@ -198,7 +290,7 @@ public class CasioFZDetector extends AbstractDetector<MetadataSettingsUI>
             if (!group.getSampleZones ().isEmpty ())
             {
                 final String name = file.name ().isBlank () ? voices.get (0).name : file.name ();
-                results.add (this.createMultisampleSource (sourceFile, name, Collections.singletonList (group)));
+                results.add (this.createMultisampleSource (sourceFile, name, Collections.singletonList (group), "", createdVoiceNames));
             }
             return results;
         }
@@ -222,7 +314,7 @@ public class CasioFZDetector extends AbstractDetector<MetadataSettingsUI>
                     this.notifier.logError ("IDS_FZ_VOICE_OUT_OF_BOUNDS", Integer.toString (voiceIndex), bank.name);
                     continue;
                 }
-                final ISampleZone zone = createZone (voices.get (voiceIndex), wavePool, availableWords, waveBase, bendRangeCents);
+                final ISampleZone zone = createZone (voices.get (voiceIndex), voiceNames.get (voiceIndex), wavePool, availableWords, waveBase, bendRangeCents);
                 if (zone == null)
                     continue;
 
@@ -244,9 +336,34 @@ public class CasioFZDetector extends AbstractDetector<MetadataSettingsUI>
             String name = bank.name.isBlank () ? file.name () + " Bank " + (bankIndex + 1) : bank.name;
             if (name.isBlank ())
                 name = "Bank " + (bankIndex + 1);
-            results.add (this.createMultisampleSource (sourceFile, name, Collections.singletonList (group)));
+            results.add (this.createMultisampleSource (sourceFile, name, Collections.singletonList (group), "", createdVoiceNames));
         }
         return results;
+    }
+
+
+    /**
+     * Create a unique name for each voice. The samples are stored with the names of their zones,
+     * therefore voices without a name (e.g. all voices of the 'Herby Drumset' disks) or with the
+     * same name need different names, otherwise all their samples end up in one sample file.
+     *
+     * @param voices The voices
+     * @return The names in the order of the voices
+     */
+    private static List<String> createVoiceNames (final List<CasioFZVoice> voices)
+    {
+        final List<String> voiceNames = new ArrayList<> ();
+        final Set<String> usedNames = new HashSet<> ();
+        for (int i = 0; i < voices.size (); i++)
+        {
+            final String name = voices.get (i).name.trim ();
+            if (name.isEmpty () || usedNames.contains (name))
+                voiceNames.add (String.format ("%s %02d", name.isEmpty () ? "Voice" : name, Integer.valueOf (i + 1)));
+            else
+                voiceNames.add (name);
+            usedNames.add (voiceNames.getLast ());
+        }
+        return voiceNames;
     }
 
 
@@ -254,6 +371,7 @@ public class CasioFZDetector extends AbstractDetector<MetadataSettingsUI>
      * Create a sample zone from a voice.
      *
      * @param voice The voice
+     * @param zoneName The name for the zone
      * @param wavePool The wave data of the file
      * @param availableWords The number of words at the start of the wave pool which are present in
      *            the file, the rest is missing (truncated file or continued on the next disk)
@@ -261,7 +379,7 @@ public class CasioFZDetector extends AbstractDetector<MetadataSettingsUI>
      * @param bendRangeCents The pitch bend range in cents, -1 if not present
      * @return The zone or null if the voice has no sound
      */
-    private static ISampleZone createZone (final CasioFZVoice voice, final byte [] wavePool, final int availableWords, final long waveBase, final int bendRangeCents)
+    private static ISampleZone createZone (final CasioFZVoice voice, final String zoneName, final byte [] wavePool, final int availableWords, final long waveBase, final int bendRangeCents)
     {
         if (voice.mode == CasioFZVoice.MODE_NO_SOUND)
             return null;
@@ -279,7 +397,7 @@ public class CasioFZDetector extends AbstractDetector<MetadataSettingsUI>
         System.arraycopy (wavePool, waveStart * 2, pcm, 0, pcm.length);
         final InMemorySampleData sampleData = new InMemorySampleData (new DefaultAudioMetadata (1, voice.getSampleRate (), 16, numFrames), pcm);
 
-        final ISampleZone zone = new DefaultSampleZone (voice.name.isBlank () ? "Voice" : voice.name, sampleData);
+        final ISampleZone zone = new DefaultSampleZone (zoneName, sampleData);
         zone.setStart (Math.clamp (voice.generatorStart - waveBase - waveStart, 0, numFrames));
         zone.setStop (Math.clamp (voice.generatorEnd - waveBase - waveStart, 0, numFrames));
         zone.setReversed (voice.mode == CasioFZVoice.MODE_REVERSED);

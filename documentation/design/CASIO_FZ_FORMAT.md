@@ -26,9 +26,14 @@ the conversion. All multi-byte values are little-endian; in the C listings of th
 * Files spanning two disks: the high byte of `ext` is the number of the continuation disk
   (0 = first part). The continuation part (e.g. `AZFRISONAPPL` with `ext = 0x0102`) has a
   copy of the file head (counters of the complete file) followed directly by the remaining
-  wave data; the bank and voice blocks are only on the first disk. The continuation is
-  therefore skipped, the first part is read with the missing wave data as silence (voices
-  which lie completely in the missing part are dropped).
+  wave data; the bank and voice blocks are only on the first disk. The contents of the parts
+  (without their heads) are simply concatenated, e.g. `9000KSN16CH4` (Herby Drumset, 1 bank,
+  24 voices, 1772 wave blocks): 1277 content sectors on disk 1 (`ext = 0x0002`, the disk is
+  full) + 502 on disk 2 (`ext = 0x0102`) = 1 + 6 + 1772. The detector searches the other disk
+  images in the folder of the first disk for a part with the same name, type and counters
+  and the next disk number. A continuation disk on its own is ignored; if the continuation
+  is missing, the first part is read with the missing wave data as silence (voices which lie
+  completely in the missing part are dropped).
 * Content order: bank blocks (656 bytes each, effect parameters at offset 960 of the first
   block, 24 bytes), voice blocks (4 voices of 192 bytes per block, 256 bytes stride), wave
   blocks (512 16-bit samples per block, little-endian).
