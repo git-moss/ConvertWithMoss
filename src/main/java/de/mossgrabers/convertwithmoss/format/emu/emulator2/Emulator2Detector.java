@@ -561,12 +561,12 @@ public class Emulator2Detector extends AbstractDetector<MetadataSettingsUI>
             // the loop, which repeats when it is switched on and plays once when it is not, and a
             // few padding bytes. Playback starts at the region start unless the voice was set to
             // start later, e.g. a copy of a voice which plays only its sustained part
-            final int regionStart = readAddress (this.image, voiceRecord + Emulator2Constants.VOICE_REGION_START);
+            final int regionStart = readAddress (this.image, voiceRecord + Emulator2Constants.VOICE_REGION_START) - Emulator2Constants.BANK_ADDRESS + 2;
             final int slot = readAddress (this.image, voiceRecord + Emulator2Constants.VOICE_SLOT_SIZE);
-            int playStart = readAddress (this.image, voiceRecord + Emulator2Constants.VOICE_PLAY_START);
+            int playStart = readAddress (this.image, voiceRecord + Emulator2Constants.VOICE_PLAY_START) - Emulator2Constants.BANK_ADDRESS + 2;
             if (playStart < regionStart || playStart >= regionStart + slot)
                 playStart = regionStart;
-            final int loopStart = readAddress (this.image, voiceRecord + Emulator2Constants.VOICE_LOOP_START) - playStart;
+            final int loopStart = readAddress (this.image, voiceRecord + Emulator2Constants.VOICE_LOOP_START) - playStart - Emulator2Constants.BANK_ADDRESS + 2;
             final int loopLength = readAddress (this.image, voiceRecord + Emulator2Constants.VOICE_LOOP_LENGTH);
             final int playLength = readAddress (this.image, voiceRecord + Emulator2Constants.VOICE_PLAY_LENGTH);
             final int flags = this.image[voiceRecord + Emulator2Constants.VOICE_FLAGS] & 0xFF;

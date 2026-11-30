@@ -940,7 +940,7 @@ public class Emulator2Creator extends AbstractCreator<EmuDiskCreatorUI>
         for (final Voice voice: voices)
         {
             final int slot = voice.getSlotSize ();
-            final int available = Emulator2Constants.BANK_MEMORY_SIZE - address;
+            final int available = Emulator2Constants.BANK_MEMORY_SIZE - address + SAMPLE_MEMORY_GAP;
             if (slot > available)
             {
                 final int frames = available - voice.getPadding ();
@@ -954,7 +954,7 @@ public class Emulator2Creator extends AbstractCreator<EmuDiskCreatorUI>
                 this.notifier.logError ("IDS_EII_SAMPLE_SHORTENED", voice.name, Integer.toString (frames), formatDouble (frames / (double) Emulator2Constants.SAMPLE_RATE, 2));
             }
             voice.start = address;
-            System.arraycopy (voice.audio, 0, image, bank + address, voice.audio.length);
+            System.arraycopy (voice.audio, 0, image, bank + address - SAMPLE_MEMORY_GAP, voice.audio.length);
             address += voice.getSlotSize ();
         }
 
