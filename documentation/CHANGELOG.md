@@ -1,6 +1,6 @@
 # Changes
 
-## 21.1.0 (work-in-progress)
+## 22.0.0 (work-in-progress)
 
 * New: Destinations whose samplers support it can store the samples in other audio file formats than WAV: AIFF and FLAC for Ableton Sampler, DecentSampler, SFZ, TAL-Sampler and TX16Wx; AIFF for Elektron Tonverk, NI Maschine and Synthstrom Deluge.
 * New: The abbreviation SFX is recognized as a category tag at the start of a name (FX).
