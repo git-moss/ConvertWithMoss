@@ -294,11 +294,25 @@ public class Emulator2Detector extends AbstractDetector<MetadataSettingsUI>
     private static InMemorySampleData createSampleData (final byte [] image, final int offset, final int numFrames)
     {
         final byte [] pcm = new byte [numFrames * 2];
+        short prevValue = 0;
+        float DCCheckA = 0;
+        float DCCheckB = 0;
         for (int i = 0; i < numFrames; i++)
         {
-            final short value = EmuCompanding.expand (image[offset + i]);
+            final short DCvalueA = (short) (EmuCompanding.expand (image[offset + i]));
+            final short DCvalueB = (short) Math.clamp((EmuCompanding.expand (image[offset + i])) + prevValue * 0.98, -32768, 32767);
+            DCCheckA += (float) DCvalueA / numFrames;
+            DCCheckB += (float) DCvalueB / numFrames;
+            prevValue = DCvalueB;
+        }
+        DCCheckA = Math.abs(DCCheckB) >= 2048 ? DCCheckA : 0;
+        prevValue = 0;
+        for (int i = 0; i < numFrames; i++)
+        {
+            final short value = (short) Math.clamp((EmuCompanding.expand (image[offset + i]) - DCCheckA) + prevValue * 0.98, -32768, 32767);
             pcm[i * 2] = (byte) (value & 0xFF);
             pcm[i * 2 + 1] = (byte) (value >> 8 & 0xFF);
+            prevValue = value;
         }
         return new InMemorySampleData (new DefaultAudioMetadata (1, Emulator2Constants.SAMPLE_RATE, 16, numFrames), pcm);
     }
@@ -561,12 +575,12 @@ public class Emulator2Detector extends AbstractDetector<MetadataSettingsUI>
             // the loop, which repeats when it is switched on and plays once when it is not, and a
             // few padding bytes. Playback starts at the region start unless the voice was set to
             // start later, e.g. a copy of a voice which plays only its sustained part
-            final int regionStart = readAddress (this.image, voiceRecord + Emulator2Constants.VOICE_REGION_START);
+            final int regionStart = readAddress (this.image, voiceRecord + Emulator2Constants.VOICE_REGION_START) - Emulator2Constants.BANK_ADDRESS;
             final int slot = readAddress (this.image, voiceRecord + Emulator2Constants.VOICE_SLOT_SIZE);
-            int playStart = readAddress (this.image, voiceRecord + Emulator2Constants.VOICE_PLAY_START);
+            int playStart = readAddress (this.image, voiceRecord + Emulator2Constants.VOICE_PLAY_START) - Emulator2Constants.BANK_ADDRESS;
             if (playStart < regionStart || playStart >= regionStart + slot)
                 playStart = regionStart;
-            final int loopStart = readAddress (this.image, voiceRecord + Emulator2Constants.VOICE_LOOP_START) - playStart;
+            final int loopStart = readAddress (this.image, voiceRecord + Emulator2Constants.VOICE_LOOP_START) - playStart - Emulator2Constants.BANK_ADDRESS;
             final int loopLength = readAddress (this.image, voiceRecord + Emulator2Constants.VOICE_LOOP_LENGTH);
             final int playLength = readAddress (this.image, voiceRecord + Emulator2Constants.VOICE_PLAY_LENGTH);
             final int flags = this.image[voiceRecord + Emulator2Constants.VOICE_FLAGS] & 0xFF;

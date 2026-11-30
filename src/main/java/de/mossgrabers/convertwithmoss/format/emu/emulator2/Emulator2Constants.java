@@ -31,7 +31,7 @@ public class Emulator2Constants
      * address space. This is what the bank region of a disk holds - the rest of it is blank - and
      * what a bank file (EII) contains, less one byte.
      */
-    public static final int BANK_MEMORY_SIZE       = MEMORY_SIZE - BANK_ADDRESS;
+    public static final int BANK_MEMORY_SIZE       = 0x769ff;
 
     /** The keyboard of the Emulator II has 61 keys, C2 to C7. */
     public static final int NUM_KEYS               = 61;
@@ -193,7 +193,7 @@ public class Emulator2Constants
     public static final int ENTRY_END_SIZE         = 4;
 
     /** The Emulator II plays back at this fixed rate and cannot vary it. */
-    public static final int SAMPLE_RATE            = 27777;
+    public static final int SAMPLE_RATE            = 27778;
 
 
     /**

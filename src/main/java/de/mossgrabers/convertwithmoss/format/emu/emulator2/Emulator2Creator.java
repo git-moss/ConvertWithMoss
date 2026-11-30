@@ -760,12 +760,14 @@ public class Emulator2Creator extends AbstractCreator<EmuDiskCreatorUI>
         for (int frame = 0; frame < numFrames; frame++)
         {
             int sum = 0;
+            int prevSum = 0;
             for (int channel = 0; channel < numChannels; channel++)
             {
                 final int offset = (frame * numChannels + channel) * 2;
                 sum += (short) (wavData[offset] & 0xFF | (wavData[offset + 1] & 0xFF) << 8);
+                prevSum += (short) (wavData[Math.max(0, offset - numChannels * 2)] & 0xFF | (wavData[Math.max(0, offset - numChannels * 2) + 1] & 0xFF) << 8);
             }
-            voice.audio[frame] = (byte) EmuCompanding.compand (sum / numChannels);
+            voice.audio[frame] = (byte) EmuCompanding.compand (((int) (sum - prevSum * 0.98) / numChannels));
         }
 
         // The backwards mode of the sampler needs counters which run from the end of the voice,
@@ -940,7 +942,7 @@ public class Emulator2Creator extends AbstractCreator<EmuDiskCreatorUI>
         for (final Voice voice: voices)
         {
             final int slot = voice.getSlotSize ();
-            final int available = Emulator2Constants.BANK_MEMORY_SIZE - address;
+            final int available = Emulator2Constants.BANK_MEMORY_SIZE - address + Emulator2Constants.BANK_ADDRESS;
             if (slot > available)
             {
                 final int frames = available - voice.getPadding ();
@@ -954,7 +956,7 @@ public class Emulator2Creator extends AbstractCreator<EmuDiskCreatorUI>
                 this.notifier.logError ("IDS_EII_SAMPLE_SHORTENED", voice.name, Integer.toString (frames), formatDouble (frames / (double) Emulator2Constants.SAMPLE_RATE, 2));
             }
             voice.start = address;
-            System.arraycopy (voice.audio, 0, image, bank + address, voice.audio.length);
+            System.arraycopy (voice.audio, 0, image, bank + address - Emulator2Constants.BANK_ADDRESS, voice.audio.length);
             address += voice.getSlotSize ();
         }
 
@@ -986,6 +988,13 @@ public class Emulator2Creator extends AbstractCreator<EmuDiskCreatorUI>
             directory += 2;
         }
         writeKeyMaps (image, bank, presets.get (0));
+
+        image[0x13733] = (byte) (((short) Emulator2Constants.VOICE_ID_BASE + voices.size () ) & 0xFF);
+        image[0x138BF] = (byte) (((short) Emulator2Constants.VOICE_ID_BASE + voices.size () ) & 0xFF);
+        image[0x138C1] = (byte) (((short) Emulator2Constants.VOICE_ID_BASE + voices.size () ) & 0xFF);
+        writeAddress (image, 0x138C2, Emulator2Constants.BANK_MEMORY_SIZE);
+        image[0x138C7] = (byte) 0x08;
+
         return true;
     }
 
