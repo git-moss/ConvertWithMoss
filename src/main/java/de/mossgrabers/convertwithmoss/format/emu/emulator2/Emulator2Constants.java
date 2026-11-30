@@ -193,7 +193,7 @@ public class Emulator2Constants
     public static final int ENTRY_END_SIZE         = 4;
 
     /** The Emulator II plays back at this fixed rate and cannot vary it. */
-    public static final int SAMPLE_RATE            = 27777;
+    public static final int SAMPLE_RATE            = 27778;
 
 
     /**
