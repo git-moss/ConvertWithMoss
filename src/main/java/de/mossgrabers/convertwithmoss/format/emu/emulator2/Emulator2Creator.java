@@ -982,11 +982,13 @@ public class Emulator2Creator extends AbstractCreator<EmuDiskCreatorUI>
             // The address of the length word at the end of the record, which links to the next one
             final int link = Emulator2Constants.BANK_ADDRESS + presetPositions[index] + presetRecords[index].length - 2 - bank;
             image[directory] = (byte) (link >> 8 & 0xFF);
-            directory += 1;
+            if (index < presets.size () - 1)
+                image[directory + 1] = (byte) (link & 0xFF);
+            directory += 2;
         }
 
         final int uTable = bank + Emulator2Constants.VOICE_UNKNOWN_BASE;
-        final int uLink = Emulator2Constants.BANK_ADDRESS + presetPositions[0] + presetRecords[0].length - 2 - bank;
+        final int uLink = Emulator2Constants.BANK_ADDRESS + presetPositions[presets.size () - 1] + presetRecords[presets.size () - 1].length - 2 - bank;
         image[uTable] = (byte) (uLink >> 8 & 0xFF);
         image[uTable + 1] = (byte) (uLink & 0xFF);
         image[uTable + 2] = (byte) (uLink >> 8 & 0xFF);
