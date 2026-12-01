@@ -977,15 +977,24 @@ public class Emulator2Creator extends AbstractCreator<EmuDiskCreatorUI>
         for (int index = 0; index < voices.size (); index++)
             image[bank + Emulator2Constants.VOICE_LIST + index] = (byte) (Emulator2Constants.VOICE_ID_BASE + index);
         int directory = bank + Emulator2Constants.VOICE_LIST + Emulator2Constants.VOICE_LIST_SIZE;
-        for (int index = 0; index + 1 < presets.size (); index++)
+        for (int index = 0; index < presets.size (); index++)
         {
             // The address of the length word at the end of the record, which links to the next one
             final int link = Emulator2Constants.BANK_ADDRESS + presetPositions[index] + presetRecords[index].length - 2 - bank;
             image[directory] = (byte) (link >> 8 & 0xFF);
-            image[directory + 1] = (byte) (link & 0xFF);
-            directory += 2;
+            directory += 1;
         }
+
+        final int uTable = bank + Emulator2Constants.VOICE_UNKNOWN_BASE;
+        final int uLink = Emulator2Constants.BANK_ADDRESS + presetPositions[0] + presetRecords[0].length - 2 - bank;
+        image[uTable] = (byte) (uLink >> 8 & 0xFF);
+        image[uTable + 1] = (byte) (uLink & 0xFF);
+        image[uTable + 2] = (byte) (uLink >> 8 & 0xFF);
+        writeAddress (image, uTable + 3, Emulator2Constants.MEMORY_SIZE - 2);
+        writeAddress (image, uTable + 6, Emulator2Constants.MEMORY_SIZE);
+
         writeKeyMaps (image, bank, presets.get (0));
+
         return true;
     }
 

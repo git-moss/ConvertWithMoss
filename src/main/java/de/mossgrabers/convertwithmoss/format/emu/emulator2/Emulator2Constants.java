@@ -59,6 +59,8 @@ public class Emulator2Constants
     /** The identifier of the first voice record; an identifier below it means 'no voice'. */
     public static final int VOICE_ID_BASE          = 0x9B;
 
+    public static final int VOICE_UNKNOWN_BASE     = 0x4BF;
+
     /** The array of voice records. */
     public static final int VOICE_TABLE            = 0x500;
     /** The size of one voice record. */
