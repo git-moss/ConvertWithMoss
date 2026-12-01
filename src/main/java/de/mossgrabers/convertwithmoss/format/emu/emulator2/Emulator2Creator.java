@@ -907,7 +907,7 @@ public class Emulator2Creator extends AbstractCreator<EmuDiskCreatorUI>
 
     /**
      * Write the bank into the image: the key maps of the first preset, the voice list, the voice
-     * records, the preset records and the audio.
+     * records, the audio, and the preset records.
      *
      * @param image The disk image
      * @param builder The bank which was built
