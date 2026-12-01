@@ -78,12 +78,9 @@ public class MathUtils
      */
     public static int fromSignedComplement (final int value)
     {
-        if ((value & 0x8000) > 0)
-        {
-            final int i = ~(value - 1) & 0x7FFF;
-            return -i;
-        }
-        return value & 0x7FFF;
+        // Casting to short sign-extends the lower 16 bits, which also handles 0x8000 (-32768)
+        // correctly
+        return (short) value;
     }
 
 

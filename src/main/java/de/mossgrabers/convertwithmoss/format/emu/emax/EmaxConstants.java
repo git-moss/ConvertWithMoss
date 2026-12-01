@@ -22,6 +22,20 @@ public class EmaxConstants
 
     /** The size of the parameter memory, which holds the presets and the sample directory. */
     public static final int        PARAMETER_SIZE             = 0x7000;
+    /**
+     * On its disks the Emax keeps this many unused bytes between the parameter memory and the
+     * sample memory; the files which hold the memory (e.g. EM1) do not have them.
+     */
+    public static final int        DISK_SAMPLE_MEMORY_GAP     = 0x2000;
+    /**
+     * The Emax stores its 8 bit audio pre-emphasized and de-emphasizes it when it plays it: output
+     * = pole x previous output + gain x expanded input. The values are those of the Emulator II
+     * (see Emulator2Constants), whose factory sounds the Emax library took over in their stored
+     * form; they are not measured on the Emax itself. The Emax II stores linear 16 bit audio.
+     */
+    public static final double     DEEMPHASIS_POLE            = 0.9805;
+    /** The gain of the de-emphasis, which applies to the expansion of this class. */
+    public static final double     DEEMPHASIS_GAIN            = 0.4375;
     /** The number of frames the sample memory of the Emax holds; it stores one byte per frame. */
     public static final int        MEMORY_FRAMES_EMAX         = 0x80000;
     /** The number of frames the sample memory of a 2 MB Emax II holds; it stores two per frame. */

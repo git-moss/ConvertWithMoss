@@ -6,6 +6,8 @@
 * New: The abbreviation SFX is recognized as a category tag at the start of a name (FX).
 * Improved: The notes about samples which sound away from their root keys ('Note: the samples of ... sound +23.8 semitones from their root keys') and about loops which wrap with an audible step ('Note: 1 of the 14 loops of ... wrap with an audible step') are now optional (settings "Warn about sample pitch" and "Warn about loop clicks", on the command line `-cp` and `-cl`) and off by default. If they are off, the samples are not measured at all, which speeds up the conversion. The processing options 'Transpose: Auto', 'Snap loops which click' and 'Only loops which still click' still work without them. The log options are in their own section of the Settings dialog.
 * Fixed: WAV files which lack the pad byte after a chunk of an odd size (e.g. 24-bit mono samples followed by a sample chunk) could not be read ("Can't read sample file. Either not a WAV or broken"). The following chunk is now found at the position where it actually starts.
+* Fixed: Presets with the same name in one conversion (e.g. 'Dual Mode #2' in two banks of an Emax hard disk image) wrote their samples into the same folder, so one preset played the samples of the other one and loops could be invalid. The second preset is now named e.g. 'Dual Mode #2 (2)'.
+* Fixed: Zones with the same name but different audio were stored into one sample file, so all but one played the wrong audio and loops could be invalid (e.g. two different voices 'Vox 1 C3' on the Emulator II disk '60's Organ'). Such zones now get numbered names, e.g. 'Vox 1 C3 2'. Zones which play the same audio still share one file.
 * Performances
   * New: Instruments in performances have a mute and solo state.
 * 1010music Blackbox
@@ -29,6 +31,24 @@
   * Fixed: Files on disk images (IMG, HFE) were read shifted by one sector (the first sector range includes the file head) and with swapped voice/bank counters: voice files were not found at all and banks contained only one long sample.
   * Fixed: Voices without a name (or with the same name) were all stored into one sample file. Such voices are now named 'Voice 01', 'Voice 02', etc. These names are not used for the detection of the category (before, 'Voice' always resulted in the category 'Vocal').
   * Fixed: Written disk images used the wrong order of the bank/voice counters and a sector range without the file head. Disk images written by previous versions are no longer read correctly.
+* E-mu Emax / Emax II
+  * Fixed: The samples of the Emax sounded thin and harsh: the Emax stores its audio pre-emphasized like the Emulator II and de-emphasizes it when playing. The samples are now de-emphasized when read and pre-emphasized when written (with the filter of the Emulator II). The Emax II is not affected.
+  * Fixed: The samples of Emax banks on floppy and hard disk images (HFE, IMG, EM1FD, EZ1) started 8 KB (about 0.3 s) too early with the end of the previous sample: the Emax keeps 8 KB of unused memory in front of the sample memory on its disks. EM1 files were not affected.
+ * Fixed: Loops of resampled samples could be one frame too long or too short, which detuned short loops against the start of the sample (the pitch jumped when the loop started).
+* E-mu Emulator I
+  * Fixed: Loops of resampled samples could be one frame too long or too short, which detuned short loops against the start of the sample.
+* E-mu Emulator II
+  * Fixed: Sample rate adjustment for exported samples from Emulator II images, increased by 1 Hz for the sake of compatibility with other Emulator II tools like EMXP.
+  * Fixed: The samples were read from the wrong position (0x9600 bytes off), e.g. the voices of the factory disks played the audio of other voices. The sample addresses of the voices are memory addresses which start at the bank address 0x9600.
+  * Fixed: Written banks stored the sample addresses, the preset directory and the memory pointers of the sampler wrongly, e.g. EMXP could not load a bank with a single preset. All of them are now written as on the factory disks (checked with all 90 factory disks). Banks written by previous versions can no longer be read correctly.
+  * Fixed: A bank holds at most 99 voices (not 100), the 100th entry of the voice list is part of the preset directory.
+  * Fixed: Key ranges which only change the second voice (e.g. key 64 of 'Synth Strg 1' on the disk 'Marcato Strings') had no sample: the first voice of the previous range continues there. Key ranges which only change the first voice keep the second voice of the previous range.
+  * Fixed: Written presets with keys without a sample or with a second voice on only some keys played the wrong voices on the sampler.
+  * Fixed: The samples sounded harsh: the Emulator II stores its audio pre-emphasized and de-emphasizes it when playing. The samples are now de-emphasized when read (with the filter of EMXP) and pre-emphasized when written.
+  * Fixed: Voices with the same name but different audio were stored into one sample file, so presets played the wrong audio and some loops were invalid (e.g. the two voices 'Vox 1 C3' in the preset 'CHORUS VOX' of the disk '60's Organ'; 154 voices on 28 of the 90 factory disks). Such voices are now numbered, e.g. 'Vox 1 C3 2'.
+  * Fixed: The loops of some voices were 2 frames too short, e.g. all voices of the disk 'Grand Piano & Strings' and 'M Vce A#1' of 'Female Choir'.
+  * Fixed: Loops of resampled samples could be one frame too long or too short, which detuned short loops against the start of the sample.
+  * Improved: Written voices start with 2 blank frames like the voices of the factory disks, since EMXP leaves out the first 2 frames of a voice. When reading, these blank frames are left out as well, so a round trip keeps the samples and loops unchanged.
 * E-mu Emulator IV
   * New: Multis can be read as performances (also from ISO/IMG/HDA images). Every channel A1-A16 and B1-B16 which plays a preset becomes an instrument with the volume and panning of the channel.  
   * New: Performances are written as a bank whose multimap assigns the presets to the MIDI channels (A1-B16) with the volume and panning of the instruments. The multisetup is named after the performance.
@@ -62,6 +82,8 @@
 * SFZ
   * New: The option 'Convert samples to FLAC format' is replaced by the audio file format selection (WAV, AIFF, FLAC). The old setting and the CLI parameter SFZConvertToFlac are still supported.
 * SoundFont 2
+  * Fixed: An envelope time of -32768 time-cents was read as 1 second instead of 0.
+  * Fixed: Panned left/right mono samples combined to stereo could all get the same name, which resulted in only one sample file being used for all zones.
   * Fixed: The name of a SoundFont which contains only one preset is now taken from the file name. A SoundFont stores at most 19 characters of a preset name, so longer names were cut off, e.g. 'PAD Poly800 Better' instead of 'PAD Poly800 Better Than a 106' (24 of the 40 SoundFonts of Vulture Culture's 'Legendary Synths'), and libraries with one preset per file often name only the file, e.g. 'Organ2' is stored in 'BASS M1 Organ2.sf2' and 'LEAD Source Torture' in 'PAD Source Tortured Robots.sf2'. The stored names are still used for SoundFonts with several presets.
 * TAL Sampler
   * Fixed: An LFO with the wave form Sine was written as Noise. The value of Sine exists only since version 12 of the file format, the plug-in reads files of an older version - ConvertWithMoss wrote version 9 - with only 5 wave forms. Files are now written as version 12 and the wave forms of older files are read with the scale of their version.

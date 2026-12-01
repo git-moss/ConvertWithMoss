@@ -80,8 +80,6 @@ public class Emulator2Creator extends AbstractCreator<EmuDiskCreatorUI>
     private static final int     RANGE_LEVEL          = 0x70;
     /** The flag which the sampler sets in most key range entries; its meaning is not decoded. */
     private static final int     ENTRY_FLAGS_DEFAULT  = 0x08;
-    /** The sample memory of a bank starts this far behind the end of its records. */
-    private static final int     SAMPLE_MEMORY_GAP    = 0x95FE;
     /** The size of the operating system of the disk: tracks 0 to 21. */
     private static final int     OS_SIZE              = Emulator2Constants.BANK_OFFSET;
     /**
@@ -467,7 +465,7 @@ public class Emulator2Creator extends AbstractCreator<EmuDiskCreatorUI>
         final BankBuilder builder = new BankBuilder ();
         for (final IMultisampleSource multisampleSource: multisampleSources)
         {
-            if (builder.presets.size () >= Emulator2Constants.MAX_VOICES)
+            if (builder.presets.size () >= Emulator2Constants.PRESET_DIRECTORY_SIZE)
             {
                 this.notifier.logError ("IDS_EII_TOO_MANY_PRESETS", multisampleSource.getName ());
                 break;
@@ -756,7 +754,10 @@ public class Emulator2Creator extends AbstractCreator<EmuDiskCreatorUI>
         for (int i = 0; i < Emulator2Constants.VOICE_SIZE; i++)
             voice.settings[i] = (byte) VOICE_TEMPLATE[i];
         Emulator2VoiceSettings.writeEnvelopesAndFilter (zone, voice.settings);
-        voice.audio = new byte [numFrames];
+        // The backwards mode of the sampler needs counters which run from the end of the voice,
+        // therefore a reversed zone is written with its audio reversed, which plays the same
+        final boolean isReversed = zone.isReversed ();
+        final double [] audio = new double [numFrames];
         for (int frame = 0; frame < numFrames; frame++)
         {
             int sum = 0;
@@ -765,19 +766,17 @@ public class Emulator2Creator extends AbstractCreator<EmuDiskCreatorUI>
                 final int offset = (frame * numChannels + channel) * 2;
                 sum += (short) (wavData[offset] & 0xFF | (wavData[offset + 1] & 0xFF) << 8);
             }
-            voice.audio[frame] = (byte) EmuCompanding.compand (sum / numChannels);
+            audio[isReversed ? numFrames - 1 - frame : frame] = sum / (double) numChannels;
         }
 
-        // The backwards mode of the sampler needs counters which run from the end of the voice,
-        // therefore a reversed zone is written with its audio reversed, which plays the same
-        final boolean isReversed = zone.isReversed ();
-        if (isReversed)
-            for (int i = 0; i < numFrames / 2; i++)
-            {
-                final byte value = voice.audio[i];
-                voice.audio[i] = voice.audio[numFrames - 1 - i];
-                voice.audio[numFrames - 1 - i] = value;
-            }
+        // The sampler de-emphasizes the audio when it plays it, so it is stored pre-emphasized; very
+        // bright audio is attenuated to stay inside the range of the converter
+        final double peak = preemphasize (audio);
+        final double maximum = EmuCompanding.expand (0x7F);
+        final double attenuation = peak > maximum ? maximum / peak : 1;
+        voice.audio = new byte [numFrames];
+        for (int frame = 0; frame < numFrames; frame++)
+            voice.audio[frame] = (byte) EmuCompanding.compand ((int) Math.round (audio[frame] * attenuation));
 
         // The audio was re-sampled to the rate of the sampler, so the loop moves with it. The
         // sampler plays the loop as the end of a voice, so the audio behind the loop is dropped
@@ -786,9 +785,11 @@ public class Emulator2Creator extends AbstractCreator<EmuDiskCreatorUI>
             if (loop.getType () == LoopType.FORWARDS || loop.getType () == LoopType.ALTERNATING)
             {
                 // The loop end is the last frame of the loop, the length counts its frames; the
-                // loop of reversed audio is mirrored with it
+                // loop of reversed audio is mirrored with it. The length is scaled as a length:
+                // rounding start and end separately can make it a frame longer or shorter, which
+                // detunes a short loop against the audio in front of it
                 final int sourceStart = (int) Math.round (loop.getStart () * rateRatio);
-                final int sourceEnd = (int) Math.round (loop.getEnd () * rateRatio);
+                final int sourceEnd = sourceStart + (int) Math.round ((loop.getEnd () - loop.getStart () + 1) * rateRatio) - 1;
                 final int loopEnd = Math.clamp (isReversed ? numFrames - 1 - sourceStart : sourceEnd, 0, numFrames - 1);
                 final int loopStart = Math.clamp (isReversed ? numFrames - 1 - sourceEnd : sourceStart, 0, Math.max (0, loopEnd + 1 - MINIMUM_LOOP_LENGTH));
                 if (loopEnd + 1 - loopStart >= MINIMUM_LOOP_LENGTH)
@@ -802,6 +803,14 @@ public class Emulator2Creator extends AbstractCreator<EmuDiskCreatorUI>
                 }
                 break;
             }
+
+        // Like the voices of the factory disks the audio starts with 2 blank frames, which the
+        // sampler plays as well but which EMXP takes for padding and leaves out when it reads a voice
+        final byte [] audioWithBlankFrames = new byte [Emulator2Constants.VOICE_BLANK_FRAMES + voice.audio.length];
+        System.arraycopy (voice.audio, 0, audioWithBlankFrames, Emulator2Constants.VOICE_BLANK_FRAMES, voice.audio.length);
+        voice.audio = audioWithBlankFrames;
+        if (voice.hasLoop)
+            voice.loopStart += Emulator2Constants.VOICE_BLANK_FRAMES;
         return voice;
     }
 
@@ -934,13 +943,13 @@ public class Emulator2Creator extends AbstractCreator<EmuDiskCreatorUI>
         final int chainEnd = position;
 
         // The audio, one slot per voice which holds the audio up to the end of its loop and a
-        // few padding bytes; the memory which the sampler saves ends 0x9600 bytes before the end
-        // of its address space
-        int address = chainEnd - bank + SAMPLE_MEMORY_GAP;
+        // few padding bytes, directly behind the length word which ends the preset chain; the
+        // memory which the sampler saves ends 0x9600 bytes before the end of its address space
+        int samplePosition = chainEnd - bank;
         for (final Voice voice: voices)
         {
             final int slot = voice.getSlotSize ();
-            final int available = Emulator2Constants.BANK_MEMORY_SIZE - address;
+            final int available = Emulator2Constants.BANK_MEMORY_SIZE - samplePosition;
             if (slot > available)
             {
                 final int frames = available - voice.getPadding ();
@@ -953,9 +962,9 @@ public class Emulator2Creator extends AbstractCreator<EmuDiskCreatorUI>
                 voice.truncate (frames);
                 this.notifier.logError ("IDS_EII_SAMPLE_SHORTENED", voice.name, Integer.toString (frames), formatDouble (frames / (double) Emulator2Constants.SAMPLE_RATE, 2));
             }
-            voice.start = address;
-            System.arraycopy (voice.audio, 0, image, bank + address, voice.audio.length);
-            address += voice.getSlotSize ();
+            voice.start = samplePosition;
+            System.arraycopy (voice.audio, 0, image, bank + samplePosition, voice.audio.length);
+            samplePosition += voice.getSlotSize ();
         }
 
         for (int index = 0; index < voices.size (); index++)
@@ -969,22 +978,26 @@ public class Emulator2Creator extends AbstractCreator<EmuDiskCreatorUI>
             writeWord (image, presetPositions[index] + presetRecords[index].length - 2, index + 1 < presets.size () ? presetRecords[index + 1].length : 0);
         }
 
-        // The first preset is the selected one: its record, the list of the voices of the bank
-        // and the directory of the presets
+        // The first preset is the selected one: its record and the list of the voices of the bank
         Arrays.fill (image, bank, bank + Emulator2Constants.PRESET_NAME_LENGTH, (byte) ' ');
         System.arraycopy (presetRecords[0], 0, image, bank + Emulator2Constants.SELECTED_PRESET, Emulator2Constants.PRESET_ENTRIES_OFFSET);
         image[bank + Emulator2Constants.SELECTED_PRESET + Emulator2Constants.PRESET_ENTRIES_OFFSET] = 1;
         for (int index = 0; index < voices.size (); index++)
             image[bank + Emulator2Constants.VOICE_LIST + index] = (byte) (Emulator2Constants.VOICE_ID_BASE + index);
-        int directory = bank + Emulator2Constants.VOICE_LIST + Emulator2Constants.VOICE_LIST_SIZE;
-        for (int index = 0; index + 1 < presets.size (); index++)
-        {
-            // The address of the length word at the end of the record, which links to the next one
-            final int link = Emulator2Constants.BANK_ADDRESS + presetPositions[index] + presetRecords[index].length - 2 - bank;
-            image[directory] = (byte) (link >> 8 & 0xFF);
-            image[directory + 1] = (byte) (link & 0xFF);
-            directory += 2;
-        }
+
+        // The directory of the presets holds the address of the length word in front of each
+        // record: the one in front of the chain for the first preset, the end of the previous
+        // record for the others
+        for (int index = 0; index < presets.size (); index++)
+            writeWord (image, bank + Emulator2Constants.PRESET_DIRECTORY + 2 * index, Emulator2Constants.BANK_ADDRESS + presetPositions[index] - 2 - bank);
+
+        // The memory management of the sampler: the start and the end of the preset chain, the end
+        // of the used sample memory and the end of the whole sample memory
+        writeWord (image, bank + Emulator2Constants.CHAIN_START, Emulator2Constants.BANK_ADDRESS + recordsEnd - bank);
+        writeWord (image, bank + Emulator2Constants.CHAIN_END, Emulator2Constants.BANK_ADDRESS + chainEnd - 2 - bank);
+        writeAddress (image, bank + Emulator2Constants.SAMPLE_MEMORY_END, Emulator2Constants.BANK_ADDRESS + samplePosition);
+        writeAddress (image, bank + Emulator2Constants.SAMPLE_MEMORY_TOP, Emulator2Constants.MEMORY_SIZE);
+
         writeKeyMaps (image, bank, presets.get (0));
         return true;
     }
@@ -1035,8 +1048,12 @@ public class Emulator2Creator extends AbstractCreator<EmuDiskCreatorUI>
     private static byte [] createPresetRecord (final Preset preset)
     {
         int size = Emulator2Constants.PRESET_ENTRIES_OFFSET + Emulator2Constants.ENTRY_END_SIZE + 2;
+        KeyRange previous = null;
         for (final KeyRange range: preset.ranges)
-            size += Emulator2Constants.ENTRY_SIZE + (range.secondVoice > 0 ? Emulator2Constants.ENTRY_SECONDARY_SIZE : 0);
+        {
+            size += Emulator2Constants.ENTRY_SIZE + (getEntryMode (range, previous) == Emulator2Constants.ENTRY_MODE_DUAL ? Emulator2Constants.ENTRY_SECONDARY_SIZE : 0);
+            previous = range;
+        }
 
         final byte [] presetRecord = new byte [size];
         System.arraycopy (PRESET_HEADER, 0, presetRecord, 0, PRESET_HEADER.length);
@@ -1046,24 +1063,22 @@ public class Emulator2Creator extends AbstractCreator<EmuDiskCreatorUI>
         System.arraycopy (PRESET_PARAMETERS, 0, presetRecord, Emulator2Constants.PRESET_NAME_OFFSET + Emulator2Constants.PRESET_NAME_LENGTH, PRESET_PARAMETERS.length);
 
         int position = Emulator2Constants.PRESET_ENTRIES_OFFSET;
+        previous = null;
         for (final KeyRange range: preset.ranges)
         {
-            final int mode;
-            if (range.voice == 0)
-                mode = 1;
-            else
-                mode = range.secondVoice > 0 ? Emulator2Constants.ENTRY_MODE_DUAL : 2;
+            final int mode = getEntryMode (range, previous);
+            previous = range;
             presetRecord[position] = (byte) (mode << Emulator2Constants.ENTRY_MODE_SHIFT | range.numKeys);
             presetRecord[position + Emulator2Constants.ENTRY_FLAGS] = (byte) (ENTRY_FLAGS_DEFAULT | getNonTransposeFlags (range));
             presetRecord[position + Emulator2Constants.ENTRY_VOICE] = (byte) range.voice;
             presetRecord[position + Emulator2Constants.ENTRY_TRANSPOSE] = (byte) range.transpose;
             presetRecord[position + Emulator2Constants.ENTRY_LEVEL] = (byte) (range.voice > 0 ? RANGE_LEVEL : 0);
             position += Emulator2Constants.ENTRY_SIZE;
-            if (range.secondVoice > 0)
+            if (mode == Emulator2Constants.ENTRY_MODE_DUAL)
             {
                 presetRecord[position] = (byte) range.secondVoice;
                 presetRecord[position + 1] = (byte) range.secondTranspose;
-                presetRecord[position + 2] = (byte) RANGE_LEVEL;
+                presetRecord[position + 2] = (byte) (range.secondVoice > 0 ? RANGE_LEVEL : 0);
                 position += Emulator2Constants.ENTRY_SECONDARY_SIZE;
             }
         }
@@ -1074,8 +1089,44 @@ public class Emulator2Creator extends AbstractCreator<EmuDiskCreatorUI>
 
 
     /**
-     * Get the flags of the non-transpose mode of a key range. An entry without a first voice holds
-     * the second voice only, which takes the flag of the second voice.
+     * Pre-emphasize audio, the inverse of the de-emphasis of the sampler.
+     *
+     * @param audio The audio, which is replaced by the pre-emphasized one
+     * @return The largest magnitude of the pre-emphasized audio
+     */
+    private static double preemphasize (final double [] audio)
+    {
+        double previous = 0;
+        double peak = 0;
+        for (int i = 0; i < audio.length; i++)
+        {
+            final double value = audio[i];
+            audio[i] = (value - Emulator2Constants.DEEMPHASIS_POLE * previous) / Emulator2Constants.DEEMPHASIS_GAIN;
+            previous = value;
+            peak = Math.max (peak, Math.abs (audio[i]));
+        }
+        return peak;
+    }
+
+
+    /**
+     * Get the mode of the entry of a key range. An entry sets the first voice (mode 2), the second
+     * voice (mode 1) or both (mode 3); a voice which it does not set continues from the previous
+     * entry. Every entry therefore sets the first voice - none for a range without one - and also
+     * the second voice if the range or the previous one plays a second voice.
+     *
+     * @param range The key range
+     * @param previous The previous key range, null for the first one
+     * @return The mode
+     */
+    private static int getEntryMode (final KeyRange range, final KeyRange previous)
+    {
+        return range.secondVoice > 0 || previous != null && previous.secondVoice > 0 ? Emulator2Constants.ENTRY_MODE_DUAL : Emulator2Constants.ENTRY_MODE_FIRST;
+    }
+
+
+    /**
+     * Get the flags of the non-transpose mode of a key range.
      *
      * @param range The key range
      * @return The flags
@@ -1083,8 +1134,8 @@ public class Emulator2Creator extends AbstractCreator<EmuDiskCreatorUI>
     private static int getNonTransposeFlags (final KeyRange range)
     {
         int flags = 0;
-        if (range.nonTranspose)
-            flags |= range.voice > 0 ? Emulator2Constants.ENTRY_NON_TRANSPOSE : Emulator2Constants.ENTRY_NON_TRANSPOSE_2;
+        if (range.nonTranspose && range.voice > 0)
+            flags |= Emulator2Constants.ENTRY_NON_TRANSPOSE;
         if (range.secondNonTranspose && range.secondVoice > 0)
             flags |= Emulator2Constants.ENTRY_NON_TRANSPOSE_2;
         return flags;
@@ -1134,11 +1185,12 @@ public class Emulator2Creator extends AbstractCreator<EmuDiskCreatorUI>
         // The counters of an alternating loop count from a different base
         final int attack = voice.hasLoop ? voice.loopStart : voice.audio.length;
         final int loopLength = voice.hasLoop ? voice.loopLength : Emulator2Constants.VOICE_NO_LOOP_LENGTH;
-        final int loopStart = voice.start + attack;
+        final int start = Emulator2Constants.BANK_ADDRESS + voice.start;
+        final int loopStart = start + attack;
         final int slot = voice.getSlotSize ();
         final boolean alternating = voice.hasLoop && voice.alternating;
         final int loopCounterBase = alternating ? Emulator2Constants.VOICE_COUNTER_BASE_ALT : Emulator2Constants.VOICE_COUNTER_BASE;
-        writeAddress (image, voiceRecord + Emulator2Constants.VOICE_START_MINUS_ONE, voice.start - 1);
+        writeAddress (image, voiceRecord + Emulator2Constants.VOICE_START_MINUS_ONE, start - 1);
         writeAddress (image, voiceRecord + Emulator2Constants.VOICE_COUNTER_LENGTH, Emulator2Constants.VOICE_COUNTER_BASE - attack);
         writeAddress (image, voiceRecord + Emulator2Constants.VOICE_COUNTER_END, loopStart - 1);
         writeAddress (image, voiceRecord + Emulator2Constants.VOICE_COUNTER_LOOP, loopCounterBase - loopLength);
@@ -1147,11 +1199,11 @@ public class Emulator2Creator extends AbstractCreator<EmuDiskCreatorUI>
         if (voice.hasLoop)
             flags |= Emulator2Constants.VOICE_FLAG_LOOP | (alternating ? Emulator2Constants.VOICE_FLAG_ALTERNATING : 0);
         image[voiceRecord + Emulator2Constants.VOICE_FLAGS] = (byte) flags;
-        writeAddress (image, voiceRecord + Emulator2Constants.VOICE_REGION_START, voice.start);
+        writeAddress (image, voiceRecord + Emulator2Constants.VOICE_REGION_START, start);
         writeAddress (image, voiceRecord + Emulator2Constants.VOICE_SLOT_SIZE, slot);
         writeAddress (image, voiceRecord + Emulator2Constants.VOICE_LOOP_START, loopStart);
         writeAddress (image, voiceRecord + Emulator2Constants.VOICE_LOOP_LENGTH, loopLength);
-        writeAddress (image, voiceRecord + Emulator2Constants.VOICE_PLAY_START, voice.start);
+        writeAddress (image, voiceRecord + Emulator2Constants.VOICE_PLAY_START, start);
         writeAddress (image, voiceRecord + Emulator2Constants.VOICE_PLAY_LENGTH, slot);
     }
 
@@ -1209,6 +1261,7 @@ public class Emulator2Creator extends AbstractCreator<EmuDiskCreatorUI>
         String  name;
         /** The audio up to the end of the loop. */
         byte [] audio;
+        /** The position of the audio in the bank. */
         int     start;
         boolean hasLoop;
         int     loopStart;

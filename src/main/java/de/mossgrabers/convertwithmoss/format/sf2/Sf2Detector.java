@@ -8,7 +8,10 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -484,7 +487,59 @@ public class Sf2Detector extends AbstractDetector<Sf2DetectorUI>
             group.setSampleZones (resultSamples);
         }
 
+        ensureUniqueSampleNames (groups);
         return groups;
+    }
+
+
+    /**
+     * Combining the names of a left and right sample to their common prefix can result in the same
+     * name for different stereo samples, e.g. 'C35 C1 A-L' and 'C35 R C1 A' become 'C35' for all
+     * key ranges. Since the name is used as the file name of the sample, all zones would refer to
+     * the same sample file. In that case the name of the left sample is used instead, without a
+     * trailing left channel marker like '-L', '_L', ' Left' or '(L)'.
+     *
+     * @param groups The groups with the combined samples
+     */
+    private static void ensureUniqueSampleNames (final List<IGroup> groups)
+    {
+        final Map<String, Set<String>> samplesByName = new HashMap<> ();
+        for (final IGroup group: groups)
+            for (final ISampleZone zone: group.getSampleZones ())
+                if (zone.getSampleData ().orElse (null) instanceof final Sf2SampleData sampleData)
+                    samplesByName.computeIfAbsent (zone.getName (), _ -> new HashSet<> ()).add (getSampleKey (sampleData));
+
+        for (final IGroup group: groups)
+            for (final ISampleZone zone: group.getSampleZones ())
+                if (zone.getSampleData ().orElse (null) instanceof final Sf2SampleData sampleData && samplesByName.get (zone.getName ()).size () > 1)
+                    zone.setName (removeLeftMarker (sampleData.getSample ().getName ()));
+    }
+
+
+    /**
+     * Remove a trailing left channel marker like '-L', '_L', ' Left' or '(L)' from a sample name.
+     *
+     * @param name The name of a left channel sample
+     * @return The name without the marker or the unchanged name if there is no marker or nothing
+     *         would be left
+     */
+    private static String removeLeftMarker (final String name)
+    {
+        final String result = name.replaceFirst ("(?:[ _.-]+(?:L|Left|LEFT)|\\s*\\((?:L|Left|LEFT)\\))$", "").trim ();
+        return result.isEmpty () ? name : result;
+    }
+
+
+    /**
+     * Create a key which identifies the left and right sample of a sample data. A sample which is
+     * used in several zones results in the same key.
+     *
+     * @param sampleData The sample data
+     * @return The key
+     */
+    private static String getSampleKey (final Sf2SampleData sampleData)
+    {
+        return sampleData.getSample ().getSampleIndex () + "/" + sampleData.getRightSample ().getSampleIndex ();
     }
 
 

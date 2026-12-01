@@ -616,13 +616,17 @@ public class EmaxCreator extends AbstractCreator<EmaxCreatorUI>
         sample.numFrames = numFrames;
         sample.audio = encode (wavData, numFrames, numChannels, builder.model);
 
-        // The audio was re-sampled to the rate of the sampler, so the loop moves with it
+        // The audio was re-sampled to the rate of the sampler, so the loop moves with it. The
+        // length of the loop (the end is its last frame) is scaled as a length: rounding start and
+        // end separately can make it a frame longer or shorter, which detunes a short loop against
+        // the audio in front of it
         final double rateRatio = sampleRate / (double) sourceRate;
         for (final ISampleLoop loop: zone.getLoops ())
             if (loop.getType () == LoopType.FORWARDS || loop.getType () == LoopType.ALTERNATING)
             {
-                final int loopEnd = Math.clamp ((int) Math.round (loop.getEnd () * rateRatio), 0, numFrames);
-                final int loopStart = Math.clamp ((int) Math.round (loop.getStart () * rateRatio), 0, Math.max (0, loopEnd - MINIMUM_LOOP_LENGTH));
+                final int scaledStart = (int) Math.round (loop.getStart () * rateRatio);
+                final int loopEnd = Math.clamp (scaledStart + (int) Math.round ((loop.getEnd () - loop.getStart () + 1) * rateRatio) - 1, 0, numFrames);
+                final int loopStart = Math.clamp (scaledStart, 0, Math.max (0, loopEnd - MINIMUM_LOOP_LENGTH));
                 if (loopEnd - loopStart >= MINIMUM_LOOP_LENGTH)
                 {
                     sample.hasLoop = true;
@@ -700,7 +704,8 @@ public class EmaxCreator extends AbstractCreator<EmaxCreatorUI>
 
     /**
      * Mix the audio down to one channel and encode it the way the sampler stores it: the Emax
-     * compands each frame into one byte, the Emax II keeps the 16 bit frame.
+     * pre-emphasizes the audio and compands each frame into one byte, the Emax II keeps the 16 bit
+     * frame.
      *
      * @param wavData The 16 bit audio
      * @param numFrames The number of frames
@@ -711,6 +716,9 @@ public class EmaxCreator extends AbstractCreator<EmaxCreatorUI>
     private static byte [] encode (final byte [] wavData, final int numFrames, final int numChannels, final EmaxModel model)
     {
         final byte [] audio = new byte [numFrames * model.getBytesPerFrame ()];
+        final double [] preemphasized = new double [numFrames];
+        double previous = 0;
+        double peak = 0;
         for (int frame = 0; frame < numFrames; frame++)
         {
             int sum = 0;
@@ -726,8 +734,21 @@ public class EmaxCreator extends AbstractCreator<EmaxCreatorUI>
                 audio[frame * 2 + 1] = (byte) (value >> 8 & 0xFF);
             }
             else
-                audio[frame] = (byte) EmaxConstants.compand (value);
+            {
+                // The inverse of the de-emphasis which the sampler applies when it plays the audio
+                preemphasized[frame] = (value - EmaxConstants.DEEMPHASIS_POLE * previous) / EmaxConstants.DEEMPHASIS_GAIN;
+                previous = value;
+                peak = Math.max (peak, Math.abs (preemphasized[frame]));
+            }
         }
+        if (model == EmaxModel.EMAX_2)
+            return audio;
+
+        // Very bright audio is attenuated to stay inside the range of the converter
+        final double maximum = EmaxConstants.expand (0x7F);
+        final double attenuation = peak > maximum ? maximum / peak : 1;
+        for (int frame = 0; frame < numFrames; frame++)
+            audio[frame] = (byte) EmaxConstants.compand ((int) Math.round (preemphasized[frame] * attenuation));
         return audio;
     }
 

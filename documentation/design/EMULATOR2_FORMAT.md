@@ -13,8 +13,8 @@ machine writing a proprietary FM track format that no PC floppy controller can r
 | Sample resolution | 8 bit, AM6072 companded (not linear PCM) | **confirmed** (service manual, audio) |
 | Sample rate | 27,777 Hz, fixed | *reported*, consistent with the loop periods of the factory voices |
 | Sample memory | a 512 KB address space (1 MB on the Emulator II+, as two banks), of which the sampler saves **485,888 bytes** of bank: from the bank address `0x9600` to the end of the 512 KB | **confirmed** (the bank region of every factory disk is blank behind that) |
-| Voices per bank | up to 100 | **confirmed** (voice list of 100 entries) |
-| Presets per bank | up to 100 | *reported* |
+| Voices per bank | up to 99 | **confirmed** (voice list of 99 entries, the preset directory follows) |
+| Presets per bank | up to 100 | **confirmed** (preset directory of 100 entries) |
 | Keyboard | 61 keys, C2 to C7 = MIDI 36 to 96 | **confirmed** (pitch of named factory voices) |
 | Voice settings | filter (SSM2045 4-pole low-pass) with cutoff, Q, keyboard tracking and envelope, VCA and VCF envelopes, LFO to pitch, filter and level, level, five velocity amounts, fine tuning, chorus | **decoded** except chorus and loop-in-release (see *Voice settings*) |
 
@@ -80,8 +80,9 @@ what the creator writes when no system file is named.
 
 The bank is the memory image of the operating system, so its layout is that of the OS data
 structures. It is loaded at CPU address **`0x9600`** of the parameter memory: every 16-bit pointer
-in the bank is `0x9600 + offset`, which is what identifies the voice records (see below). All
-offsets here are relative to the bank start.
+in the bank is `0x9600 + offset`, which is what identifies the voice records (see below). The
+addresses of the sample memory (24 bit) use the same base: the audio at bank offset `x` has the
+address `0x9600 + x`. All offsets here are relative to the bank start.
 
 | Offset | Size | Content |
 |--------|------|---------|
@@ -89,8 +90,12 @@ offsets here are relative to the bank start.
 | `0x00C` | 11 × 61 | the expanded key maps of the selected preset, one byte per key of the 61-key keyboard (see *The selected preset*) |
 | `0x2AB` | 35 | the header, name and parameters of the selected preset |
 | `0x2CE` | 1 | the number of the selected preset |
-| `0x2CF` | 100 | the **voice list**: the identifier of each voice number, `0x9B` + record index, 0 for an unused number |
-| `0x333` | 2 × n | the preset directory: for each preset but the last the CPU address (big-endian) of the length word which ends its record |
+| `0x2CF` | 99 | the **voice list**: the identifier of each voice number, `0x9B` + record index, 0 for an unused number |
+| `0x332` | 2 × 100 | the **preset directory**: for each preset number from 1 the address (16 bit little-endian) of the length word in front of its record - the one in front of the chain or the end of another record -, 0 for an empty preset; the order is the one of the preset numbers, not of the records in memory. On 38 of the 90 factory disks it also holds one or two addresses between `0xFF58` and `0xFFD6` which are not part of the chain (not decoded) |
+| `0x4BE` | 2 | the address of the length word in front of the preset chain |
+| `0x4C0` | 2 | the address of the length word 0 which ends the preset chain: the start of the sample memory, the region start of the first voice on 83 of the 90 factory disks |
+| `0x4C2` | 3 | the address behind the used sample memory: the end of the last voice region on 81 of the 86 disks with voices, behind it on the others |
+| `0x4C5` | 3 | the address behind the sample memory, `0x80000` on 52 disks; the 38 disks with the additional directory entries hold a smaller value |
 | `0x500` | 256 × n | the **voice records** |
 | behind them | | the **preset records** |
 | further behind | | the **sample memory** |
@@ -112,11 +117,11 @@ the part which describes the sample is:
 | `+0x22`, `+0x26`, `+0x95`, `+0xA9` | 2-3 | pointers into the record itself: `0x9B00 + 0x100 × index + offset`, so the high byte names the record |
 | `+0xBA` | 12 | name, ASCII, space padded |
 | `+0xC6` | 1 | flags (the switches of the Voice Definition module, see *Voice flags*): bit 0 (`0x01`) = solo mode, **bit 2 (`0x04`) = loop on**, bit 3 (`0x08`) = alternating loop (`<-->` mode), bit 4 (`0x10`) = backwards, bit 5 (`0x20`) = loop in release; `0x24` (looped) and `0x20` (not looped) are the usual values, bit 1 is not decoded |
-| `+0xC7` | 3 | **region start**, relative to the bank: the memory of the voice |
+| `+0xC7` | 3 | **region start**, an address: the memory of the voice |
 | `+0xCA` | 3 | **slot size** = the audio up to the end of the loop + 4 (+ 2 without a loop); the next voice's start on a contiguous bank |
-| `+0xCD` | 3 | **loop start**, relative to the bank: the audio in front of it plays once |
+| `+0xCD` | 3 | **loop start**, an address: the audio in front of it plays once |
 | `+0xD0` | 3 | **loop length** in frames; 1 or 2 when the voice has no loop |
-| `+0xD3` | 3 | **playback start**, relative to the bank: the region start on 3,707 of the 3,848 factory voices, later on the others |
+| `+0xD3` | 3 | **playback start**, an address: the region start on 3,707 of the 3,848 factory voices, later on the others |
 | `+0xD6` | 3 | the number of frames from the playback start to the end of the loop + 4 (+ 2 without a loop) - the slot size for a voice which plays from its region start |
 | `+0x1A`-`+0xB9`, `+0xF0`-`+0xFF` | | the settings of the voice: filter, envelopes, LFO, level, velocity (see *Voice settings*) |
 
@@ -275,8 +280,14 @@ the signature presets of the Northstar and OMI libraries, which lost the presets
 A key range entry is 5 bytes: `[mode << 6 | count] [flags] [voice] [transposition] [level]`.
 The count is the number of keys, the ranges follow each other from the lowest key and sum to 61 -
 or to less, when a preset leaves the upper keys unassigned (47 of the 7,800 presets of the
-community library, e.g. `Crowd Noise` with 18 keys). The mode is 1 for a silent range (voice 0), 2 for one voice and 3 for a range which plays
-**two voices** - the second voice follows as 3 more bytes `[voice] [transposition] [level]`. The
+community library, e.g. `Crowd Noise` with 18 keys). The mode tells **which of the two voices the
+entry sets**: 2 the first voice, 1 the second voice (its voice, transposition and level are then in
+the bytes of the entry) and 3 both - the second voice follows as 3 more bytes `[voice]
+[transposition] [level]`. **A voice which an entry does not set continues from the previous entry**,
+with its transposition rising by one per key; voice 0 means none. This is how the sampler expands
+the entries into the key maps: all 5,489 keys of the selected presets of the 90 factory disks
+match it. 1,021 entries of the factory disks have mode 1, 639 of them with voice 0 - a single key
+which only drops the second voice and keeps playing the first one, e.g. key 64 of `Synth Strg 1`. The
 voice is a 1-based *voice number*, resolved through the voice list at `0x2CF` to a record; a bank
 without a voice list numbers its records in their order. The level is `0x70` on 361 of 375 factory
 ranges.
@@ -361,9 +372,12 @@ the first reader, which read them, saw one preset per disk - the factory disks h
 
 ### Sample memory
 
-The audio follows the records: on 88 of 91 factory disks the first sample starts exactly
-**`0x95FE` bytes behind the end of the preset chain**, and the voices' slots follow each other
-without gaps in the order in which the voices were recorded.
+The audio follows the records: on 83 of the 90 factory disks the region of the first voice starts
+exactly at the **length word 0 which ends the preset chain** (on 7 of them its two bytes belong to
+the voice), and the voices' slots follow each other without gaps in the order in which the voices
+were recorded. The counter block of a voice holds its playback start − 1 (3,544 of 3,624 voices),
+so the sampler plays from the address itself. The first description took the addresses for bank
+offsets, which put the audio `0x95FE` bytes behind the end of the chain.
 
 The sampler lets a voice be recorded into the whole of its address space but saves only the bank
 memory below `0x80000` − `0x9600`, so the audio behind bank offset `0x76A00` is on no disk: 124
@@ -390,6 +404,23 @@ expansion × 0.7 for all 256 byte values (see `EMULATOR1_FORMAT.md`). `EmuCompan
 transfer function in both directions for the Emulator and the Emulator II; the Emax keeps its
 own copy in `EmaxConstants`.
 
+Unlike the Emulator, the **Emulator II stores its audio pre-emphasized** and de-emphasizes it when
+it plays it. The SoundFonts which EMXP makes of the factory disks are the expansion through a
+first-order de-emphasis
+
+```
+y[n] = 0.9805 × y[n−1] + 1.75 × magnitude[n−1]
+```
+
+The fit to the 10 samples of *ARP 2600* gives the same coefficients to four digits with a
+remaining error of 0.01 %; the raw expansion correlates only by about 0.3 with them. The filter
+lowers the treble by 6 dB per octave against the bass (the pole is at about 87 Hz), which is why
+the expansion alone sounds harsh. It is applied in the order in which the voice plays, from the end
+for a voice which plays backwards. It raises the low frequencies up to 22× (with the gain of
+`EmuCompanding`), so 2 % of the factory voices - drums with a strong low thump, e.g. *Snare* of
+*Bass, Synth, Drums* - exceed 16 bit; the reader attenuates them to fit and raises the gain of their
+zones by the same amount. The writer stores the audio pre-emphasized with the inverse filter.
+
 ## The converter
 
 `Emulator2Detector` reads `.img`, `.emuiifd` and `.hfe` disk images and `.eii` bank files; every
@@ -413,8 +444,12 @@ real-time control enable flags, the VCA envelope with its velocity to attack, th
 tables, the keyboard tracking and the filter envelope (amount, direction, stages, sustain, velocity
 to attack) of the zone - a round trip of the 3,624 factory voices through the model gives the same
 settings again, except for a velocity to cutoff which reaches the full range of the model, which
-comes back 1 % smaller -, the preset records and the key maps of the first preset are written as described, the sample memory
-starts `0x95FE` behind the records and ends at the 485,888 bytes the sampler saves, and the
+comes back 1 % smaller -, the preset records, the preset directory, the memory pointers at `0x4BE`-`0x4C7` and the key maps of
+the first preset are written as described, each voice starts with 2 blank frames like the voices of
+the factory disks (1,018 of 1,174 start with two silent bytes; EMXP leaves them out of its SoundFonts,
+which is why its samples start 2 frames behind the address, and so does the reader when both bytes
+are silent and the loop does not start in front of them, which keeps a round trip unchanged), the sample memory starts directly behind
+the length word which ends the preset chain and ends at the 485,888 bytes the sampler saves, and the
 operating system is copied from the `.E2O` file or disk image named in the settings. The image is
 written as a HFE with the field spacing of the HxC images or as a raw `.emuiifd`. Round trip: the
 15 presets of *Grand Piano* converted to SFZ and back to a disk read back with identical key

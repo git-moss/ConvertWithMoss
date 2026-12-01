@@ -398,13 +398,16 @@ public class Emulator1Creator extends AbstractCreator<EmuDiskCreatorUI>
             block.audio[frame] = (byte) EmuCompanding.compand (sum / numChannels);
         }
 
-        // The audio was re-sampled to the rate of the sampler, so the loop moves with it
+        // The audio was re-sampled to the rate of the sampler, so the loop moves with it. The
+        // length of the loop is scaled as a length: rounding start and end separately can make it a
+        // frame longer or shorter, which detunes a short loop against the audio in front of it
         final double rateRatio = sampleRate / (double) sourceRate;
         for (final ISampleLoop loop: zone.getLoops ())
             if (loop.getType () == LoopType.FORWARDS || loop.getType () == LoopType.ALTERNATING)
             {
-                final int loopEnd = Math.clamp ((int) Math.round (loop.getEnd () * rateRatio), 0, numFrames);
-                final int loopStart = Math.clamp ((int) Math.round (loop.getStart () * rateRatio), 0, loopEnd);
+                final int scaledStart = (int) Math.round (loop.getStart () * rateRatio);
+                final int loopEnd = Math.clamp (scaledStart + (int) Math.round ((loop.getEnd () - loop.getStart () + 1) * rateRatio) - 1, 0, numFrames);
+                final int loopStart = Math.clamp (scaledStart, 0, loopEnd);
                 if (loopEnd - loopStart > Emulator1Constants.NO_LOOP_LENGTH)
                 {
                     block.hasLoop = true;

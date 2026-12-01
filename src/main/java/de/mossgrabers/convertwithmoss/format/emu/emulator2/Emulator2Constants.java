@@ -52,19 +52,37 @@ public class Emulator2Constants
     public static final int KEY_MAP_FLAGS          = 0x1F4;
     /** The record of the selected preset. */
     public static final int SELECTED_PRESET        = 0x2AB;
-    /** The voice list of the bank: the identifier of each of its up to 100 voice numbers. */
+    /** The voice list of the bank: the identifier of each of its up to 99 voice numbers. */
     public static final int VOICE_LIST             = 0x2CF;
-    /** The number of entries of the voice list. */
-    public static final int VOICE_LIST_SIZE        = 100;
+    /** The number of entries of the voice list; the preset directory follows directly. */
+    public static final int VOICE_LIST_SIZE        = 99;
     /** The identifier of the first voice record; an identifier below it means 'no voice'. */
     public static final int VOICE_ID_BASE          = 0x9B;
+    /**
+     * The directory of the presets: for each preset number, starting with 1, the address of the
+     * length word in front of its record, 16 bit little-endian, 0 for an empty preset.
+     */
+    public static final int PRESET_DIRECTORY       = 0x332;
+    /** The number of entries of the preset directory, which is the largest number of presets. */
+    public static final int PRESET_DIRECTORY_SIZE  = 100;
+    /** The address of the length word in front of the chain of preset records, 16 bit. */
+    public static final int CHAIN_START            = 0x4BE;
+    /**
+     * The address of the length word 0 which ends the chain of preset records, 16 bit. The sample
+     * memory starts there.
+     */
+    public static final int CHAIN_END              = 0x4C0;
+    /** The address behind the used sample memory, 24 bit little-endian. */
+    public static final int SAMPLE_MEMORY_END      = 0x4C2;
+    /** The address behind the whole sample memory, 24 bit little-endian. */
+    public static final int SAMPLE_MEMORY_TOP      = 0x4C5;
 
     /** The array of voice records. */
     public static final int VOICE_TABLE            = 0x500;
     /** The size of one voice record. */
     public static final int VOICE_SIZE             = 0x100;
     /** The largest number of voices a bank holds. */
-    public static final int MAX_VOICES             = 100;
+    public static final int MAX_VOICES             = VOICE_LIST_SIZE;
     /** The two bytes which start every voice record. */
     public static final int VOICE_TAG_1            = 0x04;
     /** The second tag byte. */
@@ -108,21 +126,22 @@ public class Emulator2Constants
     /** The length of the name of a voice. */
     public static final int VOICE_NAME_LENGTH      = 12;
     /**
-     * The start of the memory region of a voice, relative to the bank, 24 bit little-endian. The
-     * region holds the audio in front of the loop, the loop and a few padding bytes.
+     * The start of the memory region of a voice, 24 bit little-endian. Like all addresses of the
+     * sample memory it is the position in the bank plus the bank address. The region holds the audio
+     * in front of the loop, the loop and a few padding bytes.
      */
     public static final int VOICE_REGION_START     = 0xC7;
     /** The size of the memory region of the voice. */
     public static final int VOICE_SLOT_SIZE        = 0xCA;
     /**
-     * The start of the loop of a voice, relative to the bank. The audio in front of it is played
+     * The start of the loop of a voice, an address. The audio in front of it is played
      * once; the loop is repeated when it is switched on and played once when it is not.
      */
     public static final int VOICE_LOOP_START       = 0xCD;
     /** The length of the loop of a voice in frames. */
     public static final int VOICE_LOOP_LENGTH      = 0xD0;
     /**
-     * The start of the playback of a voice, relative to the bank: the start of its region, unless
+     * The start of the playback of a voice, an address: the start of its region, unless
      * the voice was set to start later, e.g. a copy of a voice which plays only its sustained part.
      */
     public static final int VOICE_PLAY_START       = 0xD3;
@@ -134,6 +153,11 @@ public class Emulator2Constants
     public static final int VOICE_SLOT_PADDING     = 4;
     /** The bytes of a slot behind the audio of a voice without a loop. */
     public static final int VOICE_UNLOOPED_PADDING = 2;
+    /**
+     * The voices start with this many blank frames (1,018 of the 1,174 voices of the factory
+     * disks), which EMXP leaves out.
+     */
+    public static final int VOICE_BLANK_FRAMES     = 2;
     /** The loop length of a voice without a loop; the factory library also holds 2. */
     public static final int VOICE_NO_LOOP_LENGTH   = 1;
 
@@ -166,11 +190,18 @@ public class Emulator2Constants
     public static final int ENTRY_SECONDARY_SIZE   = 3;
     /** The key range entry: the number of keys in the lower 6 bits, the mode in the upper 2. */
     public static final int ENTRY_COUNT_MASK       = 0x3F;
-    /** The mode of an entry: 0 ends the list, 1 is silent, 2 plays a voice, 3 plays two. */
+    /**
+     * The mode of an entry: 0 ends the list, 1 sets the second voice, 2 the first voice and 3 both.
+     * A voice which an entry does not set continues from the previous entry.
+     */
     public static final int ENTRY_MODE_SHIFT       = 6;
     /** The mode which ends the list of entries. */
     public static final int ENTRY_MODE_END         = 0;
-    /** The mode of an entry which plays two voices. */
+    /** The mode of an entry which sets the second voice only, in its voice and transposition. */
+    public static final int ENTRY_MODE_SECOND      = 1;
+    /** The mode of an entry which sets the first voice only. */
+    public static final int ENTRY_MODE_FIRST       = 2;
+    /** The mode of an entry which sets both voices, the second one follows the entry. */
     public static final int ENTRY_MODE_DUAL        = 3;
     /**
      * The flags of an entry: bit 3 is set by the sampler, bit 5 switches the voice and bit 6 the
@@ -181,7 +212,7 @@ public class Emulator2Constants
     public static final int ENTRY_NON_TRANSPOSE    = 0x20;
     /** The flag of an entry which plays its second voice without transposition. */
     public static final int ENTRY_NON_TRANSPOSE_2  = 0x40;
-    /** The voice number of an entry, 1 based; 0 means silent. */
+    /** The voice number of an entry, 1 based; 0 means none. */
     public static final int ENTRY_VOICE            = 2;
     /** The transposition of the first key of an entry. */
     public static final int ENTRY_TRANSPOSE        = 3;
@@ -194,6 +225,16 @@ public class Emulator2Constants
 
     /** The Emulator II plays back at this fixed rate and cannot vary it. */
     public static final int SAMPLE_RATE            = 27778;
+
+    /**
+     * The audio is stored pre-emphasized and de-emphasized when it is played: output = pole ×
+     * previous output + gain × expanded input. The values are those of the SoundFonts which EMXP
+     * makes of the factory disks (the disk 'ARP 2600' matches with a remaining error of 0.01 %); the
+     * gain applies to the expansion of EmuCompanding.
+     */
+    public static final double DEEMPHASIS_POLE     = 0.9805;
+    /** The gain of the de-emphasis. */
+    public static final double DEEMPHASIS_GAIN     = 0.4375;
 
 
     /**

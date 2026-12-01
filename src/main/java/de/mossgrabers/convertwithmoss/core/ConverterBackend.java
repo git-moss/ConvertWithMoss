@@ -7,11 +7,19 @@ package de.mossgrabers.convertwithmoss.core;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.nio.file.NoSuchFileException;
+import java.security.DigestOutputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -24,8 +32,10 @@ import de.mossgrabers.convertwithmoss.core.algorithm.MultiSampleReducer;
 import de.mossgrabers.convertwithmoss.core.algorithm.PitchDetector;
 import de.mossgrabers.convertwithmoss.core.creator.ICreator;
 import de.mossgrabers.convertwithmoss.core.detector.IDetector;
+import de.mossgrabers.convertwithmoss.core.model.IAudioMetadata;
 import de.mossgrabers.convertwithmoss.core.model.IEnvelope;
 import de.mossgrabers.convertwithmoss.core.model.IGroup;
+import de.mossgrabers.convertwithmoss.core.model.ISampleData;
 import de.mossgrabers.convertwithmoss.core.model.ISampleLoop;
 import de.mossgrabers.convertwithmoss.core.model.ISampleZone;
 import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultEnvelope;
@@ -195,6 +205,8 @@ public class ConverterBackend
     private final List<IMultisampleSource> collectedPresetSources      = new ArrayList<> ();
     private final List<IPerformanceSource> collectedPerformanceSources = new ArrayList<> ();
     private final List<ContentsEntry>      contentsEntries             = new ArrayList<> ();
+    /** The names of the presets which were created in each destination folder during a run. */
+    private final Map<File, Set<String>>   createdPresetNames          = new HashMap<> ();
 
 
     /**
@@ -394,6 +406,7 @@ public class ConverterBackend
         this.collectedPresetSources.clear ();
         this.collectedPerformanceSources.clear ();
         this.contentsEntries.clear ();
+        this.createdPresetNames.clear ();
 
         this.notifier.log ("TITLE");
         if (this.onlyContents)
@@ -506,7 +519,10 @@ public class ConverterBackend
         if (this.detectionSettings.wantsMultipleFiles)
         {
             if (!this.onlyAnalyse)
+            {
+                this.ensureUniquePresetName (this.detectionSettings.outputFolder, multisampleSource);
                 this.collectedPresetSources.add (multisampleSource);
+            }
             this.notifier.log ("IDS_NOTIFY_COLLECTING", multisampleSource.getName ());
             return;
         }
@@ -524,6 +540,7 @@ public class ConverterBackend
             if (!this.creator.canCreatePreset (multisampleSource))
                 return;
             final File multisampleOutputFolder = calcOutputFolder (this.detectionSettings.outputFolder, multisampleSource.getSubPath (), this.detectionSettings.createFolderStructure);
+            this.ensureUniquePresetName (multisampleOutputFolder, multisampleSource);
             this.creator.createPreset (multisampleOutputFolder, multisampleSource);
         }
         catch (final NoSuchFileException | FileNotFoundException ex)
@@ -636,6 +653,7 @@ public class ConverterBackend
     {
         this.limitTruncatedSamples (multisampleSource);
         ensureSafeSampleFileNames (multisampleSource);
+        ensureUniqueSampleFileNames (multisampleSource);
         final int sourceMiddleRoot = getMiddleRoot (multisampleSource);
         this.processSamples (multisampleSource);
         this.applyDefaultEnvelope (multisampleSource);
@@ -1065,6 +1083,137 @@ public class ConverterBackend
 
 
     /**
+     * Give a preset a name which no other preset of the conversion has in the same destination
+     * folder. The creators name the files and folders of a preset after it - e.g. the folder of its
+     * samples - so two presets of the same name (e.g. 'Dual Mode #2' in two banks of an Emax hard
+     * disk image) would write their samples into one folder, where the samples of the second one
+     * replace those of the first one. The second one gets the suffix ' (2)', like a file which
+     * createUniqueFilename names.
+     *
+     * @param folder The destination folder of the preset
+     * @param multisampleSource The preset
+     */
+    private void ensureUniquePresetName (final File folder, final IMultisampleSource multisampleSource)
+    {
+        final Set<String> names = this.createdPresetNames.computeIfAbsent (folder, _ -> new HashSet<> ());
+        final String name = multisampleSource.getName ();
+        String uniqueName = name;
+        int counter = 1;
+        while (!names.add (SafeFileNames.create (uniqueName).toLowerCase (Locale.US)))
+        {
+            counter++;
+            uniqueName = name + " (" + counter + ")";
+        }
+        if (counter == 1)
+            return;
+        this.notifier.log ("IDS_NOTIFY_PRESET_RENAMED", name, uniqueName);
+        multisampleSource.setName (uniqueName);
+    }
+
+
+    /**
+     * Give zones which have the same name but play different audio different names. The name of a
+     * zone becomes the name of its sample file, so such zones would end up in one file and all but
+     * one of them would play the wrong audio, e.g. the two different voices 'Vox 1 C3' of the
+     * Emulator II disk '60's Organ'. Names which differ only in case address the same file on
+     * Windows and macOS. Zones which play the same audio keep their common name: the same sample
+     * data, or sample data of the same format and content, e.g. a SoundFont sample which several
+     * zones play. The content is only compared for zones whose names clash.
+     *
+     * @param multisampleSource The multi-sample source
+     */
+    private static void ensureUniqueSampleFileNames (final IMultisampleSource multisampleSource)
+    {
+        final Set<String> usedNames = new HashSet<> ();
+        for (final IGroup group: multisampleSource.getGroups ())
+            for (final ISampleZone zone: group.getSampleZones ())
+                usedNames.add (zone.getName ().toLowerCase (Locale.US));
+
+        final Map<String, List<NamedAudio>> audiosByName = new HashMap<> ();
+        final Map<ISampleData, byte []> fingerprints = new IdentityHashMap<> ();
+        for (final IGroup group: multisampleSource.getGroups ())
+            for (final ISampleZone zone: group.getSampleZones ())
+            {
+                final Optional<ISampleData> sampleData = zone.getSampleData ();
+                if (sampleData.isEmpty ())
+                    continue;
+                final List<NamedAudio> audios = audiosByName.computeIfAbsent (zone.getName ().toLowerCase (Locale.US), _ -> new ArrayList<> ());
+                final Optional<NamedAudio> sameAudio = audios.stream ().filter (audio -> isSameAudio (audio.sampleData (), sampleData.get (), fingerprints)).findFirst ();
+                if (sameAudio.isPresent ())
+                {
+                    zone.setName (sameAudio.get ().name ());
+                    continue;
+                }
+                if (!audios.isEmpty ())
+                {
+                    int number = audios.size () + 1;
+                    while (usedNames.contains ((zone.getName () + " " + number).toLowerCase (Locale.US)))
+                        number++;
+                    zone.setName (zone.getName () + " " + number);
+                    usedNames.add (zone.getName ().toLowerCase (Locale.US));
+                }
+                audios.add (new NamedAudio (sampleData.get (), zone.getName ()));
+            }
+    }
+
+
+    /**
+     * Check if two sample data play the same audio: they are the same object or have the same
+     * format and content.
+     *
+     * @param first The first sample data
+     * @param second The second sample data
+     * @param fingerprints The fingerprints of the content which were already calculated
+     * @return True if the audio is the same; also if it cannot be read, since then nothing can be
+     *         written anyway
+     */
+    private static boolean isSameAudio (final ISampleData first, final ISampleData second, final Map<ISampleData, byte []> fingerprints)
+    {
+        if (first == second)
+            return true;
+        try
+        {
+            final IAudioMetadata firstMetadata = first.getAudioMetadata ();
+            final IAudioMetadata secondMetadata = second.getAudioMetadata ();
+            if (firstMetadata.getChannels () != secondMetadata.getChannels () || firstMetadata.getSampleRate () != secondMetadata.getSampleRate () || firstMetadata.getBitResolution () != secondMetadata.getBitResolution () || firstMetadata.getNumberOfSamples () != secondMetadata.getNumberOfSamples ())
+                return false;
+            return Arrays.equals (getFingerprint (first, fingerprints), getFingerprint (second, fingerprints));
+        }
+        catch (final IOException ex)
+        {
+            return true;
+        }
+    }
+
+
+    /**
+     * Get the fingerprint of the content of a sample data, calculated once.
+     *
+     * @param sampleData The sample data
+     * @param fingerprints The fingerprints which were already calculated
+     * @return The fingerprint
+     * @throws IOException Could not read the sample data
+     */
+    private static byte [] getFingerprint (final ISampleData sampleData, final Map<ISampleData, byte []> fingerprints) throws IOException
+    {
+        final byte [] existing = fingerprints.get (sampleData);
+        if (existing != null)
+            return existing;
+        try (final DigestOutputStream output = new DigestOutputStream (OutputStream.nullOutputStream (), MessageDigest.getInstance ("SHA-256")))
+        {
+            sampleData.writeSample (output);
+            final byte [] fingerprint = output.getMessageDigest ().digest ();
+            fingerprints.put (sampleData, fingerprint);
+            return fingerprint;
+        }
+        catch (final NoSuchAlgorithmException ex)
+        {
+            throw new IOException (ex);
+        }
+    }
+
+
+    /**
      * Apply a volume envelopes if none are set based on the category of the multi-sample source.
      *
      * @param multisampleSource The multi-sample source
@@ -1125,5 +1274,17 @@ public class ConverterBackend
     {
         final String name = this.detectionSettings.wantsMultipleFiles && !libraryName.isEmpty () ? libraryName : performanceSources.get (0).getName ();
         return SafeFileNames.create (name);
+    }
+
+
+    /**
+     * The audio of a zone and the name which its sample file gets.
+     *
+     * @param sampleData The audio
+     * @param name The name
+     */
+    private record NamedAudio (ISampleData sampleData, String name)
+    {
+        // Intentionally empty
     }
 }

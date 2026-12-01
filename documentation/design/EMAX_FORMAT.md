@@ -53,6 +53,17 @@ A bank is 552,960 bytes:
 | `0x00000` - `0x06FFF`| 28,672  | Parameter memory: header, presets, sequences, sample directory |
 | `0x07000` - `0x86FFF`| 524,288 | Sample memory: the audio and the sequencer data                |
 
+**On the disks of the Emax** - floppy disks and hard disks/CD-ROMs, and so in `.EM1FD`, `.IMG`,
+`.HFE` and `.EZ1` images - **8 KB of unused memory (`0x2000` bytes, leftovers) sit between the
+parameter memory and the sample memory**, so the audio starts at `0x9000` of the bank and a hard
+disk slot is `0x89000` bytes. The files which hold the memory of the sampler - `.EM1` ("as it can
+be found in the EMAX-I RAM memory", EMXP) and `.EB1` - leave the gap out: the audio of the floppy
+images of `ZD700` and `TR-808 KIT 2` at `0x9000` is byte-identical to the audio of their `.EM1` files
+at `0x7000`, and the attacks of the samples of 15 floppy images and of the 175 banks of the five
+factory hard disk images start 8,194 frames (the gap plus the two blank frames in front of each
+sample) behind the start which the directory gives when the gap is ignored. The Emax II has no
+gap: the attacks of the 50 banks of a hard disk image start at the directory value.
+
 Both sizes are confirmed by EMXP, which states that "the maximum memory size available for presets,
 voice and sample parameters is only 28672 bytes", and by the owner's manual, whose table of maximum
 sampling times is exactly 524,288 bytes divided by each sample rate.
@@ -332,6 +343,22 @@ either endianness - a wrong law smears a harmonic spectrum into noise, so the ma
 The exact additive constant cannot be pinned down this way; 33 is what the Emulator II uses and it
 sits inside the flat optimum of the measurement.
 
+Like the Emulator II, **the Emax stores its 8 bit audio pre-emphasized** and de-emphasizes it when
+it plays it. Three observations support it, none of them gives the exact filter:
+
+* The sounds which the Emax library took over from the Emulator II (e.g. *Toys We R*, *Das Synth*)
+  match the stored, pre-emphasized audio of the Emulator II with a correlation of 0.97 - 0.995, but
+  not its de-emphasized audio. The bytes are not identical (0 - 4 %), the sounds were re-recorded.
+* The raw expansion of 2,088 Emax samples has an even flatter average spectrum than the raw audio of
+  the Emulator II (-6 dB at 4 - 8 kHz against the 50 - 200 Hz band), while the Emulator I, which
+  stores without emphasis, falls by 24 dB there; with the de-emphasis of the Emulator II the Emax
+  lands where the Emulator I and the de-emphasized Emulator II are.
+* Without de-emphasis the bass of the converted presets sounds thin.
+
+The converter therefore uses the de-emphasis of the Emulator II (`y[n] = 0.9805 × y[n−1] + 0.4375 ×
+expansion[n]`, see `EMULATOR2_FORMAT.md`) when it reads and the inverse when it writes. An EMXP
+SoundFont of an Emax bank would allow to measure the filter exactly.
+
 ## Damaged slots
 
 Library banks that were edited on the machine contain preset slots whose pointer survived but whose
@@ -398,7 +425,7 @@ exactly two at the start - so the SoundFont samples are a little shorter than th
 bank values are the ones the sampler uses and are what this converter reads.
 
 The banks of a hard disk or CD-ROM sit one after the other, each of them a parameter block followed
-by its audio, exactly like a bank in a file. The image begins with a 61,440 byte header whose
+by its audio, like a bank in a file - on an Emax disk with the 8 KB gap in between (see above). The image begins with a 61,440 byte header whose
 directory of 32 byte entries starts at `0x1200`: a 14 byte name, then at offset `0x12` the number of
 the first 64 KB block of the bank and at `0x14` how many blocks it occupies, both 16 bit. Block
 numbers are one based, so block *n* begins at `0xF000 + (n - 1) * 65536`. A reader does not need any
