@@ -131,3 +131,10 @@
 .contentsDialogRow {
     -fx-padding: 6.0 0.0 6.0 0.0;
 }
+
+/** The completion of a path, which is shown dimmed behind the cursor in the source and
+    destination path fields. Uses the text color, so that it works in the dark mode as well. */
+.path-completion {
+    -fx-fill: -fx-text-inner-color;
+    -fx-opacity: 0.45;
+}

@@ -2,6 +2,7 @@
 
 ## 22.0.0 (work-in-progress)
 
+* New: The source and destination path fields complete folders while typing: the rest of the first matching folder is shown dimmed behind the cursor and taken over with Cursor Right. Cursor Right on a complete folder appends its first sub-folder, Cursor Up/Down step to the previous/next folder. In single file mode, files are offered as well. The path history is still available in the drop-down list (Alt+Down).
 * New: Destinations whose samplers support it can store the samples in other audio file formats than WAV: AIFF and FLAC for Ableton Sampler, DecentSampler, SFZ, TAL-Sampler and TX16Wx; AIFF for Elektron Tonverk, NI Maschine and Synthstrom Deluge.
 * New: The abbreviation SFX is recognized as a category tag at the start of a name (FX).
 * Improved: The notes about samples which sound away from their root keys ('Note: the samples of ... sound +23.8 semitones from their root keys') and about loops which wrap with an audible step ('Note: 1 of the 14 loops of ... wrap with an audible step') are now optional (settings "Warn about sample pitch" and "Warn about loop clicks", on the command line `-cp` and `-cl`) and off by default. If they are off, the samples are not measured at all, which speeds up the conversion. The processing options 'Transpose: Auto', 'Snap loops which click' and 'Only loops which still click' still work without them. The log options are in their own section of the Settings dialog.

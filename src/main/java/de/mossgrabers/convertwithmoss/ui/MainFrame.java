@@ -541,6 +541,7 @@ public class MainFrame extends AbstractFrame implements INotifier
         this.sourcePathField.getItems ().setAll (sourcePaths);
         this.sourcePathField.setEditable (true);
         SystemShortcuts.keepWorkingIn (this.sourcePathField);
+        PathCompletion.install (this.sourcePathField, () -> !this.isBatchMode ());
         if (!sourcePaths.isEmpty ())
         {
             final String selectedPath = sourcePaths.get (0);
@@ -560,6 +561,7 @@ public class MainFrame extends AbstractFrame implements INotifier
         this.destinationPathField.getItems ().addAll (destinationPaths);
         this.destinationPathField.setEditable (true);
         SystemShortcuts.keepWorkingIn (this.destinationPathField);
+        PathCompletion.install (this.destinationPathField, () -> false);
         if (!destinationPaths.isEmpty ())
             this.destinationPathField.getEditor ().setText (destinationPaths.get (0));
 
