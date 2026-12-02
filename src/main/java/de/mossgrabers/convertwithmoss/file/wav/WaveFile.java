@@ -522,15 +522,15 @@ public class WaveFile extends AbstractRIFFFile
             return;
 
         this.chunkStack.add (this.formatChunk);
+        this.chunkStack.add (this.dataChunk);
         if (this.broadcastAudioExtensionChunk != null)
             this.chunkStack.add (this.broadcastAudioExtensionChunk);
-        if (this.infoChunk != null)
-            this.chunkStack.add (this.infoChunk);
-        this.chunkStack.add (this.dataChunk);
         if (this.instrumentChunk != null)
             this.chunkStack.add (this.instrumentChunk);
         if (this.sampleChunk != null)
             this.chunkStack.add (this.sampleChunk);
+        if (this.infoChunk != null)
+            this.chunkStack.add (this.infoChunk);
     }
 
 

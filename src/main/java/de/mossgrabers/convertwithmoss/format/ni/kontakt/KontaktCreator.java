@@ -16,6 +16,7 @@ import de.mossgrabers.convertwithmoss.core.INotifier;
 import de.mossgrabers.convertwithmoss.core.IPerformanceSource;
 import de.mossgrabers.convertwithmoss.core.SafeFileNames;
 import de.mossgrabers.convertwithmoss.core.creator.AbstractWavCreator;
+import de.mossgrabers.convertwithmoss.core.creator.DestinationAudioFormat;
 import de.mossgrabers.convertwithmoss.core.detector.DefaultInstrumentSource;
 import de.mossgrabers.convertwithmoss.core.model.ISampleZone;
 import de.mossgrabers.convertwithmoss.exception.ParseException;
@@ -57,6 +58,17 @@ public class KontaktCreator extends AbstractWavCreator<KontaktCreatorUI>
     @Override
     public boolean supportsPerformances ()
     {
+        return true;
+    }
+
+
+    /** {@inheritDoc} */
+    @Override
+    protected boolean requiresRewrite (final DestinationAudioFormat destinationFormat)
+    {
+        // Kontakt plays the content of a chunk which is stored in front of the audio data (e.g. a
+        // broadcast audio chunk) as audio. Since a source sample might contain such a chunk, the
+        // samples are always rewritten, which stores all additional chunks behind the audio data.
         return true;
     }
 

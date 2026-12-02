@@ -8,6 +8,8 @@
 * Fixed: WAV files which lack the pad byte after a chunk of an odd size (e.g. 24-bit mono samples followed by a sample chunk) could not be read ("Can't read sample file. Either not a WAV or broken"). The following chunk is now found at the position where it actually starts.
 * Fixed: Presets with the same name in one conversion (e.g. 'Dual Mode #2' in two banks of an Emax hard disk image) wrote their samples into the same folder, so one preset played the samples of the other one and loops could be invalid. The second preset is now named e.g. 'Dual Mode #2 (2)'.
 * Fixed: Zones with the same name but different audio were stored into one sample file, so all but one played the wrong audio and loops could be invalid (e.g. two different voices 'Vox 1 C3' on the Emulator II disk '60's Organ'). Such zones now get numbered names, e.g. 'Vox 1 C3 2'. Zones which play the same audio still share one file.
+* Fixed: Additional chunks of written WAV files (broadcast audio metadata, instrument, sample, info) are now stored behind the audio data. Some samplers play a chunk which is stored in front of the audio data as audio (see NI Kontakt).
+* Fixed: The 'sampler data' field of written sample chunks (smpl) contained the size of the loop list (e.g. 24 for one loop) instead of 0. The field counts only the bytes of sampler specific data which follow the loops.
 * Performances
   * New: Instruments in performances have a mute and solo state.
 * 1010music Blackbox
@@ -70,6 +72,7 @@
   * New: NKM: The mute and solo state of the instruments is read and written (Kontakt 2 and 5+).
   * Improved: A NKM which contains at least one instrument of a protected library is now reported as such, since Kontakt then encrypts all of its instruments. Previously, only "The file contains an encrypted sub-tree (encrypted files are not supported)." was logged.
   * Fixed: Instruments and multis which store absolute sample paths (e.g. saved by Kontakt 5.4) searched for all of their samples ("Looking for sample in ...") although the samples were found at the stored location.
+  * Fixed: Every note clicked at its start if a sample contained a chunk in front of its audio data, e.g. the broadcast audio metadata chunk (bext) written with the option 'Broadcast Audio Metadata'. Kontakt plays the content of such a chunk as audio, which put about 7 ms of header data with spikes in front of the sample. Since the source samples can contain such a chunk as well, the samples are now always rewritten with all additional chunks behind the audio data.
 * Maschine
   * Fixed: Sounds which store absolute sample paths searched for all of their samples although the samples were found at the stored location.
 * Roland SP-404MK2
