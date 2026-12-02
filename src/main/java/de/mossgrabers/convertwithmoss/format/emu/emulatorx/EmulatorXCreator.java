@@ -55,7 +55,7 @@ import de.mossgrabers.convertwithmoss.format.emu.EmuLfoModulation;
  */
 public class EmulatorXCreator extends AbstractCreator<EmptySettingsUI>
 {
-    private static final DestinationAudioFormat DESTINATION_FORMAT = new DestinationAudioFormat (new int []
+    private static final DestinationAudioFormat EMULATOR_X_DESTINATION_FORMAT = new DestinationAudioFormat (new int []
     {
         16
     }, -1, false);
@@ -209,8 +209,8 @@ public class EmulatorXCreator extends AbstractCreator<EmptySettingsUI>
             return null;
         }
 
-        this.logResampling (zone, DESTINATION_FORMAT);
-        final WaveFile waveFile = AudioFileUtils.convertToWav (sampleData.get (), DESTINATION_FORMAT);
+        this.logResampling (zone, EMULATOR_X_DESTINATION_FORMAT);
+        final WaveFile waveFile = AudioFileUtils.convertToWav (sampleData.get (), EMULATOR_X_DESTINATION_FORMAT);
         final int numChannels = waveFile.getFormatChunk ().getNumberOfChannels ();
         if (numChannels > 2)
         {

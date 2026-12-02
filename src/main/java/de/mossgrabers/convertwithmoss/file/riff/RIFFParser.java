@@ -663,8 +663,8 @@ public class RIFFParser
      * Some applications do not write the pad byte after a chunk with an odd size (e.g. the WAV
      * files of 24-bit mono samples of some Kontakt libraries). The ID of the next chunk then starts
      * at the byte which was skipped as the pad byte, which shifts all following chunks by one byte.
-     * If the read ID is unknown but the one which starts at the skipped byte is known, the latter is
-     * used and the last read byte is pushed back since it belongs to the size of the chunk.
+     * If the read ID is unknown but the one which starts at the skipped byte is known, the latter
+     * is used and the last read byte is pushed back since it belongs to the size of the chunk.
      *
      * @param id The ID which was read after aligning
      * @return The ID to use

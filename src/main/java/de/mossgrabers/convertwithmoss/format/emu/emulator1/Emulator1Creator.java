@@ -406,7 +406,7 @@ public class Emulator1Creator extends AbstractCreator<EmuDiskCreatorUI>
             if (loop.getType () == LoopType.FORWARDS || loop.getType () == LoopType.ALTERNATING)
             {
                 final int scaledStart = (int) Math.round (loop.getStart () * rateRatio);
-                final int loopEnd = Math.clamp (scaledStart + (int) Math.round ((loop.getEnd () - loop.getStart () + 1) * rateRatio) - 1, 0, numFrames);
+                final int loopEnd = Math.clamp (scaledStart + (int) Math.round ((loop.getEnd () - loop.getStart () + 1) * rateRatio) - 1L, 0, numFrames);
                 final int loopStart = Math.clamp (scaledStart, 0, loopEnd);
                 if (loopEnd - loopStart > Emulator1Constants.NO_LOOP_LENGTH)
                 {

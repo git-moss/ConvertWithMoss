@@ -91,7 +91,7 @@ public class FairlightCmi3Creator extends AbstractCreator<FairlightCmi3CreatorUI
     private static final double                 QBV2_DAMPING_TIME_SCALE    = 0.0255;
     private static final double                 QBV2_DAMPING_TIME_EXPONENT = 0.741;
 
-    private static final DestinationAudioFormat DESTINATION_FORMAT         = new DestinationAudioFormat (new int []
+    private static final DestinationAudioFormat CMI3_DESTINATION_FORMAT    = new DestinationAudioFormat (new int []
     {
         16
     }, -1, false);
@@ -255,8 +255,8 @@ public class FairlightCmi3Creator extends AbstractCreator<FairlightCmi3CreatorUI
             return null;
         }
 
-        this.logResampling (zone, DESTINATION_FORMAT);
-        final WaveFile waveFile = convertZoneAudio (sampleData.get (), DESTINATION_FORMAT);
+        this.logResampling (zone, CMI3_DESTINATION_FORMAT);
+        final WaveFile waveFile = convertZoneAudio (sampleData.get (), CMI3_DESTINATION_FORMAT);
         final int numChannels = waveFile.getFormatChunk ().getNumberOfChannels ();
         if (numChannels > 2)
         {

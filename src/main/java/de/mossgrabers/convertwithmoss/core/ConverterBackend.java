@@ -676,12 +676,9 @@ public class ConverterBackend
      */
     private void checkSamplePitch (final IMultisampleSource multisampleSource)
     {
-        if (!this.detectionSettings.checkSamplePitch)
-            return;
-
         // The transposition to the measured pitch has already reported it - but analysing does not
         // transpose
-        if (!this.onlyAnalyse && this.detectionSettings.transposeToPitch && this.detectionSettings.needsProcessing ())
+        if (!this.detectionSettings.checkSamplePitch || (!this.onlyAnalyse && this.detectionSettings.transposeToPitch && this.detectionSettings.needsProcessing ()))
             return;
 
         final Optional<PitchDetector.Result> result = PitchDetector.detect (multisampleSource.getGroups ());
@@ -1179,7 +1176,7 @@ public class ConverterBackend
                 return false;
             return Arrays.equals (getFingerprint (first, fingerprints), getFingerprint (second, fingerprints));
         }
-        catch (final IOException ex)
+        catch (final IOException _)
         {
             return true;
         }

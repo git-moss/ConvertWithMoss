@@ -121,8 +121,8 @@ public class EmaxDetector extends AbstractDetector<MetadataSettingsUI>
 
 
     /**
-     * Check if a file is the image of a floppy disk or a hard disk. On its disks the Emax keeps
-     * 8 KB of unused memory between the parameter memory and the sample memory of a bank, which the
+     * Check if a file is the image of a floppy disk or a hard disk. On its disks the Emax keeps 8
+     * KB of unused memory between the parameter memory and the sample memory of a bank, which the
      * files that hold the memory of the sampler (EM1, EB1) leave out. A bank of the Emax II has no
      * such gap.
      *
@@ -752,9 +752,9 @@ public class EmaxDetector extends AbstractDetector<MetadataSettingsUI>
 
         /**
          * Get the audio of the sample, expanded from the companded bytes of the bank and
-         * de-emphasized (Emax) or as stored (Emax II). The presets
-         * of a bank reference the same samples over and over, so the audio is expanded once and
-         * shared by all zones which play it instead of being copied for each of them.
+         * de-emphasized (Emax) or as stored (Emax II). The presets of a bank reference the same
+         * samples over and over, so the audio is expanded once and shared by all zones which play
+         * it instead of being copied for each of them.
          *
          * @return The sample data
          */

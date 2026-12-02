@@ -63,52 +63,52 @@ import de.mossgrabers.tools.FileUtils;
 public class MC707Creator extends AbstractCreator<MC707CreatorUI>
 {
     /** The MC-707/MC-101 store user samples at 44.1 kHz / 16-bit (their native rate). */
-    private static final DestinationAudioFormat DESTINATION_FORMAT   = new DestinationAudioFormat (new int []
+    private static final DestinationAudioFormat MC707_DESTINATION_FORMAT = new DestinationAudioFormat (new int []
     {
         16
     }, 44100, true);
-    private static final int                    SAMPLE_RATE          = 44100;
+    private static final int                    SAMPLE_RATE              = 44100;
     /** The audio of a SMPd chunk starts after a zero pre-pad which follows the chunk header. */
-    private static final int                    PCM_PREPAD           = 64;
+    private static final int                    PCM_PREPAD               = 64;
 
     // Partial oscillator block, relative to the partial base 0xC8 + partial * 0x7C. The fields
     // follow the order of Roland's ZEN-Core tone-partial parameter map.
-    private static final int                    PARTIAL_BLOCK        = 0xC8;
+    private static final int                    PARTIAL_BLOCK            = 0xC8;
     @SuppressWarnings("unused")
-    private static final int                    PARTIAL_STRIDE       = 0x7C;
+    private static final int                    PARTIAL_STRIDE           = 0x7C;
     // u16, 0-127 - the template plays all partials at the maximum
-    private static final int                    OSC_LEVEL            = 0x00;
+    private static final int                    OSC_LEVEL                = 0x00;
     // signed semi-tones, -48 to +48
-    private static final int                    OSC_COARSE_TUNE      = 0x02;
+    private static final int                    OSC_COARSE_TUNE          = 0x02;
     // signed cents, -50 to +50
-    private static final int                    OSC_FINE_TUNE        = 0x03;
+    private static final int                    OSC_FINE_TUNE            = 0x03;
     // signed, -64 = hard left, 0 = centre, +63 = hard right
-    private static final int                    OSC_PAN              = 0x06;
+    private static final int                    OSC_PAN                  = 0x06;
     // s16, -200 to +200, 100 = chromatic, 0 = the same pitch on every key
-    private static final int                    OSC_KEY_FOLLOW       = 0x22;
+    private static final int                    OSC_KEY_FOLLOW           = 0x22;
     // 0 = ROM, 2 = user sample
-    private static final int                    OSC_WAVE_GROUP       = 0x17;
+    private static final int                    OSC_WAVE_GROUP           = 0x17;
     // 0x08 for ROM waves, 0 for user samples
-    private static final int                    OSC_WAVE_BANK        = 0x18;
-    private static final int                    OSC_WAVE_L           = 0x1A;
-    private static final int                    OSC_WAVE_R           = 0x1C;
+    private static final int                    OSC_WAVE_BANK            = 0x18;
+    private static final int                    OSC_WAVE_L               = 0x1A;
+    private static final int                    OSC_WAVE_R               = 0x1C;
     // type * 0x100: 1=LPF, 2=BPF, 3=HPF
-    private static final int                    OSC_FILTER_TYPE      = 0x24;
-    private static final int                    OSC_CUTOFF           = 0x28;
-    private static final int                    OSC_RESONANCE        = 0x2E;
+    private static final int                    OSC_FILTER_TYPE          = 0x24;
+    private static final int                    OSC_CUTOFF               = 0x28;
+    private static final int                    OSC_RESONANCE            = 0x2E;
     // Per-partial TVA envelope: 4 u16 times + 4 u16 levels (0-1023).
-    private static final int                    TONE_TVA             = 0x37A;
-    private static final int                    TONE_TVA_STRIDE      = 0x10;
+    private static final int                    TONE_TVA                 = 0x37A;
+    private static final int                    TONE_TVA_STRIDE          = 0x10;
 
     // Drum-kit key record fields.
-    private static final int                    KEY_LEVEL            = 0x11;
+    private static final int                    KEY_LEVEL                = 0x11;
     // 0x3C plays the sample at native pitch
-    private static final int                    KEY_PITCH            = 0x12;
-    private static final int                    KEY_MODE             = 0x18;
+    private static final int                    KEY_PITCH                = 0x12;
+    private static final int                    KEY_MODE                 = 0x18;
     // u32, 1-based sample slot
-    private static final int                    KEY_WAVE_NUMBER      = 0x20;
+    private static final int                    KEY_WAVE_NUMBER          = 0x20;
     /** The wave-reference mode bytes of a kit key playing a user sample (device-verified). */
-    private static final byte []                KEY_MODE_USER_SAMPLE =
+    private static final byte []                KEY_MODE_USER_SAMPLE     =
     {
         0x00,
         0x01,
@@ -122,24 +122,24 @@ public class MC707Creator extends AbstractCreator<MC707CreatorUI>
 
     // Sample-parameter record fields.
     // u32 1 = slot in use
-    private static final int                    SP_USED              = 0x10;
+    private static final int                    SP_USED                  = 0x10;
     // 1 = untrimmed & unlooped
-    private static final int                    SP_WHOLE             = 0x40;
-    private static final int                    SP_LEVEL             = 0x41;
-    private static final int                    SP_LOOP_SWITCH       = 0x44;
-    private static final int                    SP_ORIGINAL_KEY      = 0x45;
-    private static final int                    SP_START             = 0x48;
-    private static final int                    SP_LOOP_START        = 0x4C;
-    private static final int                    SP_END               = 0x50;
+    private static final int                    SP_WHOLE                 = 0x40;
+    private static final int                    SP_LEVEL                 = 0x41;
+    private static final int                    SP_LOOP_SWITCH           = 0x44;
+    private static final int                    SP_ORIGINAL_KEY          = 0x45;
+    private static final int                    SP_START                 = 0x48;
+    private static final int                    SP_LOOP_START            = 0x4C;
+    private static final int                    SP_END                   = 0x50;
 
     /**
      * A device-authored user-sample tone record (from Roland's own preset projects, sound-design
      * fields reverted to the init tone): partial 1 is set up to play a user sample chromatically,
      * partials 2-4 are off. Name, wave number, filter and envelope are patched per source.
      */
-    private static final byte []                TONE_TEMPLATE        = loadResource ("tone_sample.bin");
+    private static final byte []                TONE_TEMPLATE            = loadResource ("tone_sample.bin");
 
-    private static final int                    MAX_NAME_LENGTH      = MC707Project.NAME_LENGTH - ".wav".length ();
+    private static final int                    MAX_NAME_LENGTH          = MC707Project.NAME_LENGTH - ".wav".length ();
 
 
     /**
@@ -466,8 +466,8 @@ public class MC707Creator extends AbstractCreator<MC707CreatorUI>
         final Optional<ISampleData> sampleData = zone.getSampleData ();
         if (sampleData.isEmpty ())
             return -1;
-        this.logResampling (zone, DESTINATION_FORMAT);
-        final WaveFile waveFile = AudioFileUtils.convertToWav (sampleData.get (), DESTINATION_FORMAT);
+        this.logResampling (zone, MC707_DESTINATION_FORMAT);
+        final WaveFile waveFile = AudioFileUtils.convertToWav (sampleData.get (), MC707_DESTINATION_FORMAT);
         final int channels = waveFile.getFormatChunk ().getNumberOfChannels ();
         if (channels < 1 || channels > 2)
         {

@@ -167,7 +167,7 @@ public class CasioFZDetector extends AbstractDetector<MetadataSettingsUI>
             {
                 otherDisks.put (file, new CasioFZDisk (file));
             }
-            catch (final IOException ex)
+            catch (final IOException _)
             {
                 // Not a FZ disk image, ignore it
             }

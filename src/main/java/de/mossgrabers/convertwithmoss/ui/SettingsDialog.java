@@ -76,4 +76,4 @@ public class SettingsDialog extends PseudoModalDialog
 
         return panel.getPane ();
     }
-}
+}

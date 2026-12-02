@@ -69,8 +69,8 @@ public class CasioFZDisk
      *
      * @param name The name of the file
      * @param type The type of the file, one of the TYPE_* constants
-     * @param diskNumber The number of the disk of a file which spans several disks, 0 for the
-     *            first part (and for all files which fit onto one disk)
+     * @param diskNumber The number of the disk of a file which spans several disks, 0 for the first
+     *            part (and for all files which fit onto one disk)
      * @param head The file head sector (1,024 bytes)
      * @param content The content sectors
      */

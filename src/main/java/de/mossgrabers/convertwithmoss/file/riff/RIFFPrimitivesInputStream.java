@@ -324,4 +324,4 @@ public class RIFFPrimitivesInputStream extends FilterInputStream
             throw new EOFException ();
         this.position += total;
     }
-}
+}

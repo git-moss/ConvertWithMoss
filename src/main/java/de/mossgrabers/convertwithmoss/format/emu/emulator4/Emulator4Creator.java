@@ -56,9 +56,9 @@ import de.mossgrabers.convertwithmoss.format.emu.EmuLfoModulation;
 public class Emulator4Creator extends AbstractCreator<Emulator4CreatorUI>
 {
     /** The maximum sample playback rate of the EOS samplers. */
-    private static final int                    MAX_SAMPLE_RATE    = 48000;
+    private static final int                    MAX_SAMPLE_RATE               = 48000;
 
-    private static final DestinationAudioFormat DESTINATION_FORMAT = new DestinationAudioFormat (new int []
+    private static final DestinationAudioFormat EMULATOR_4_DESTINATION_FORMAT = new DestinationAudioFormat (new int []
     {
         16
     }, MAX_SAMPLE_RATE, false);
@@ -426,8 +426,8 @@ public class Emulator4Creator extends AbstractCreator<Emulator4CreatorUI>
             return 0;
         }
 
-        this.logResampling (zone, DESTINATION_FORMAT);
-        final WaveFile waveFile = AudioFileUtils.convertToWav (sampleData.get (), DESTINATION_FORMAT);
+        this.logResampling (zone, EMULATOR_4_DESTINATION_FORMAT);
+        final WaveFile waveFile = AudioFileUtils.convertToWav (sampleData.get (), EMULATOR_4_DESTINATION_FORMAT);
         final int numChannels = waveFile.getFormatChunk ().getNumberOfChannels ();
         if (numChannels > 2)
         {

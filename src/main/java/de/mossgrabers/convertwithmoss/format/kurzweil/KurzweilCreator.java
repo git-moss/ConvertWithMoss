@@ -47,17 +47,17 @@ import de.mossgrabers.convertwithmoss.file.wav.WaveFile;
 public class KurzweilCreator extends AbstractCreator<KurzweilCreatorUI>
 {
     /** The maximum sample playback rate of the devices. */
-    private static final int                    MAX_SAMPLE_RATE    = 96000;
+    private static final int                    MAX_SAMPLE_RATE             = 96000;
 
-    private static final DestinationAudioFormat DESTINATION_FORMAT = new DestinationAudioFormat (new int []
+    private static final DestinationAudioFormat KURZWEIL_DESTINATION_FORMAT = new DestinationAudioFormat (new int []
     {
         16
     }, MAX_SAMPLE_RATE, false);
 
-    private static final int                    MAX_NAME_LENGTH    = 16;
+    private static final int                    MAX_NAME_LENGTH             = 16;
 
     /** The number of object IDs available per object type (200-999). */
-    private static final int                    NUM_IDS            = KurzweilObjectID.LAST_ID - KurzweilObjectID.FIRST_ID + 1;
+    private static final int                    NUM_IDS                     = KurzweilObjectID.LAST_ID - KurzweilObjectID.FIRST_ID + 1;
 
 
     /** The audio data and mapping parameters of one zone prepared for writing. */
@@ -448,8 +448,8 @@ public class KurzweilCreator extends AbstractCreator<KurzweilCreatorUI>
             return null;
         }
 
-        this.logResampling (zone, DESTINATION_FORMAT);
-        final WaveFile waveFile = AudioFileUtils.convertToWav (sampleData.get (), DESTINATION_FORMAT);
+        this.logResampling (zone, KURZWEIL_DESTINATION_FORMAT);
+        final WaveFile waveFile = AudioFileUtils.convertToWav (sampleData.get (), KURZWEIL_DESTINATION_FORMAT);
         final int numChannels = waveFile.getFormatChunk ().getNumberOfChannels ();
         if (numChannels > 2)
         {

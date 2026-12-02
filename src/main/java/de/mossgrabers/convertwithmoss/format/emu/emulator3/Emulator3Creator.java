@@ -55,19 +55,19 @@ import de.mossgrabers.convertwithmoss.format.emu.emulator4.Emu3DiskImage;
 public class Emulator3Creator extends AbstractCreator<Emulator3CreatorUI>
 {
     /** The samplers play back at most at this rate. */
-    private static final int                    MAX_SAMPLE_RATE     = Emulator3Constants.MAX_SAMPLE_RATE;
+    private static final int                    MAX_SAMPLE_RATE              = Emulator3Constants.MAX_SAMPLE_RATE;
     /** The sample memory of the samplers is limited to 128 MB. */
-    private static final long                   MAX_BANK_SIZE       = 128L * 1024 * 1024;
+    private static final long                   MAX_BANK_SIZE                = 128L * 1024 * 1024;
     /** The samplers refuse to edit a loop which is shorter than this. */
-    private static final int                    MINIMUM_LOOP_LENGTH = 10;
+    private static final int                    MINIMUM_LOOP_LENGTH          = 10;
     /** The number of frames at the start and the end of a sample which have to be silent. */
-    private static final int                    NUM_SILENT_FRAMES   = 2;
+    private static final int                    NUM_SILENT_FRAMES            = 2;
     /** The lowest key of the E-mu keyboard. */
-    private static final int                    LOWEST_KEY          = Emulator3Constants.KEY_OFFSET;
+    private static final int                    LOWEST_KEY                   = Emulator3Constants.KEY_OFFSET;
     /** The highest key of the E-mu keyboard. */
-    private static final int                    HIGHEST_KEY         = Emulator3Constants.KEY_OFFSET + Emulator3Constants.NUM_KEYS - 1;
+    private static final int                    HIGHEST_KEY                  = Emulator3Constants.KEY_OFFSET + Emulator3Constants.NUM_KEYS - 1;
 
-    private static final DestinationAudioFormat DESTINATION_FORMAT  = new DestinationAudioFormat (new int []
+    private static final DestinationAudioFormat EMULATOR3_DESTINATION_FORMAT = new DestinationAudioFormat (new int []
     {
         16
     }, MAX_SAMPLE_RATE, false);
@@ -657,8 +657,8 @@ public class Emulator3Creator extends AbstractCreator<Emulator3CreatorUI>
             return 0;
         }
 
-        this.logResampling (zone, DESTINATION_FORMAT);
-        final WaveFile waveFile = AudioFileUtils.convertToWav (sampleData.get (), DESTINATION_FORMAT);
+        this.logResampling (zone, EMULATOR3_DESTINATION_FORMAT);
+        final WaveFile waveFile = AudioFileUtils.convertToWav (sampleData.get (), EMULATOR3_DESTINATION_FORMAT);
         final int numChannels = waveFile.getFormatChunk ().getNumberOfChannels ();
         if (numChannels > 2)
         {

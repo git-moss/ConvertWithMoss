@@ -46,14 +46,14 @@ import de.mossgrabers.tools.ui.Functions;
 public class OpXyCreator extends AbstractWavCreator<WavChunkSettingsUI>
 {
     /** The device plays 16 bit / 44.1 kHz samples. */
-    private static final DestinationAudioFormat DESTINATION_FORMAT = new DestinationAudioFormat (new int []
+    private static final DestinationAudioFormat OPXY_DESTINATION_FORMAT = new DestinationAudioFormat (new int []
     {
         16
     }, 44100, false);
 
-    private static final int                    MAX_REGIONS        = 24;
+    private static final int                    MAX_REGIONS             = 24;
 
-    private final ObjectMapper                  mapper             = new ObjectMapper ();
+    private final ObjectMapper                  mapper                  = new ObjectMapper ();
 
 
     /**
@@ -94,7 +94,7 @@ public class OpXyCreator extends AbstractWavCreator<WavChunkSettingsUI>
         // Write only the samples of the collected zones: the dropped velocity layers and the
         // regions above the maximum are not referenced by the description file and their samples
         // would only occupy space on the device
-        this.writeSamples (presetFolder, multisampleSource, zones, DESTINATION_FORMAT);
+        this.writeSamples (presetFolder, multisampleSource, zones, OPXY_DESTINATION_FORMAT);
         Files.write (patchFile.toPath (), this.createPatch (zones).getBytes (StandardCharsets.UTF_8));
 
         this.progress.notifyDone ();

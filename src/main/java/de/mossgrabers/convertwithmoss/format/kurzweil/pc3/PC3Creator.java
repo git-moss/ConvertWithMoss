@@ -51,19 +51,19 @@ import de.mossgrabers.convertwithmoss.format.kurzweil.KurzweilLfo;
 public class PC3Creator extends AbstractCreator<PC3CreatorUI>
 {
     /** The maximum sample playback rate of the devices. */
-    private static final int                    MAX_SAMPLE_RATE    = 96000;
+    private static final int                    MAX_SAMPLE_RATE        = 96000;
 
-    private static final DestinationAudioFormat DESTINATION_FORMAT = new DestinationAudioFormat (new int []
+    private static final DestinationAudioFormat PC3_DESTINATION_FORMAT = new DestinationAudioFormat (new int []
     {
         16
     }, MAX_SAMPLE_RATE, false);
 
-    private static final int                    MAX_NAME_LENGTH    = 16;
+    private static final int                    MAX_NAME_LENGTH        = 16;
     /** The maximum number of layers of a program. */
-    private static final int                    MAX_LAYERS         = 32;
+    private static final int                    MAX_LAYERS             = 32;
 
     /** The number of object IDs available per object type (1024-4095). */
-    private static final int                    NUM_IDS            = PC3File.LAST_ID - PC3File.FIRST_ID + 1;
+    private static final int                    NUM_IDS                = PC3File.LAST_ID - PC3File.FIRST_ID + 1;
 
 
     /** The audio data and mapping parameters of one zone prepared for writing. */
@@ -469,8 +469,8 @@ public class PC3Creator extends AbstractCreator<PC3CreatorUI>
             return null;
         }
 
-        this.logResampling (zone, DESTINATION_FORMAT);
-        final WaveFile waveFile = AudioFileUtils.convertToWav (sampleData.get (), DESTINATION_FORMAT);
+        this.logResampling (zone, PC3_DESTINATION_FORMAT);
+        final WaveFile waveFile = AudioFileUtils.convertToWav (sampleData.get (), PC3_DESTINATION_FORMAT);
         final int numChannels = waveFile.getFormatChunk ().getNumberOfChannels ();
         if (numChannels > 2)
         {

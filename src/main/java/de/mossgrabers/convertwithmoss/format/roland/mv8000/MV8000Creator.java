@@ -45,7 +45,7 @@ import de.mossgrabers.tools.StringUtils;
  */
 public class MV8000Creator extends AbstractCreator<ShortNameSettingsUI>
 {
-    private static final DestinationAudioFormat DESTINATION_FORMAT = new DestinationAudioFormat (new int []
+    private static final DestinationAudioFormat MV8000_DESTINATION_FORMAT = new DestinationAudioFormat (new int []
     {
         16
     }, MV8000Sample.SAMPLE_RATE, true);
@@ -54,9 +54,9 @@ public class MV8000Creator extends AbstractCreator<ShortNameSettingsUI>
      * The device keeps at least this number of frames of wave data behind the end point of a sample
      * (no sample of the factory patches ends closer to the end of its data).
      */
-    private static final int                    GUARD_FRAMES       = 2;
+    private static final int                    GUARD_FRAMES              = 2;
 
-    private static final Map<String, Integer>   CATEGORY_MAP       = new HashMap<> ();
+    private static final Map<String, Integer>   CATEGORY_MAP              = new HashMap<> ();
     static
     {
         CATEGORY_MAP.put (TagDetector.CATEGORY_PIANO, Integer.valueOf (1));
@@ -198,8 +198,8 @@ public class MV8000Creator extends AbstractCreator<ShortNameSettingsUI>
         if (sampleData.isEmpty ())
             throw new IOException ("Empty sample data in zone: " + zone.getName ());
 
-        this.logResampling (zone, DESTINATION_FORMAT);
-        final WaveFile waveFile = AudioFileUtils.convertToWav (sampleData.get (), DESTINATION_FORMAT);
+        this.logResampling (zone, MV8000_DESTINATION_FORMAT);
+        final WaveFile waveFile = AudioFileUtils.convertToWav (sampleData.get (), MV8000_DESTINATION_FORMAT);
         final int numChannels = waveFile.getFormatChunk ().getNumberOfChannels ();
         if (numChannels > 2)
         {

@@ -61,17 +61,17 @@ public class ProphetXCreator extends AbstractWavCreator<ProphetXCreatorUI>
      * The device plays 16 bit and ignores the sample rate of a file: a sample at another rate than
      * the 48 kHz of its audio engine plays transposed, therefore every sample is converted.
      */
-    private static final DestinationAudioFormat DESTINATION_FORMAT = new DestinationAudioFormat (new int []
+    private static final DestinationAudioFormat PROPHETX_DESTINATION_FORMAT = new DestinationAudioFormat (new int []
     {
         ProphetXTag.BIT_RESOLUTION
     }, ProphetXTag.SAMPLE_RATE, true);
 
-    private static final String                 WAV_ENDING         = ".wav";
-    private static final String                 LINE_ENDING        = "\n";
-    private static final String                 FALLBACK_NAME      = "Instrument";
-    private static final int                    DEFAULT_ROOT_KEY   = 60;
-    private static final int                    NUM_VELOCITIES     = 128;
-    private static final int                    NUM_KEYS           = 128;
+    private static final String                 WAV_ENDING                  = ".wav";
+    private static final String                 LINE_ENDING                 = "\n";
+    private static final String                 FALLBACK_NAME               = "Instrument";
+    private static final int                    DEFAULT_ROOT_KEY            = 60;
+    private static final int                    NUM_VELOCITIES              = 128;
+    private static final int                    NUM_KEYS                    = 128;
 
 
     /**
@@ -190,7 +190,7 @@ public class ProphetXCreator extends AbstractWavCreator<ProphetXCreatorUI>
                 this.progress.notifyProgress ();
                 final ByteArrayOutputStream outputStream = new ByteArrayOutputStream ();
                 // The format has no play range, therefore the sample is cut to it
-                this.rewriteFile (multisampleSource, zone, outputStream, DESTINATION_FORMAT, true);
+                this.rewriteFile (multisampleSource, zone, outputStream, PROPHETX_DESTINATION_FORMAT, true);
                 zipDataFile (zipOutputStream, name + "/" + fileName, outputStream.toByteArray ());
             }
             if (silenceName != null)
@@ -233,7 +233,7 @@ public class ProphetXCreator extends AbstractWavCreator<ProphetXCreatorUI>
         this.notifier.log ("IDS_NOTIFY_STORING", groupFile.getAbsolutePath ());
 
         // The format has no play range, therefore the samples are cut to it
-        this.writeSamples (instrumentFolder, multisampleSource, zones, WAV_ENDING, DESTINATION_FORMAT, true);
+        this.writeSamples (instrumentFolder, multisampleSource, zones, WAV_ENDING, PROPHETX_DESTINATION_FORMAT, true);
         if (silenceName != null)
             Files.write (new File (instrumentFolder, silenceName).toPath (), createSilence ());
 

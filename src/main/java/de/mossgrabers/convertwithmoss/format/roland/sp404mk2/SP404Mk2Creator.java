@@ -46,25 +46,25 @@ import de.mossgrabers.convertwithmoss.file.wav.WaveFile;
  */
 public class SP404Mk2Creator extends AbstractCreator<EmptySettingsUI>
 {
-    private static final DestinationAudioFormat DESTINATION_FORMAT = new DestinationAudioFormat (new int []
+    private static final DestinationAudioFormat SP404_DESTINATION_FORMAT = new DestinationAudioFormat (new int []
     {
         16
     }, SP404Mk2Constants.SAMPLE_RATE, true);
 
     /** The creator writes the PADCONF.BIN form which the device and the app store and export. */
-    private static final int                    META_START         = SP404Mk2Constants.HEADER_SIZE_INTERNAL;
-    private static final int                    NAME_START         = SP404Mk2Constants.nameBlockStart (SP404Mk2Constants.HEADER_SIZE_INTERNAL);
-    private static final int                    MARKS_START        = NAME_START + SP404Mk2Constants.PAD_COUNT * SP404Mk2Constants.NAME_SIZE;
+    private static final int                    META_START               = SP404Mk2Constants.HEADER_SIZE_INTERNAL;
+    private static final int                    NAME_START               = SP404Mk2Constants.nameBlockStart (SP404Mk2Constants.HEADER_SIZE_INTERNAL);
+    private static final int                    MARKS_START              = NAME_START + SP404Mk2Constants.PAD_COUNT * SP404Mk2Constants.NAME_SIZE;
 
     /** Default project / pad tempo (120.00 BPM) in the BPM * 100 unit. */
-    private static final int                    DEFAULT_PAD_BPM    = 12000;
+    private static final int                    DEFAULT_PAD_BPM          = 12000;
     /** Default per-bank tempo (120.00 BPM) in the BPM * 200 unit. */
-    private static final int                    DEFAULT_BANK_BPM   = 24000;
+    private static final int                    DEFAULT_BANK_BPM         = 24000;
     /** Playback speed for 100%. */
-    private static final int                    SPEED_100          = 10000;
+    private static final int                    SPEED_100                = 10000;
 
     /** Maps the exclusive groups of the sources to the mute groups (1-10) of the project. */
-    private final Map<Integer, Integer>         muteGroups         = new HashMap<> ();
+    private final Map<Integer, Integer>         muteGroups               = new HashMap<> ();
 
 
     /**
@@ -197,8 +197,8 @@ public class SP404Mk2Creator extends AbstractCreator<EmptySettingsUI>
         if (sampleData.isEmpty ())
             return false;
 
-        this.logResampling (zone, DESTINATION_FORMAT);
-        final WaveFile waveFile = AudioFileUtils.convertToWav (sampleData.get (), DESTINATION_FORMAT);
+        this.logResampling (zone, SP404_DESTINATION_FORMAT);
+        final WaveFile waveFile = AudioFileUtils.convertToWav (sampleData.get (), SP404_DESTINATION_FORMAT);
         final int channels = waveFile.getFormatChunk ().getNumberOfChannels ();
         if (channels < 1 || channels > 2)
         {

@@ -769,7 +769,8 @@ public class Emulator2Creator extends AbstractCreator<EmuDiskCreatorUI>
             audio[isReversed ? numFrames - 1 - frame : frame] = sum / (double) numChannels;
         }
 
-        // The sampler de-emphasizes the audio when it plays it, so it is stored pre-emphasized; very
+        // The sampler de-emphasizes the audio when it plays it, so it is stored pre-emphasized;
+        // very
         // bright audio is attenuated to stay inside the range of the converter
         final double peak = preemphasize (audio);
         final double maximum = EmuCompanding.expand (0x7F);
@@ -805,7 +806,8 @@ public class Emulator2Creator extends AbstractCreator<EmuDiskCreatorUI>
             }
 
         // Like the voices of the factory disks the audio starts with 2 blank frames, which the
-        // sampler plays as well but which EMXP takes for padding and leaves out when it reads a voice
+        // sampler plays as well but which EMXP takes for padding and leaves out when it reads a
+        // voice
         final byte [] audioWithBlankFrames = new byte [Emulator2Constants.VOICE_BLANK_FRAMES + voice.audio.length];
         System.arraycopy (voice.audio, 0, audioWithBlankFrames, Emulator2Constants.VOICE_BLANK_FRAMES, voice.audio.length);
         voice.audio = audioWithBlankFrames;

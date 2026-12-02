@@ -36,7 +36,7 @@ import de.mossgrabers.tools.ui.Functions;
  */
 public class KSFFile
 {
-    static final DestinationAudioFormat DESTINATION_FORMAT          = new DestinationAudioFormat (new int []
+    static final DestinationAudioFormat KSF_DESTINATION_FORMAT      = new DestinationAudioFormat (new int []
     {
         8,
         16
@@ -266,7 +266,7 @@ public class KSFFile
         final Optional<ISampleData> sampleData = sampleZone.getSampleData ();
         if (sampleData.isEmpty ())
             throw new IOException ("Empty sample data in zone: " + sampleZone.getName ());
-        final WaveFile waveFile = AudioFileUtils.convertToWav (sampleData.get (), DESTINATION_FORMAT);
+        final WaveFile waveFile = AudioFileUtils.convertToWav (sampleData.get (), KSF_DESTINATION_FORMAT);
         final FormatChunk formatChunk = waveFile.getFormatChunk ();
         final DataChunk dataChunk = waveFile.getDataChunk ();
         final byte [] data = dataChunk.getData ();

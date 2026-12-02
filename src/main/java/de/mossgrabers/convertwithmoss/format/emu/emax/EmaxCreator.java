@@ -625,7 +625,7 @@ public class EmaxCreator extends AbstractCreator<EmaxCreatorUI>
             if (loop.getType () == LoopType.FORWARDS || loop.getType () == LoopType.ALTERNATING)
             {
                 final int scaledStart = (int) Math.round (loop.getStart () * rateRatio);
-                final int loopEnd = Math.clamp (scaledStart + (int) Math.round ((loop.getEnd () - loop.getStart () + 1) * rateRatio) - 1, 0, numFrames);
+                final int loopEnd = Math.clamp (scaledStart + (int) Math.round ((loop.getEnd () - loop.getStart () + 1) * rateRatio) - 1L, 0, numFrames);
                 final int loopStart = Math.clamp (scaledStart, 0, Math.max (0, loopEnd - MINIMUM_LOOP_LENGTH));
                 if (loopEnd - loopStart >= MINIMUM_LOOP_LENGTH)
                 {

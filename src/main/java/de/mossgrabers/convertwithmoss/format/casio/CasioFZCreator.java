@@ -41,13 +41,13 @@ import de.mossgrabers.convertwithmoss.file.wav.WaveFile;
  */
 public class CasioFZCreator extends AbstractCreator<ICoreTaskSettings>
 {
-    private static final DestinationAudioFormat DESTINATION_FORMAT = new DestinationAudioFormat (new int []
+    private static final DestinationAudioFormat CASIO_FZ_DESTINATION_FORMAT = new DestinationAudioFormat (new int []
     {
         16
     }, -1, false);
 
     /** The maximum number of wave blocks which fit into the data sectors of a disk. */
-    private static final int                    MAX_CONTENT_BLOCKS = CasioFZDisk.NUM_SECTORS - 3;
+    private static final int                    MAX_CONTENT_BLOCKS          = CasioFZDisk.NUM_SECTORS - 3;
 
 
     /**
@@ -91,8 +91,8 @@ public class CasioFZCreator extends AbstractCreator<ICoreTaskSettings>
             final Optional<ISampleData> sampleData = zone.getSampleData ();
             if (sampleData.isEmpty ())
                 continue;
-            this.logResampling (zone, DESTINATION_FORMAT);
-            final WaveFile waveFile = AudioFileUtils.convertToWav (sampleData.get (), DESTINATION_FORMAT);
+            this.logResampling (zone, CASIO_FZ_DESTINATION_FORMAT);
+            final WaveFile waveFile = AudioFileUtils.convertToWav (sampleData.get (), CASIO_FZ_DESTINATION_FORMAT);
             final FormatChunk formatChunk = waveFile.getFormatChunk ();
             final byte [] mono = convertToMono (waveFile.getDataChunk ().getData (), formatChunk.getNumberOfChannels ());
             samples.add (mono);

@@ -445,7 +445,8 @@ public class Kontakt5Format extends AbstractKontaktFormat
                         productIDs.add (pid);
         if (!productIDs.isEmpty ())
         {
-            // Kontakt encrypts the preset data of a multi as one block - all of its instruments - as
+            // Kontakt encrypts the preset data of a multi as one block - all of its instruments -
+            // as
             // soon as one instrument is from a protected library. There is no unencrypted copy of
             // the other instruments in the file. A NKM is also read as a NKI if the destination is
             // not a performance, therefore check the file ending. The message is thrown, since it
