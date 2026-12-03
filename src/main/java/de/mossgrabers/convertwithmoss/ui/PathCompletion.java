@@ -39,8 +39,8 @@ import javafx.scene.text.Text;
  * </ul>
  *
  * <p>
- * Hidden folders and files are not offered. Folders come first in alphabetical order, followed by
- * the files, if requested.
+ * Hidden folders and files as well as the ones whose names start with a dot are not offered.
+ * Folders come first in alphabetical order, followed by the files, if requested.
  * </p>
  *
  * @author Jürgen Moßgraber
@@ -60,14 +60,17 @@ public class PathCompletion
 
 
     /**
-     * Add the path completion to the given combo box.
+     * Add the path completion to the given combo box. The returned instance does not need to be
+     * kept, since the listeners which it registers at the combo box keep it alive as long as the
+     * combo box exists.
      *
      * @param comboBox The editable combo box which contains a path
      * @param includeFiles Returns true if files should be offered as well, otherwise only folders
+     * @return The path completion which is installed at the combo box
      */
-    public static void install (final ComboBox<String> comboBox, final BooleanSupplier includeFiles)
+    public static PathCompletion install (final ComboBox<String> comboBox, final BooleanSupplier includeFiles)
     {
-        new PathCompletion (comboBox, includeFiles);
+        return new PathCompletion (comboBox, includeFiles);
     }
 
 
@@ -274,8 +277,9 @@ public class PathCompletion
 
     /**
      * Get the names of the visible sub-folders (and files, if enabled) of the given folder: the
-     * folders first, each group in alphabetical order. An empty folder text returns the roots of
-     * the file system (e.g. the drives on Windows). The result of the last folder is cached.
+     * folders first, each group in alphabetical order. Hidden entries and the ones whose names
+     * start with a dot are skipped. An empty folder text returns the roots of the file system (e.g.
+     * the drives on Windows). The result of the last folder is cached.
      *
      * @param folder The folder, ends with a separator if not empty
      * @return The names of the entries
@@ -291,17 +295,13 @@ public class PathCompletion
         final File [] children = folder.isEmpty () ? File.listRoots () : new File (folder).listFiles ();
         if (children != null)
             for (final File child: children)
-            {
                 if (folder.isEmpty ())
                     folders.add (child.getPath ());
-                else if (!child.isHidden ())
-                {
+                else if (!isHidden (child))
                     if (child.isDirectory ())
                         folders.add (child.getName ());
                     else if (withFiles && child.isFile ())
                         files.add (child.getName ());
-                }
-            }
         folders.sort (String.CASE_INSENSITIVE_ORDER);
         files.sort (String.CASE_INSENSITIVE_ORDER);
         folders.addAll (files);
@@ -310,6 +310,20 @@ public class PathCompletion
         this.cachedIncludesFiles = withFiles;
         this.cachedEntries = folders;
         return folders;
+    }
+
+
+    /**
+     * Test if a folder or file should not be offered: hidden ones and the ones whose names start
+     * with a dot. The latter are only hidden on Unix-like systems but are usually also not of
+     * interest on Windows (e.g. '.git').
+     *
+     * @param file The folder or file to test
+     * @return True if it should not be offered
+     */
+    private static boolean isHidden (final File file)
+    {
+        return file.getName ().startsWith (".") || file.isHidden ();
     }
 
 

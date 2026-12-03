@@ -64,6 +64,13 @@ public class SfzCreator extends AbstractWavCreator<SfzCreatorUI>
 
             """;
     private static final String                    COMMENT_PREFIX        = "//// ";
+    /**
+     * SFZ has no escaping: an opcode ends where the next 'name=' starts. A '=' in a value - a label
+     * or the path of a sample - therefore splits the value into a second, broken opcode.
+     */
+    private static final char                      ASSIGNMENT            = '=';
+    /** The replacement for an assignment character in a value. */
+    private static final char                      ASSIGNMENT_SUBSTITUTE = '_';
 
     private static final Map<FilterType, String>   FILTER_TYPE_MAP       = new EnumMap<> (FilterType.class);
     private static final Map<String, Set<Integer>> FILTER_POLES          = new HashMap<> ();
@@ -132,7 +139,7 @@ public class SfzCreator extends AbstractWavCreator<SfzCreatorUI>
     @Override
     public void createPreset (final File destinationFolder, final IMultisampleSource multisampleSource) throws IOException
     {
-        final String multiSampleName = SafeFileNames.create (multisampleSource.getName ());
+        final String multiSampleName = createSafeSfzName (multisampleSource.getName ());
         final String safeSampleFolderName = multiSampleName + FOLDER_POSTFIX;
         final Optional<String> metadata = this.createPresetDocument (safeSampleFolderName, multisampleSource);
         if (metadata.isEmpty ())
@@ -183,26 +190,16 @@ public class SfzCreator extends AbstractWavCreator<SfzCreatorUI>
             if (zones.isEmpty ())
                 continue;
 
-            int maxSequence = -1;
             final boolean isNotRoundRobinGroup = !roundRobinGroups.containsKey (group);
-            if (isNotRoundRobinGroup)
-                // Check for any sample which does not always play. SFZ cannot express a random
-                // selection, therefore such zones are cycled like round-robin ones
-                for (final ISampleZone zone: zones)
-                    if (zone.getPlayLogic () != PlayLogic.ALWAYS)
-                        maxSequence = Math.max (maxSequence, zone.getSequencePosition ());
 
             final StringBuilder groupBuffer = new StringBuilder ();
             groupBuffer.append (LINE_FEED).append ('<').append (SfzHeader.GROUP).append (">").append (LINE_FEED);
             final String groupName = group.getName ();
             if (groupName != null && !groupName.isBlank ())
-                groupBuffer.append (addAttribute (SfzOpcode.GROUP_LABEL, groupName, true));
-            if (isNotRoundRobinGroup)
-            {
-                if (maxSequence > 0)
-                    groupBuffer.append (addIntegerAttribute (SfzOpcode.SEQ_LENGTH, maxSequence, true));
-            }
-            else
+                groupBuffer.append (addAttribute (SfzOpcode.GROUP_LABEL, removeAssignments (groupName), true));
+            // The sequence of the zones of a group which is not a round-robin group is set on the
+            // zones, see createSample
+            if (!isNotRoundRobinGroup)
             {
                 groupBuffer.append (addIntegerAttribute (SfzOpcode.SEQ_LENGTH, roundRobinGroups.size (), true));
                 final Integer sequencePosition = roundRobinGroups.get (group);
@@ -216,7 +213,7 @@ public class SfzCreator extends AbstractWavCreator<SfzCreatorUI>
 
             final List<Pair<String, List<String>>> zonesContent = new ArrayList<> ();
             for (final ISampleZone zone: zones)
-                zonesContent.add (this.createSample (safeSampleFolderName, zone, isNotRoundRobinGroup));
+                zonesContent.add (this.createSample (safeSampleFolderName, zone, zones, isNotRoundRobinGroup));
 
             groupContent.add (new Pair<> (groupBuffer.toString (), zonesContent));
         }
@@ -249,7 +246,7 @@ public class SfzCreator extends AbstractWavCreator<SfzCreatorUI>
         final String name = multisampleSource.getName ();
         sb.append ('<').append (SfzHeader.GLOBAL).append (">").append (LINE_FEED);
         if (name != null && !name.isBlank ())
-            sb.append (addAttribute (SfzOpcode.GLOBAL_LABEL, name, true));
+            sb.append (addAttribute (SfzOpcode.GLOBAL_LABEL, removeAssignments (name), true));
 
         // The polyphony is a plain number of voices. Note: SFZ does not have an opcode for the
         // portamento time or for playing monophonic with legato, therefore a monophonic instrument
@@ -268,16 +265,17 @@ public class SfzCreator extends AbstractWavCreator<SfzCreatorUI>
      *
      * @param safeSampleFolderName The safe sample folder name
      * @param zone The sample zone
+     * @param groupZones All sample zones of the group to which the zone belongs
      * @param isNotRoundRobinGroup If the sample zone does not belong to a round robin group
      * @return The region opcode as the key and all parameter opcodes as the values
      */
-    private Pair<String, List<String>> createSample (final String safeSampleFolderName, final ISampleZone zone, final boolean isNotRoundRobinGroup)
+    private Pair<String, List<String>> createSample (final String safeSampleFolderName, final ISampleZone zone, final List<ISampleZone> groupZones, final boolean isNotRoundRobinGroup)
     {
         final String ending = this.getSampleFileEnding ();
 
         final StringBuilder regionBuffer = new StringBuilder ();
         regionBuffer.append ("\n<").append (SfzHeader.REGION).append (">\n");
-        regionBuffer.append (addAttribute (SfzOpcode.SAMPLE, AbstractCreator.formatFileName (safeSampleFolderName, zone.getName () + ending), true));
+        regionBuffer.append (addAttribute (SfzOpcode.SAMPLE, AbstractCreator.formatFileName (safeSampleFolderName, createSafeSfzName (zone.getName ()) + ending), true));
 
         final List<String> opcodes = new ArrayList<> ();
 
@@ -289,9 +287,15 @@ public class SfzCreator extends AbstractWavCreator<SfzCreatorUI>
         if (zone.isReversed ())
             regionBuffer.append (addAttribute (SfzOpcode.DIRECTION, "reverse", true));
         // SFZ cannot express a random selection, therefore such zones are cycled like round-robin
-        // ones instead of falling back to playing all of them at once
+        // ones instead of falling back to playing all of them at once. The sequence length is set
+        // on the region and not on the group: a region without a sequence position is position 1
+        // of the sequence of its group, therefore all zones which always play would only be
+        // played every n-th time (e.g. a piano where only the pedal noises are cycled).
         if (zone.getPlayLogic () != PlayLogic.ALWAYS && isNotRoundRobinGroup)
+        {
+            regionBuffer.append (addIntegerAttribute (SfzOpcode.SEQ_LENGTH, getSequenceLength (zone, groupZones), true));
             regionBuffer.append (addIntegerAttribute (SfzOpcode.SEQ_POSITION, Math.max (1, zone.getSequencePosition ()), true));
+        }
 
         // -----------------------------------------------------------
         // Key range
@@ -710,6 +714,60 @@ public class SfzCreator extends AbstractWavCreator<SfzCreatorUI>
         }
 
         return buffer.toString ();
+    }
+
+
+    /**
+     * Get the length of the round-robin sequence to which the given zone belongs. This is the
+     * highest sequence position of all zones of the group which do not always play and whose key
+     * and velocity ranges overlap with the ones of the given zone. Therefore, different keys can
+     * have sequences of different lengths.
+     *
+     * @param zone The zone
+     * @param groupZones All zones of the group of the zone
+     * @return The length of the sequence, at least 1
+     */
+    private static int getSequenceLength (final ISampleZone zone, final List<ISampleZone> groupZones)
+    {
+        int length = Math.max (1, zone.getSequencePosition ());
+        for (final ISampleZone other: groupZones)
+            if (other.getPlayLogic () != PlayLogic.ALWAYS && other.getKeyLow () <= zone.getKeyHigh () && other.getKeyHigh () >= zone.getKeyLow () && other.getVelocityLow () <= zone.getVelocityHigh () && other.getVelocityHigh () >= zone.getVelocityLow ())
+                length = Math.max (length, other.getSequencePosition ());
+        return length;
+    }
+
+
+    /** {@inheritDoc} */
+    @Override
+    protected String createSampleFilename (final ISampleZone zone, final int zoneIndex, final String fileEnding)
+    {
+        return createSafeSfzName (zone.getName ()) + fileEnding;
+    }
+
+
+    /**
+     * Create a file name which is safe (see {@link SafeFileNames#create(String)}) and can also be
+     * used in the value of an SFZ opcode.
+     *
+     * @param name The name
+     * @return The safe name
+     */
+    private static String createSafeSfzName (final String name)
+    {
+        return removeAssignments (SafeFileNames.create (name));
+    }
+
+
+    /**
+     * Replace all assignment characters in the given value of an opcode, since they would start a
+     * new opcode.
+     *
+     * @param value The value
+     * @return The value without assignment characters
+     */
+    private static String removeAssignments (final String value)
+    {
+        return value.replace (ASSIGNMENT, ASSIGNMENT_SUBSTITUTE);
     }
 
 

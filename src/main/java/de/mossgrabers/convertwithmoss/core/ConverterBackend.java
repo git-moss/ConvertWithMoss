@@ -88,6 +88,8 @@ import de.mossgrabers.convertwithmoss.format.ensoniq.epsasr.EnsoniqEpsAsrDetecto
 import de.mossgrabers.convertwithmoss.format.ensoniq.mirage.MirageDetector;
 import de.mossgrabers.convertwithmoss.format.exs.EXS24Creator;
 import de.mossgrabers.convertwithmoss.format.exs.EXS24Detector;
+import de.mossgrabers.convertwithmoss.format.gig.GigCreator;
+import de.mossgrabers.convertwithmoss.format.gig.GigDetector;
 import de.mossgrabers.convertwithmoss.format.groovesynthesis.ThirdWaveCreator;
 import de.mossgrabers.convertwithmoss.format.groovesynthesis.ThirdWaveDetector;
 import de.mossgrabers.convertwithmoss.format.isla.s2400.S2400Creator;
@@ -241,6 +243,7 @@ public class ConverterBackend
         this.detectors.add (new TX16WxDetector (notifier));
         this.detectors.add (new DecentSamplerDetector (notifier));
         this.detectors.add (new DlsDetector (notifier));
+        this.detectors.add (new GigDetector (notifier));
         this.detectors.add (new EmaxDetector (notifier));
         this.detectors.add (new Emulator1Detector (notifier));
         this.detectors.add (new Emulator2Detector (notifier));
@@ -299,6 +302,7 @@ public class ConverterBackend
         this.creators.add (new CasioFZCreator (notifier));
         this.creators.add (new TX16WxCreator (notifier));
         this.creators.add (new DecentSamplerCreator (notifier));
+        this.creators.add (new GigCreator (notifier));
         this.creators.add (new Emulator1Creator (notifier));
         this.creators.add (new Emulator2Creator (notifier));
         this.creators.add (new EmaxCreator (notifier));

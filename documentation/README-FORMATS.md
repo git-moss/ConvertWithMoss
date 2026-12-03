@@ -83,6 +83,7 @@ The following multi-sample formats are supported:
 * [Expert Sleepers disting EX](#expert-sleepers-disting-ex)
 * [Fairlight CMI Voice](#fairlight-cmi-voice)
 * [FL Studio DirectWave](#fl-studio-directwave)
+* [GigaStudio/GigaSampler](#gigastudiogigasampler)
 * [Groove Synthesis 3rd Wave](#groove-synthesis-3rd-wave)
 * [ISLA S2400](#isla-s2400)
 * [ISO/IMG Files](#isoimg-files)
@@ -627,6 +628,32 @@ To import a DWP file into FL Studio Mobile, copy it to the iOS device and open i
 
 * Monolithic file (store the samples inside of the DWP file): Enabled by default; not used for banks (Performance), which always embed their samples. If disabled, the samples are written as WAV files into a folder named like the program next to the DWP file. On the command line: `-p DirectWaveMonolithic=0`.
 
+## GigaStudio/GigaSampler
+
+GigaSampler and its successor GigaStudio (by Nemesys, later Tascam) were software samplers for Windows which streamed their samples directly from disk. The GIG format (*.gig) is an extension of the DLS format. A GIG file can contain several instruments, each of them is converted into a separate multi-sample. Larger libraries store their samples in additional extension files (*.gx01, *.gx02, ...) which must be located next to the GIG file. GigaPulse convolution files (*.gx99) are ignored. Compressed samples (lossless, used by some commercial libraries) are decompressed.
+
+A region of an instrument can be split into up to 8 dimensions (e.g. velocity, layers, round robin or release trigger), each combination of the zones of all dimensions plays one sample. The dimensions are converted as follows:
+
+* Velocity: The velocity range of the zone.
+* Sample channel: Stereo samples are stored in one sample, therefore only the first channel is used.
+* Layer: Each layer is stored in a separate group ('Layer 1', 'Layer 2', ...).
+* Release trigger: The zones are triggered on note release and are stored in a separate group ('Layer 1 - Release').
+* Round robin, random: The zones are played round robin (there is no random play mode).
+* All other dimensions (key-switches, controllers like the sustain pedal or the modulation wheel, smart MIDI) cannot be switched in the destination formats. Their zones are stored in separate groups (e.g. 'Layer 1 - Sustain Pedal 2'), which are played at the same time. Remove the groups which are not needed in the destination.
+
+The key and velocity ranges, root key, tuning, gain, panning, pitch tracking, sample start offset, loops, the pitch-bend range, the velocity sensitivity, the amplitude envelope, the pitch envelope, the pitch LFO (vibrato, also when controlled by the modulation wheel) and the filter (type, cutoff, resonance and key tracking) are read. Since the cutoff value (0-127) is not documented, it is mapped exponentially to the range of 20Hz to 20kHz.
+
+When writing, one GIG file is created for each multi-sample or one file with all multi-samples as instruments for a library. The zones are distributed to regions which do not overlap on the keyboard. Zones which share keys are distributed to the dimensions of a region: stereo samples use the sample channel dimension, zones which play at the same time become layers, zones with different velocity ranges are split by the velocity dimension, release trigger and round robin zones use the respective dimensions. The same parameters are written which are read (see above). The samples are written uncompressed. Written files are tested with libgig but not yet with GigaStudio itself.
+
+### Destination Options
+
+* Format version: The version of the format to write. The versions differ in the supported features:
+  * GigaSampler: 16-bit samples, up to 32 dimension regions per key range, no release trigger and no round robin.
+  * GigaStudio 2: Like GigaSampler but with release triggers.
+  * GigaStudio 3: 16 or 24-bit samples, up to 256 dimension regions per key range, release trigger and round robin.
+
+  If the zones on the same keys need more dimension regions than available, round robin zones are reduced first, then layers and finally the velocity zones are merged. Not written zones are reported. A GIG file can be up to 2GB (GigaSampler, GigaStudio 2) or 4GB (GigaStudio 3) large.
+
 ## Groove Synthesis 3rd Wave
 
 The 3rd Wave is a wavetable synthesizer from Groove Synthesis whose oscillators can play samples as well. The samples are kept in *sample slots* (S00, S01, ...): a slot holds up to 8 mono samples, each with its key range around its assigned note, fine tuning, volume, play range and loop. On its USB drive the device stores a slot as a multi-sample file (ending *.bin*, in the *Audio* folder) and a program together with the slots and wavetables it uses as a unified program file (ending *.pgdata*, in the *Programs* folder).
@@ -755,7 +782,7 @@ However, the format changed many times across the different Kontakt versions. So
 | 1.5             |
 | 2 - 4.1.x       |
 | 4.2.2+          |
-| 5 - 7           |
+| 5 - 8           |
 
 A NKI file contains one instrument which is a multi-sample with many parameters. Currently, the usual multi-sample parameters are supported incl. loops. Furthermore, metadata information, the amplitude, pitch and filter cutoff envelope, filter parameters as well as pitchbend.
 (Most) NCW encoded sample files can be read as well.
@@ -771,7 +798,7 @@ If selected as a source and 'Performance' is selected as the destination type, o
 
 ### Destination Options
 
-* Output Format: Currently, only the Kontakt 1 format is supported which sadly does not contain any metadata information.
+* Output Format: Choose between Kontakt 1 (does not contain any metadata information), 2 or 6.8.
 
 ## Native Instruments Maschine
 

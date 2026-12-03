@@ -67,6 +67,9 @@
   * New: Performances are written as DWB banks: each instrument becomes the program of its MIDI channel, which plays it with the volume, panning, mute, solo and pitch-bend range of the instrument.
   * New: DWB banks are read from their binary structure (previously, only banks with separate WAV files could be read from the names of the sample files). Each program of the bank becomes a multi-sample; as a performance source, each MIDI channel which plays a program becomes an instrument with its MIDI channel, volume, panning, mute and solo, and the pitch-bend range of the channel is applied to the zones.
   * New: Option 'Monolithic file' (enabled by default, CLI: `-p DirectWaveMonolithic=0` to disable). If disabled, the samples are not embedded into the DWP file but written as WAV files with the resolution of the source into a folder named like the program next to the DWP file, which is how DirectWave stores a program when its 'Monolithic file' option is disabled.
+* GigaStudio/GigaSampler
+  * New: GIG files (*.gig) can be read (GigaSampler, GigaStudio 2 and 3). Each instrument of a file becomes a multi-sample. Samples in extension files (*.gx01, *.gx02, ...) and compressed samples are supported. The velocity, layer, release trigger and round robin dimensions are converted, all other dimensions (key-switches, controllers) are stored in separate groups (e.g. 'Layer 1 - Sustain Pedal 2'). Envelopes, the vibrato, the filter, loops and the pitch-bend range are read as well. The format and version of each file are logged (e.g. 'Detected GigaStudio 3 format (version 3.0.305.41851)'), missing extension files are reported.
+  * New: GIG files can be written as GigaSampler, GigaStudio 2 or GigaStudio 3 files (setting 'Format version', on the command line `GigVersion` with 1, 2 or 3). Overlapping zones are distributed to the sample channel, layer, velocity, release trigger and round robin dimensions. A library is written as one file with all multi-samples as instruments. Samples are stored uncompressed with 16 bit (GigaStudio 3: 16 or 24 bit), a file can have up to 2 GB (GigaStudio 3: 4 GB).
 * ISO/IMG file
   * New: Performances can be read from E-mu EOS (multimaps) and Roland S-7xx images.
 * Kontakt
@@ -85,6 +88,8 @@
   * Fixed: 32-bit float samples were written as corrupt AIFF files (noise). AIFF files are now written with at most 24 bit.
 * SFZ
   * New: The option 'Convert samples to FLAC format' is replaced by the audio file format selection (WAV, AIFF, FLAC). The old setting and the CLI parameter SFZConvertToFlac are still supported.
+  * Fixed: Instruments, groups or samples with a '=' in their name could not be loaded (e.g. 'Puili Surround-Mod=Ambience') since SFZ cannot escape it. It is now replaced with '_'.
+  * Fixed: If only some zones of a group play round-robin, all other zones of the group played only every n-th time (e.g. GigaPiano-II, where only the pedal noises cycle). The sequence length is now set on the round-robin regions.
 * SoundFont 2
   * Fixed: An envelope time of -32768 time-cents was read as 1 second instead of 0.
   * Fixed: Panned left/right mono samples combined to stereo could all get the same name, which resulted in only one sample file being used for all zones.
