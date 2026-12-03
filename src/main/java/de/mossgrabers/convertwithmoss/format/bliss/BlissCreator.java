@@ -12,6 +12,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeSet;
 import java.util.zip.ZipOutputStream;
 
 import org.w3c.dom.Document;
@@ -137,6 +138,14 @@ public class BlissCreator extends AbstractCreator<EmptySettingsUI>
 
     /** {@inheritDoc} */
     @Override
+    public boolean supportsKeySwitches ()
+    {
+        return true;
+    }
+
+
+    /** {@inheritDoc} */
+    @Override
     public boolean supportsPresetLibraries ()
     {
         return true;
@@ -207,6 +216,7 @@ public class BlissCreator extends AbstractCreator<EmptySettingsUI>
         int roundRobinGroup = 0;
         if (multisampleSource != null)
         {
+            final TreeSet<Integer> keySwitches = multisampleSource.getKeySwitches ();
             final Map<IGroup, Integer> roundRobinGroups = multisampleSource.getRoundRobinGroups ();
             for (final IGroup group: multisampleSource.getNonEmptyGroups (true))
             {
@@ -242,7 +252,16 @@ public class BlissCreator extends AbstractCreator<EmptySettingsUI>
                     // Randomly selected zones have no sequence position, therefore it is derived
                     // from the position of the zone inside of its group
                     final int sequencePosition = zone.getPlayLogic () == PlayLogic.RANDOM ? zonePosition + 1 : zone.getSequencePosition ();
-                    createSampleZone (document, roundRobinGroup, sequenceLength, sequencePosition, zonesElement, zone);
+                    final Element zoneElement = createSampleZone (document, roundRobinGroup, sequenceLength, sequencePosition, zonesElement, zone);
+                    // The zone plays only if its key-switch was the last one played in the range of
+                    // all key-switches, zones without a key-switch always play
+                    final int keySwitch = group.getKeySwitch ();
+                    if (keySwitch >= 0)
+                    {
+                        XMLUtils.setIntegerAttribute (zoneElement, "sw_last", keySwitch);
+                        XMLUtils.setIntegerAttribute (zoneElement, "sw_lokey", keySwitches.first ().intValue ());
+                        XMLUtils.setIntegerAttribute (zoneElement, "sw_hikey", keySwitches.last ().intValue ());
+                    }
                     zoneIndex++;
                 }
             }
@@ -260,9 +279,10 @@ public class BlissCreator extends AbstractCreator<EmptySettingsUI>
      * @param sequencePosition The position of the zone in the round-robin sequence
      * @param multisampleElement The element where to add the sample zone information
      * @param zone Where to get the sample zone info from
+     * @return The created zone element
      * @throws IOException Could not access the sample
      */
-    private static void createSampleZone (final Document document, final int roundRobinGroup, final int sequenceLength, final int sequencePosition, final Element multisampleElement, final ISampleZone zone) throws IOException
+    private static Element createSampleZone (final Document document, final int roundRobinGroup, final int sequenceLength, final int sequencePosition, final Element multisampleElement, final ISampleZone zone) throws IOException
     {
         final Element zoneElement = XMLUtils.addElement (document, multisampleElement, BlissTag.ZONE);
         zoneElement.setAttribute ("name", zone.getName () + ".wav");
@@ -413,6 +433,8 @@ public class BlissCreator extends AbstractCreator<EmptySettingsUI>
             applyLfo (document, zoneElement, ++lfoIndex, pitchModulator, BlissLfoAmount.DESTINATION_PITCH, 0);
         if (cutoffModulator != null && cutoffModulator.isActive () && lfoIndex < 2)
             applyLfo (document, zoneElement, ++lfoIndex, cutoffModulator, BlissLfoAmount.DESTINATION_CUTOFF, zone.getFilter ().get ().getCutoff ());
+
+        return zoneElement;
     }
 
 

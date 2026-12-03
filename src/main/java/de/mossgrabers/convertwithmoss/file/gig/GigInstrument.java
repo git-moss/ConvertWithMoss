@@ -191,6 +191,19 @@ public class GigInstrument
 
 
     /**
+     * Set the keyswitch range.
+     *
+     * @param keyswitchLow The lowest key of the range
+     * @param keyswitchHigh The highest key of the range
+     */
+    public void setKeyswitchRange (final int keyswitchLow, final int keyswitchHigh)
+    {
+        this.keyswitchLow = keyswitchLow;
+        this.keyswitchHigh = keyswitchHigh;
+    }
+
+
+    /**
      * Get the regions.
      *
      * @return The regions

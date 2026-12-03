@@ -11,11 +11,14 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -70,12 +73,15 @@ public class SfzDetector extends AbstractDetector<SfzDetectorUI>
         LOOP_TYPE_MAP.put ("alternate", LoopType.ALTERNATING);
     }
 
-    private Map<String, String> globalAttributes = Collections.emptyMap ();
-    private Map<String, String> masterAttributes = Collections.emptyMap ();
-    private Map<String, String> groupAttributes  = Collections.emptyMap ();
-    private Map<String, String> regionAttributes = Collections.emptyMap ();
-    private final Set<String>   processedOpcodes = new HashSet<> ();
-    private final Set<String>   allOpcodes       = new HashSet<> ();
+    private Map<String, String>             globalAttributes = Collections.emptyMap ();
+    private Map<String, String>             masterAttributes = Collections.emptyMap ();
+    private Map<String, String>             groupAttributes  = Collections.emptyMap ();
+    private Map<String, String>             regionAttributes = Collections.emptyMap ();
+    private final Set<String>               processedOpcodes = new HashSet<> ();
+    private final Set<String>               allOpcodes       = new HashSet<> ();
+    private final Map<ISampleZone, Integer> zoneKeySwitches  = new IdentityHashMap<> ();
+    private final Map<Integer, String>      keySwitchLabels  = new TreeMap<> ();
+    private int                             defaultKeySwitch = -1;
 
 
     /**
@@ -188,6 +194,9 @@ public class SfzDetector extends AbstractDetector<SfzDetectorUI>
         this.regionAttributes = Collections.emptyMap ();
         this.processedOpcodes.clear ();
         this.allOpcodes.clear ();
+        this.zoneKeySwitches.clear ();
+        this.keySwitchLabels.clear ();
+        this.defaultKeySwitch = -1;
     }
 
 
@@ -221,6 +230,10 @@ public class SfzDetector extends AbstractDetector<SfzDetectorUI>
         final int polyphony = this.getIntegerValue (SfzOpcode.POLYPHONY);
         if (polyphony > 0)
             multisampleSource.setPolyphony (polyphony);
+
+        multisampleSource.setDefaultKeySwitch (this.defaultKeySwitch);
+        for (final Map.Entry<Integer, String> label: this.keySwitchLabels.entrySet ())
+            multisampleSource.setKeySwitchName (label.getKey ().intValue (), label.getValue ());
 
         if (this.settingsConfiguration.logUnsupportedOpcodes ())
             this.printUnsupportedOpcodes (this.diffOpcodes ());
@@ -306,6 +319,7 @@ public class SfzDetector extends AbstractDetector<SfzDetectorUI>
                         final ISampleZone sampleZone = this.createSampleZone (sampleFile);
                         this.parseRegion (sampleZone);
                         this.readMissingValues (sampleZone);
+                        this.parseKeySwitch (sampleZone);
                         group.addSampleZone (sampleZone);
                     }
                     catch (final FileNotFoundException ex)
@@ -328,16 +342,93 @@ public class SfzDetector extends AbstractDetector<SfzDetectorUI>
         if (!group.getSampleZones ().isEmpty ())
             groups.add (group);
 
-        // Fix empty names
-        for (int i = 0; i < groups.size (); i++)
+        final List<IGroup> keySwitchGroups = this.splitByKeySwitch (groups);
+
+        // Fix empty names, use the name of the key-switch if available
+        for (int i = 0; i < keySwitchGroups.size (); i++)
         {
-            group = groups.get (i);
+            group = keySwitchGroups.get (i);
             final String name = group.getName ();
             if (name == null || name.isBlank ())
-                group.setName ("Group " + (i + 1));
+            {
+                final String label = this.keySwitchLabels.get (Integer.valueOf (group.getKeySwitch ()));
+                group.setName (label == null ? "Group " + (i + 1) : label);
+            }
         }
 
-        return groups;
+        return keySwitchGroups;
+    }
+
+
+    /**
+     * Read the key-switch of a region and the default key-switch. A region plays only if the last
+     * played key-switch is its key-switch. Regions without a key-switch always play.
+     *
+     * @param sampleZone The zone which was created from the region
+     */
+    private void parseKeySwitch (final ISampleZone sampleZone)
+    {
+        // The range of the key-switches is not needed but mark it as processed
+        this.getKeyValue (SfzOpcode.SW_LO_KEY);
+        this.getKeyValue (SfzOpcode.SW_HI_KEY);
+
+        final int defaultSwitch = this.getKeyValue (SfzOpcode.SW_DEFAULT);
+        if (defaultSwitch >= 0)
+            this.defaultKeySwitch = defaultSwitch;
+
+        // A range of key-switches (sw_lolast to sw_hilast) is not supported, only the lowest one
+        // is used
+        int keySwitch = this.getKeyValue (SfzOpcode.SW_LAST);
+        if (keySwitch < 0)
+            keySwitch = this.getKeyValue (SfzOpcode.SW_LO_LAST);
+        this.getKeyValue (SfzOpcode.SW_HI_LAST);
+        if (keySwitch < 0)
+            return;
+
+        final Integer keySwitchValue = Integer.valueOf (keySwitch);
+        this.zoneKeySwitches.put (sampleZone, keySwitchValue);
+        final Optional<String> label = this.getAttribute (SfzOpcode.SW_LABEL);
+        if (label.isPresent () && !label.get ().isBlank ())
+            this.keySwitchLabels.putIfAbsent (keySwitchValue, label.get ().trim ());
+    }
+
+
+    /**
+     * The key-switch can be set on each region but is stored on the group. Groups which contain
+     * regions with different key-switches are split into one group for each key-switch.
+     *
+     * @param groups The groups to split
+     * @return The groups with one key-switch each
+     */
+    private List<IGroup> splitByKeySwitch (final List<IGroup> groups)
+    {
+        final List<IGroup> result = new ArrayList<> ();
+        for (final IGroup group: groups)
+        {
+            final Map<Integer, List<ISampleZone>> zonesByKeySwitch = new LinkedHashMap<> ();
+            for (final ISampleZone zone: group.getSampleZones ())
+                zonesByKeySwitch.computeIfAbsent (this.zoneKeySwitches.getOrDefault (zone, Integer.valueOf (-1)), _ -> new ArrayList<> ()).add (zone);
+
+            boolean isFirst = true;
+            for (final Map.Entry<Integer, List<ISampleZone>> entry: zonesByKeySwitch.entrySet ())
+            {
+                final int keySwitch = entry.getKey ().intValue ();
+                IGroup keySwitchGroup = group;
+                if (!isFirst)
+                {
+                    keySwitchGroup = new DefaultGroup ();
+                    keySwitchGroup.copyAttributes (group);
+                    final String name = group.getName ();
+                    final String label = this.keySwitchLabels.getOrDefault (entry.getKey (), "Keyswitch " + keySwitch);
+                    keySwitchGroup.setName (name == null || name.isBlank () ? "" : name + " - " + label);
+                }
+                keySwitchGroup.setSampleZones (entry.getValue ());
+                keySwitchGroup.setKeySwitch (keySwitch);
+                result.add (keySwitchGroup);
+                isFirst = false;
+            }
+        }
+        return result;
     }
 
 

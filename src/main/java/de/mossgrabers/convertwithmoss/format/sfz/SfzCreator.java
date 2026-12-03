@@ -21,6 +21,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 import de.mossgrabers.convertwithmoss.core.IMultisampleSource;
@@ -137,6 +138,14 @@ public class SfzCreator extends AbstractWavCreator<SfzCreatorUI>
 
     /** {@inheritDoc} */
     @Override
+    public boolean supportsKeySwitches ()
+    {
+        return true;
+    }
+
+
+    /** {@inheritDoc} */
+    @Override
     public void createPreset (final File destinationFolder, final IMultisampleSource multisampleSource) throws IOException
     {
         final String multiSampleName = createSafeSfzName (multisampleSource.getName ());
@@ -211,6 +220,14 @@ public class SfzCreator extends AbstractWavCreator<SfzCreatorUI>
             if (trigger != null && trigger != TriggerType.ATTACK)
                 groupBuffer.append (addAttribute (SfzOpcode.TRIGGER, trigger.name ().toLowerCase (Locale.ENGLISH), true));
 
+            // The group plays only if its key-switch was the last one played
+            final int keySwitch = group.getKeySwitch ();
+            if (keySwitch >= 0)
+            {
+                groupBuffer.append (addIntegerAttribute (SfzOpcode.SW_LAST, keySwitch, false));
+                groupBuffer.append (addAttribute (SfzOpcode.SW_LABEL, removeAssignments (multisampleSource.getKeySwitchName (keySwitch)), true));
+            }
+
             final List<Pair<String, List<String>>> zonesContent = new ArrayList<> ();
             for (final ISampleZone zone: zones)
                 zonesContent.add (this.createSample (safeSampleFolderName, zone, zones, isNotRoundRobinGroup));
@@ -256,6 +273,15 @@ public class SfzCreator extends AbstractWavCreator<SfzCreatorUI>
             polyphony = 1;
         if (polyphony > 0)
             sb.append (addIntegerAttribute (SfzOpcode.POLYPHONY, polyphony, true));
+
+        // The range of all key-switches and the one which is active before a key-switch is played
+        final TreeSet<Integer> keySwitches = multisampleSource.getKeySwitches ();
+        if (!keySwitches.isEmpty ())
+        {
+            sb.append (addIntegerAttribute (SfzOpcode.SW_LO_KEY, keySwitches.first ().intValue (), false));
+            sb.append (addIntegerAttribute (SfzOpcode.SW_HI_KEY, keySwitches.last ().intValue (), false));
+            sb.append (addIntegerAttribute (SfzOpcode.SW_DEFAULT, multisampleSource.findDefaultKeySwitch (), true));
+        }
         return sb;
     }
 

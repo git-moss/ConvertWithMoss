@@ -107,6 +107,19 @@ public interface ICreator<T extends ICoreTaskSettings> extends ICoreTask<T>
 
 
     /**
+     * Check if the creator supports key-switches (the key-switches of the groups). If not, a
+     * multi-sample with key-switches is split into one multi-sample for each key-switch before it
+     * is handed to the creator.
+     *
+     * @return Returns true if the creator can store key-switches
+     */
+    default boolean supportsKeySwitches ()
+    {
+        return false;
+    }
+
+
+    /**
      * Clears the cancelled state. Call before each run.
      */
     void clearCancelled ();

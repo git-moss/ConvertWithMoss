@@ -140,6 +140,46 @@ public interface IGroup
 
 
     /**
+     * Get the key-switch of the group. A key-switch is a key which (usually) lies outside of the
+     * playable range. When it is pressed, all groups with this key-switch become active and stay
+     * active until another key-switch is pressed (latched). Several groups can have the same
+     * key-switch, e.g. the attack and the release group of one articulation. Groups without a
+     * key-switch are always active.
+     *
+     * @return The MIDI note of the key-switch [0..127] or -1 if the group does not depend on a
+     *         key-switch
+     */
+    int getKeySwitch ();
+
+
+    /**
+     * Set the key-switch of the group, see {@link #getKeySwitch ()}.
+     *
+     * @param keySwitch The MIDI note of the key-switch [0..127] or -1 if the group does not depend
+     *            on a key-switch
+     */
+    void setKeySwitch (int keySwitch);
+
+
+    /**
+     * Copy all attributes of the given group into this group: the trigger, the gain, panning and
+     * tuning offsets and the key-switch. The name and the sample zones are not copied. This needs
+     * to be used whenever a group is replaced by one or more new groups (e.g. when it is split), so
+     * that no attribute gets lost.
+     *
+     * @param group The group from which to copy the attributes
+     */
+    default void copyAttributes (final IGroup group)
+    {
+        this.setTrigger (group.getTrigger ());
+        this.setGain (group.getGain ());
+        this.setPanning (group.getPanning ());
+        this.setTuning (group.getTuning ());
+        this.setKeySwitch (group.getKeySwitch ());
+    }
+
+
+    /**
      * Get the description of the samples zones which belong to the group.
      *
      * @return The zones in an ordered map

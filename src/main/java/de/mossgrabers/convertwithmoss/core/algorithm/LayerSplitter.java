@@ -92,6 +92,7 @@ public class LayerSplitter
                 for (final int layer: usedLayers)
                 {
                     final IGroup newGroup = new DefaultGroup (group.getName ());
+                    newGroup.copyAttributes (group);
                     for (final ISampleZone zone: zones)
                         if (zoneLayerMap.get (zone).intValue () == layer)
                             newGroup.addSampleZone (zone);

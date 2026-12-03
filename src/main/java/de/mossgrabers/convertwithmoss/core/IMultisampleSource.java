@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 import de.mossgrabers.convertwithmoss.core.model.IEnvelope;
 import de.mossgrabers.convertwithmoss.core.model.IEnvelopeModulator;
@@ -73,6 +74,129 @@ public interface IMultisampleSource extends ISource
      * @return The descriptions
      */
     List<IGroup> getGroups ();
+
+
+    /**
+     * Get the key-switch which is active before any key-switch was pressed, see
+     * {@link IGroup#getKeySwitch ()}.
+     *
+     * @return The MIDI note of the key-switch or -1 if it is not set, use
+     *         {@link #findDefaultKeySwitch ()} to get the one which is actually active
+     */
+    int getDefaultKeySwitch ();
+
+
+    /**
+     * Set the key-switch which is active before any key-switch was pressed.
+     *
+     * @param keySwitch The MIDI note of the key-switch or -1 to use the lowest one
+     */
+    void setDefaultKeySwitch (int keySwitch);
+
+
+    /**
+     * Get the names of the key-switches (articulations), e.g. 'Legato' or 'Staccato'. Not all
+     * key-switches need to have a name, see {@link #getKeySwitchName (int)}.
+     *
+     * @return The names with the MIDI note of their key-switch as the key
+     */
+    Map<Integer, String> getKeySwitchNames ();
+
+
+    /**
+     * Set the name of a key-switch (articulation).
+     *
+     * @param keySwitch The MIDI note of the key-switch
+     * @param name The name, e.g. 'Legato' or 'Staccato'
+     */
+    void setKeySwitchName (int keySwitch, String name);
+
+
+    /**
+     * Get the name of a key-switch (articulation). If no name is set, the name of the first group
+     * with this key-switch is used.
+     *
+     * @param keySwitch The MIDI note of the key-switch
+     * @return The name, never empty
+     */
+    default String getKeySwitchName (final int keySwitch)
+    {
+        final String name = this.getKeySwitchNames ().get (Integer.valueOf (keySwitch));
+        if (name != null && !name.isBlank ())
+            return name.trim ();
+        for (final IGroup group: this.getKeySwitchGroups (keySwitch))
+        {
+            final String groupName = group.getName ();
+            if (groupName != null && !groupName.isBlank ())
+                return groupName.trim ();
+        }
+        return "Key-switch " + keySwitch;
+    }
+
+
+    /**
+     * Check if at least one group depends on a key-switch.
+     *
+     * @return True if there is at least one key-switch
+     */
+    default boolean hasKeySwitches ()
+    {
+        for (final IGroup group: this.getGroups ())
+            if (group.getKeySwitch () >= 0)
+                return true;
+        return false;
+    }
+
+
+    /**
+     * Get all key-switches which are used by the groups.
+     *
+     * @return The MIDI notes of the key-switches in ascending order, empty if there are none
+     */
+    default TreeSet<Integer> getKeySwitches ()
+    {
+        final TreeSet<Integer> keySwitches = new TreeSet<> ();
+        for (final IGroup group: this.getGroups ())
+        {
+            final int keySwitch = group.getKeySwitch ();
+            if (keySwitch >= 0)
+                keySwitches.add (Integer.valueOf (keySwitch));
+        }
+        return keySwitches;
+    }
+
+
+    /**
+     * Get the key-switch which is active before any key-switch was pressed. This is the default
+     * key-switch if it is set and used by a group, otherwise the lowest key-switch.
+     *
+     * @return The MIDI note of the key-switch or -1 if there are no key-switches
+     */
+    default int findDefaultKeySwitch ()
+    {
+        final TreeSet<Integer> keySwitches = this.getKeySwitches ();
+        if (keySwitches.isEmpty ())
+            return -1;
+        final Integer defaultKeySwitch = Integer.valueOf (this.getDefaultKeySwitch ());
+        return keySwitches.contains (defaultKeySwitch) ? defaultKeySwitch.intValue () : keySwitches.first ().intValue ();
+    }
+
+
+    /**
+     * Get all groups which are activated by the given key-switch.
+     *
+     * @param keySwitch The MIDI note of the key-switch or -1 to get the groups which do not depend
+     *            on a key-switch
+     * @return The groups, empty if there are none
+     */
+    default List<IGroup> getKeySwitchGroups (final int keySwitch)
+    {
+        final List<IGroup> groups = new ArrayList<> ();
+        for (final IGroup group: this.getGroups ())
+            if (group.getKeySwitch () == keySwitch)
+                groups.add (group);
+        return groups;
+    }
 
 
     /**

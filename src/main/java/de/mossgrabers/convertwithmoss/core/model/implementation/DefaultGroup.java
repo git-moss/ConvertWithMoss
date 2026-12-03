@@ -25,6 +25,7 @@ public class DefaultGroup implements IGroup
     private double            gain        = 0;
     private double            panning     = 0;
     private double            tuning      = 0;
+    private int               keySwitch   = -1;
 
 
     /**
@@ -159,5 +160,21 @@ public class DefaultGroup implements IGroup
     public void setTuning (final double tuning)
     {
         this.tuning = tuning;
+    }
+
+
+    /** {@inheritDoc} */
+    @Override
+    public int getKeySwitch ()
+    {
+        return this.keySwitch;
+    }
+
+
+    /** {@inheritDoc} */
+    @Override
+    public void setKeySwitch (final int keySwitch)
+    {
+        this.keySwitch = keySwitch;
     }
 }

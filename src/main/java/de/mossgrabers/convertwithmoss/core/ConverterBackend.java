@@ -14,6 +14,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -26,6 +27,7 @@ import java.util.Set;
 import javax.sound.sampled.UnsupportedAudioFileException;
 
 import de.mossgrabers.convertwithmoss.core.algorithm.AudioSampleReducer;
+import de.mossgrabers.convertwithmoss.core.algorithm.KeySwitchSplitter;
 import de.mossgrabers.convertwithmoss.core.algorithm.LoopClickDetector;
 import de.mossgrabers.convertwithmoss.core.algorithm.LoopZeroSnapper;
 import de.mossgrabers.convertwithmoss.core.algorithm.MultiSampleReducer;
@@ -243,7 +245,6 @@ public class ConverterBackend
         this.detectors.add (new TX16WxDetector (notifier));
         this.detectors.add (new DecentSamplerDetector (notifier));
         this.detectors.add (new DlsDetector (notifier));
-        this.detectors.add (new GigDetector (notifier));
         this.detectors.add (new EmaxDetector (notifier));
         this.detectors.add (new Emulator1Detector (notifier));
         this.detectors.add (new Emulator2Detector (notifier));
@@ -256,6 +257,7 @@ public class ConverterBackend
         this.detectors.add (new MirageDetector (notifier));
         this.detectors.add (new DistingExDetector (notifier));
         this.detectors.add (new FairlightCmi3Detector (notifier));
+        this.detectors.add (new GigDetector (notifier));
         this.detectors.add (new DirectWaveDetector (notifier));
         this.detectors.add (new ThirdWaveDetector (notifier));
         this.detectors.add (new S2400Detector (notifier));
@@ -302,7 +304,6 @@ public class ConverterBackend
         this.creators.add (new CasioFZCreator (notifier));
         this.creators.add (new TX16WxCreator (notifier));
         this.creators.add (new DecentSamplerCreator (notifier));
-        this.creators.add (new GigCreator (notifier));
         this.creators.add (new Emulator1Creator (notifier));
         this.creators.add (new Emulator2Creator (notifier));
         this.creators.add (new EmaxCreator (notifier));
@@ -313,6 +314,7 @@ public class ConverterBackend
         this.creators.add (new TonverkPresetCreator (notifier));
         this.creators.add (new FairlightCmi3Creator (notifier));
         this.creators.add (new DistingExCreator (notifier));
+        this.creators.add (new GigCreator (notifier));
         this.creators.add (new DirectWaveCreator (notifier));
         this.creators.add (new ThirdWaveCreator (notifier));
         this.creators.add (new S2400Creator (notifier));
@@ -523,10 +525,11 @@ public class ConverterBackend
         if (this.detectionSettings.wantsMultipleFiles)
         {
             if (!this.onlyAnalyse)
-            {
-                this.ensureUniquePresetName (this.detectionSettings.outputFolder, multisampleSource);
-                this.collectedPresetSources.add (multisampleSource);
-            }
+                for (final IMultisampleSource source: this.splitKeySwitches (multisampleSource))
+                {
+                    this.ensureUniquePresetName (this.detectionSettings.outputFolder, source);
+                    this.collectedPresetSources.add (source);
+                }
             this.notifier.log ("IDS_NOTIFY_COLLECTING", multisampleSource.getName ());
             return;
         }
@@ -537,6 +540,37 @@ public class ConverterBackend
             return;
         }
 
+        for (final IMultisampleSource source: this.splitKeySwitches (multisampleSource))
+            this.createPreset (source);
+    }
+
+
+    /**
+     * Split the given multi-sample into one multi-sample for each key-switch, if it uses
+     * key-switches and the creator cannot store them. Otherwise, all articulations would play at
+     * the same time.
+     *
+     * @param multisampleSource The multi-sample
+     * @return The multi-samples to create, only the given one if it does not need to be split
+     */
+    private List<IMultisampleSource> splitKeySwitches (final IMultisampleSource multisampleSource)
+    {
+        if (this.creator.supportsKeySwitches () || !multisampleSource.hasKeySwitches ())
+            return Collections.singletonList (multisampleSource);
+
+        final List<IMultisampleSource> multisampleSources = KeySwitchSplitter.split (multisampleSource);
+        this.notifier.log ("IDS_NOTIFY_KEYSWITCH_SPLIT", multisampleSource.getName (), Integer.toString (multisampleSources.size ()));
+        return multisampleSources;
+    }
+
+
+    /**
+     * Create the preset for one multi-sample.
+     *
+     * @param multisampleSource The multi-sample
+     */
+    private void createPreset (final IMultisampleSource multisampleSource)
+    {
         try
         {
             // Checked before the output folder is created, so that a source which the creator
@@ -887,11 +921,11 @@ public class ConverterBackend
                 if (ZoneChannels.isSplitStereo (groups))
                 {
                     this.notifier.log ("IDS_PROCESSING_COMBINE_TO_STEREO");
-                    final Optional<IGroup> stereoGroup = ZoneChannels.combineSplitStereo (groups);
-                    if (stereoGroup.isPresent ())
+                    final Optional<List<IGroup>> stereoGroups = ZoneChannels.combineSplitStereoByKeySwitch (groups);
+                    if (stereoGroups.isPresent ())
                     {
                         groups.clear ();
-                        groups.add (stereoGroup.get ());
+                        groups.addAll (stereoGroups.get ());
                     }
                     else
                         this.notifier.logError ("IDS_NOTIFY_NOT_COMBINED_TO_STEREO");

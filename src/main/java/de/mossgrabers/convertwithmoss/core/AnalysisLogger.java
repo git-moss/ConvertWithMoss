@@ -138,6 +138,17 @@ public class AnalysisLogger
         if (portamentoTime > 0)
             sb.append (indent).append ("Portamento: ").append (formatSeconds (portamentoTime)).append ('\n');
 
+        // The articulations which are selected by key-switches, the default one is marked
+        final int defaultKeySwitch = multisampleSource.findDefaultKeySwitch ();
+        for (final Integer keySwitch: multisampleSource.getKeySwitches ())
+        {
+            final int key = keySwitch.intValue ();
+            sb.append (indent).append ("Key-switch ").append (formatNote (key)).append (": '").append (multisampleSource.getKeySwitchName (key)).append ('\'');
+            if (key == defaultKeySwitch)
+                sb.append (" (default)");
+            sb.append ('\n');
+        }
+
         final List<IGroup> groups = multisampleSource.getGroups ();
         for (int i = 0; i < groups.size (); i++)
             appendGroup (sb, groups.get (i), i + 1, indent);
@@ -194,6 +205,9 @@ public class AnalysisLogger
             sb.append (", panning ").append (formatSignedPercent (group.getPanning ()));
         if (group.getTuning () != 0)
             sb.append (TAG_TUNING).append (formatSemitones (group.getTuning ()));
+        final int keySwitch = group.getKeySwitch ();
+        if (keySwitch >= 0)
+            sb.append (", key-switch ").append (formatNote (keySwitch));
         sb.append ('\n');
 
         final String zoneIndent = indent + "  ";

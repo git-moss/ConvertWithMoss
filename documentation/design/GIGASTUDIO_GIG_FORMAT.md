@@ -266,7 +266,7 @@ Dimension types:
 | 0x82 | Velocity | velocity range of the zone |
 | 0x83 | Channel aftertouch | separate groups |
 | 0x84 | Release trigger | zone 1 = release trigger zone |
-| 0x85 | Keyboard (key-switch) | separate groups |
+| 0x85 | Keyboard (key-switch) | key-switch of the group, see below |
 | 0x86 | Round robin | play logic round robin with sequence position |
 | 0x87 | Random | as round robin |
 | 0x88 | Smart MIDI | separate groups |
@@ -275,6 +275,15 @@ Dimension types:
 
 Dimensions which are stored as separate groups get a group name like
 `Layer 1 - Keyswitch 2 - Sustain Pedal 1`.
+
+The keyboard dimension selects its zone by the last key which was played in the
+key-switch range of the instrument (`3ewg` offsets 10/11). The range is divided
+equally into the zones (`zone = (key - low) * zones / (high - low + 1)`, as
+LinuxSampler does), so several keys can select the same zone and a zone may not
+be reachable at all. Until a key-switch is played, zone 0 is active. When
+reading, the lowest key which selects a zone becomes the key-switch of its
+group; unreachable zones are skipped. Without a valid range (high <= low) the
+zones are stored as separate groups.
 
 The zone ranges of a dimension are taken from (in this order):
 
@@ -462,7 +471,14 @@ the sample.
 * **Writing:** the version is selected in the options (`GigVersion` 1, 2 or
   3). Zones are sorted into regions by their key ranges; overlapping zones of a
   region are distributed over the dimensions sample channel, layer, velocity,
-  release trigger (version 2 and 3) and round robin (version 3), in this order.
+  release trigger (version 2 and 3), round robin (version 3) and keyboard
+  (key-switch), in this order. For the keyboard dimension the smallest number of
+  zones (a power of 2 before version 3) and the shortest key-switch range are
+  searched for which each key-switch is the lowest key of its zone, e.g. the
+  key-switches 29, 31, 33 and 35 are written as 4 zones over the range 29-36.
+  Zones without a key-switch are written into all key-switch zones. The
+  key-switch bits are reserved first (at most 4 bits for version 1, 3 for
+  version 2 and 6 for version 3); higher key-switches are dropped.
   The bit budget is 5 bits (32 dimension regions) for version 1/2 and 8 bits
   (256) for version 3; if it is exceeded, round robins are removed first, then
   layers, then neighbouring velocity zones are merged. Before version 3 the

@@ -162,6 +162,14 @@ public class GigDetector extends AbstractDetector<MetadataSettingsUI>
         final String [] parts = AudioFileUtils.createPathParts (parentFile, this.sourceFolder, name);
         final IMultisampleSource multisampleSource = this.createMultisampleSource (sourceFile, parts, instrument.getName (), new ArrayList<> (groups.values ()));
         this.fillMetadata (gigFile.getInfoChunk (), parts, multisampleSource.getMetadata (), name, instrument);
+
+        // GigaStudio plays the first zone of the key-switch dimension until a key-switch is
+        // pressed, which is the lowest key-switch
+        int keySwitchNumber = 1;
+        for (final Integer keySwitch: multisampleSource.getKeySwitches ())
+            multisampleSource.setKeySwitchName (keySwitch.intValue (), "Keyswitch " + keySwitchNumber++);
+        if (multisampleSource.hasKeySwitches ())
+            multisampleSource.setDefaultKeySwitch (multisampleSource.getKeySwitches ().first ().intValue ());
         return Optional.of (multisampleSource);
     }
 
@@ -295,6 +303,7 @@ public class GigDetector extends AbstractDetector<MetadataSettingsUI>
         PlayLogic playLogic = PlayLogic.ALWAYS;
         int sequencePosition = -1;
         int layer = 0;
+        int keySwitch = -1;
         final StringBuilder groupName = new StringBuilder ();
 
         for (int i = 0; i < zones.length; i++)
@@ -341,9 +350,24 @@ public class GigDetector extends AbstractDetector<MetadataSettingsUI>
                     sequencePosition = zone + 1;
                     break;
 
+                case KEYBOARD:
+                    // Without a valid key-switch range the zones are stored in separate groups
+                    if (instrument.getKeyswitchHigh () > instrument.getKeyswitchLow ())
+                    {
+                        keySwitch = getKeySwitch (instrument, definition.zones (), zone);
+                        // Zones which cannot be reached by any key of the key-switch range
+                        if (keySwitch < 0)
+                            return false;
+                    }
+                    else
+                        groupedDimensions.add (definition.dimension ().getName ());
+                    // Keep the zone in the name to have separate groups for each key-switch
+                    groupName.append (" - ").append (definition.dimension ().getName ()).append (' ').append (zone + 1);
+                    break;
+
                 default:
-                    // All other dimensions (key-switches, controllers, ...) cannot be selected in
-                    // the destination formats, therefore they are stored in separate groups
+                    // All other dimensions (controllers, ...) cannot be selected in the
+                    // destination formats, therefore they are stored in separate groups
                     groupName.append (" - ").append (definition.dimension ().getName ()).append (' ').append (zone + 1);
                     groupedDimensions.add (definition.dimension ().getName ());
                     break;
@@ -399,8 +423,31 @@ public class GigDetector extends AbstractDetector<MetadataSettingsUI>
         final String name = "Layer " + (layer + 1) + groupName + (trigger == TriggerType.RELEASE ? " - Release" : "");
         final IGroup group = groups.computeIfAbsent (name, DefaultGroup::new);
         group.setTrigger (trigger);
+        group.setKeySwitch (keySwitch);
         group.addSampleZone (zone);
         return false;
+    }
+
+
+    /**
+     * Get the key-switch which selects a zone of the key-switch dimension. The key-switch range is
+     * equally divided into the zones of the dimension. If several keys select the same zone, the
+     * lowest one is used.
+     *
+     * @param instrument The instrument which contains the key-switch range
+     * @param zones The number of zones of the key-switch dimension
+     * @param zone The zone
+     * @return The MIDI note of the key-switch, -1 if the zone cannot be selected by any key
+     */
+    private static int getKeySwitch (final GigInstrument instrument, final int zones, final int zone)
+    {
+        final int low = instrument.getKeyswitchLow ();
+        final int high = Math.min (instrument.getKeyswitchHigh (), 127);
+        final int range = high - low + 1;
+        for (int i = 0; i < range; i++)
+            if (i * zones / range == zone)
+                return low + i;
+        return -1;
     }
 
 

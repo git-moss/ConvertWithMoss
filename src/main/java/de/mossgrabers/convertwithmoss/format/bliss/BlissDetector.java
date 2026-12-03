@@ -212,8 +212,10 @@ public class BlissDetector extends AbstractDetector<MetadataSettingsUI>
             return Optional.empty ();
         }
 
-        // 'Only' fake groups in Bliss format to support round-robin inside of groups
-        final Map<Integer, IGroup> groupsMap = new TreeMap<> ();
+        // 'Only' fake groups in Bliss format to support round-robin inside of groups. Since the
+        // key-switch is set on each zone, the zones of a group are further separated by their
+        // key-switch
+        final Map<Integer, Map<Integer, IGroup>> groupsMap = new TreeMap<> ();
 
         // Parse all zones
         final List<Element> zoneElements = XMLUtils.getChildElementsByName (zonesElement, BlissTag.ZONE);
@@ -221,11 +223,23 @@ public class BlissDetector extends AbstractDetector<MetadataSettingsUI>
         {
             final Element zoneElement = zoneElements.get (i);
             final int resourceGroupIndex = XMLUtils.getIntegerAttribute (zoneElement, "res_group", 0);
-            final IGroup group = groupsMap.computeIfAbsent (Integer.valueOf (resourceGroupIndex), index -> new DefaultGroup ("Group " + index));
+            // The key-switch range (sw_lokey, sw_hikey) is not needed, -1 = no key-switch
+            final int keySwitch = version.supportsKeySwitches () ? XMLUtils.getIntegerAttribute (zoneElement, "sw_last", -1) : -1;
+            final Map<Integer, IGroup> keySwitchGroups = groupsMap.computeIfAbsent (Integer.valueOf (resourceGroupIndex), _ -> new TreeMap<> ());
+            IGroup group = keySwitchGroups.get (Integer.valueOf (keySwitch));
+            if (group == null)
+            {
+                group = new DefaultGroup ("Group " + resourceGroupIndex + (keySwitch < 0 ? "" : " - Keyswitch " + keySwitch));
+                group.setKeySwitch (keySwitch);
+                keySwitchGroups.put (Integer.valueOf (keySwitch), group);
+            }
             this.parseZone (sourceFile, group, zoneElement, programIndex, i, version);
         }
 
-        return Optional.of (this.createMultisampleSource (sourceFile, name, new ArrayList<> (groupsMap.values ())));
+        final List<IGroup> groups = new ArrayList<> ();
+        for (final Map<Integer, IGroup> keySwitchGroups: groupsMap.values ())
+            groups.addAll (keySwitchGroups.values ());
+        return Optional.of (this.createMultisampleSource (sourceFile, name, groups));
     }
 
 
@@ -371,14 +385,6 @@ public class BlissDetector extends AbstractDetector<MetadataSettingsUI>
                 zone.setSequencePosition (XMLUtils.getIntegerAttribute (zoneElement, "seq_position", 1));
                 zone.setPlayLogic (PlayLogic.ROUND_ROBIN);
             }
-        }
-
-        if (version.supportsKeySwitches ())
-        {
-            // IMPROVE Add if key-switches are support in CWM
-            // `sw_last`, -1, Key-switch note this zone responds to `sw_last`, -1 = disabled
-            // `sw_lokey`, -1, Key-switch range low bound (-1 = not set)
-            // `sw_hikey`, -1, Key-switch range high bound (-1 = not set)
         }
 
         applyLfo (zone, toDestinationIndex (zoneElement.getAttribute ("mod_lfo1_dest"), version), zoneElement, 1);

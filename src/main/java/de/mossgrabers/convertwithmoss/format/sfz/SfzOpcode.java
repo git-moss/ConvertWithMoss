@@ -43,6 +43,24 @@ public class SfzOpcode
     public static final String SEQ_LENGTH            = "seq_length";
 
     // -----------------------------------------------------------
+    // Key-switch opcodes
+
+    /** SFZ v1. The lowest key of the key-switch range. */
+    public static final String SW_LO_KEY             = "sw_lokey";
+    /** SFZ v1. The highest key of the key-switch range. */
+    public static final String SW_HI_KEY             = "sw_hikey";
+    /** SFZ v1. The region plays if this was the last key-switch played in the range. */
+    public static final String SW_LAST               = "sw_last";
+    /** SFZ v2. The region plays if the last key-switch is in the range of sw_lolast and sw_hilast. */
+    public static final String SW_LO_LAST            = "sw_lolast";
+    /** SFZ v2. The upper end of the key-switch range of sw_lolast. */
+    public static final String SW_HI_LAST            = "sw_hilast";
+    /** SFZ v1. The key-switch which is active before any key-switch is played. */
+    public static final String SW_DEFAULT            = "sw_default";
+    /** ARIA. The name of the key-switch which is displayed in Sforzando. */
+    public static final String SW_LABEL              = "sw_label";
+
+    // -----------------------------------------------------------
     // Region opcodes
 
     /** ARIA. Sets what is displayed in the default info tab of Sforzando. */

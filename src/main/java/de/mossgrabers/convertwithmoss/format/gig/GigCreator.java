@@ -84,8 +84,9 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
      * @param isRelease True if the zone is triggered on release
      * @param velocityLow The lower end of the velocity range
      * @param velocityHigh The upper end of the velocity range
+     * @param keySwitch The key-switch which selects the zone, -1 if it always plays
      */
-    private record ZoneEntry (ISampleZone zone, ISampleData sampleData, int channels, boolean isRelease, int velocityLow, int velocityHigh)
+    private record ZoneEntry (ISampleZone zone, ISampleData sampleData, int channels, boolean isRelease, int velocityLow, int velocityHigh, int keySwitch)
     {
         /**
          * Check if the sample has 2 channels.
@@ -124,6 +125,14 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
     /** {@inheritDoc} */
     @Override
     public boolean supportsPresetLibraries ()
+    {
+        return true;
+    }
+
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean supportsKeySwitches ()
     {
         return true;
     }
@@ -265,9 +274,12 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
                 final int velocityHigh = Math.clamp (zone.getVelocityHigh (), velocityLow, 127);
                 // The trigger might be set on the group or the zone
                 final boolean isRelease = zone.getTrigger () == TriggerType.RELEASE || group.getTrigger () == TriggerType.RELEASE;
-                entries.add (new ZoneEntry (zone, sampleData, channels, isRelease, velocityLow, velocityHigh));
+                entries.add (new ZoneEntry (zone, sampleData, channels, isRelease, velocityLow, velocityHigh, group.getKeySwitch ()));
                 bendRange = Math.max (bendRange, Math.abs (zone.getBendUp ()));
             }
+
+        final Set<String> warnings = new LinkedHashSet<> ();
+        final int [] keySwitchRange = getKeySwitchRange (entries, version, warnings);
 
         // Split the keyboard at all borders of the zones, each part becomes a region
         final TreeSet<Integer> keyBorders = new TreeSet<> ();
@@ -278,7 +290,6 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
         }
 
         final Set<ZoneEntry> writtenEntries = Collections.newSetFromMap (new IdentityHashMap<> ());
-        final Set<String> warnings = new LinkedHashSet<> ();
         final List<GigRegion> regions = new ArrayList<> ();
         final List<Integer> borders = new ArrayList<> (keyBorders);
         for (int i = 0; i + 1 < borders.size (); i++)
@@ -290,7 +301,7 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
                 if (entry.zone ().getKeyLow () <= keyLow && entry.zone ().getKeyHigh () >= keyHigh)
                     regionEntries.add (entry);
             if (!regionEntries.isEmpty ())
-                regions.add (this.createRegion (keyLow, keyHigh, regionEntries, version, writtenEntries, warnings, samples, sampleIndices));
+                regions.add (this.createRegion (keyLow, keyHigh, regionEntries, keySwitchRange, version, writtenEntries, warnings, samples, sampleIndices));
         }
 
         for (final String warning: warnings)
@@ -299,7 +310,103 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
         if (droppedZones > 0)
             this.notifier.logError ("IDS_GIG_DROPPED_ZONES", Integer.toString (droppedZones), instrumentName);
 
-        return new GigInstrument (instrumentName, false, Math.round (bendRange / 100.0f), regions);
+        final GigInstrument instrument = new GigInstrument (instrumentName, false, Math.round (bendRange / 100.0f), regions);
+        if (keySwitchRange[2] > 0)
+            instrument.setKeyswitchRange (keySwitchRange[0], keySwitchRange[0] + keySwitchRange[1] - 1);
+        return instrument;
+    }
+
+
+    /**
+     * Calculate the key-switch range of the instrument and the number of zones of the key-switch
+     * dimension. GigaStudio divides the range equally into the zones. The smallest number of
+     * zones is used for which each key-switch is the lowest key of its zone. Before version 3 the
+     * number of zones must be a power of 2.
+     *
+     * @param entries All zones of the instrument
+     * @param version The version of the format to write
+     * @param warnings Collects the IDs of the warnings to report
+     * @return The lowest key of the range, the number of keys and the number of zones, 0 zones if
+     *         there are no key-switches
+     */
+    private static int [] getKeySwitchRange (final List<ZoneEntry> entries, final int version, final Set<String> warnings)
+    {
+        final TreeSet<Integer> keySwitches = new TreeSet<> ();
+        for (final ZoneEntry entry: entries)
+            if (entry.keySwitch () >= 0)
+                keySwitches.add (Integer.valueOf (Math.min (entry.keySwitch (), 127)));
+        if (keySwitches.isEmpty ())
+            return new int []
+            {
+                0,
+                0,
+                0
+            };
+
+        // Leave room for the sample channel and the release trigger dimensions. A single
+        // key-switch still needs the dimension, otherwise it would always play
+        final int maxZones = 1 << (version >= 3 ? 6 : version == 2 ? 3 : 4);
+        final int low = keySwitches.first ().intValue ();
+        final int span = keySwitches.last ().intValue () - low + 1;
+        for (int zones = Math.max (2, keySwitches.size ()); zones <= maxZones; zones++)
+        {
+            if (version < 3 && Integer.bitCount (zones) != 1)
+                continue;
+            for (int keys = Math.max (span, zones); low + keys <= 128; keys++)
+                if (isKeySwitchRangeValid (keySwitches, low, keys, zones))
+                    return new int []
+                    {
+                        low,
+                        keys,
+                        zones
+                    };
+        }
+
+        // Too many key-switches, the higher ones are not written
+        warnings.add ("IDS_GIG_TOO_MANY_KEYSWITCHES");
+        return new int []
+        {
+            Math.min (low, 128 - maxZones),
+            maxZones,
+            maxZones
+        };
+    }
+
+
+    /**
+     * Check if each key-switch is the lowest key of its zone of the key-switch dimension.
+     *
+     * @param keySwitches The key-switches
+     * @param low The lowest key of the key-switch range
+     * @param keys The number of keys of the key-switch range
+     * @param zones The number of zones of the key-switch dimension
+     * @return True if valid
+     */
+    private static boolean isKeySwitchRangeValid (final Set<Integer> keySwitches, final int low, final int keys, final int zones)
+    {
+        for (final Integer keySwitch: keySwitches)
+        {
+            final int zone = (keySwitch.intValue () - low) * zones / keys;
+            if (getKeySwitch (low, keys, zones, zone) != keySwitch.intValue ())
+                return false;
+        }
+        return true;
+    }
+
+
+    /**
+     * Get the key-switch which selects a zone of the key-switch dimension, which is the lowest key
+     * of the zone.
+     *
+     * @param low The lowest key of the key-switch range
+     * @param keys The number of keys of the key-switch range
+     * @param zones The number of zones of the key-switch dimension
+     * @param zone The zone
+     * @return The key-switch
+     */
+    private static int getKeySwitch (final int low, final int keys, final int zones, final int zone)
+    {
+        return low + (zone * keys + zones - 1) / zones;
     }
 
 
@@ -309,6 +416,8 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
      * @param keyLow The lower end of the key range
      * @param keyHigh The upper end of the key range
      * @param entries The zones which cover the key range
+     * @param keySwitchRange The lowest key of the key-switch range, the number of keys and the
+     *            number of zones of the key-switch dimension
      * @param version The version of the format to write
      * @param writtenEntries Collects the zones which are written
      * @param warnings Collects the IDs of the warnings to report
@@ -316,15 +425,20 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
      * @param sampleIndices The indices of the samples in the wave pool
      * @return The region
      */
-    private GigRegion createRegion (final int keyLow, final int keyHigh, final List<ZoneEntry> entries, final int version, final Set<ZoneEntry> writtenEntries, final Set<String> warnings, final List<IGigSampleProvider> samples, final Map<ISampleData, Integer> sampleIndices)
+    private GigRegion createRegion (final int keyLow, final int keyHigh, final List<ZoneEntry> entries, final int [] keySwitchRange, final int version, final Set<ZoneEntry> writtenEntries, final Set<String> warnings, final List<IGigSampleProvider> samples, final Map<ISampleData, Integer> sampleIndices)
     {
         // Release triggers are not supported by GigaSampler, round robin requires GigaStudio 3
         boolean hasStereo = false;
         boolean hasMono = false;
         boolean hasRelease = false;
         int roundRobins = 1;
+        // All key-switch zones are needed if one zone of the key range is selected by a
+        // key-switch
+        int keySwitches = 1;
         for (final ZoneEntry entry: entries)
         {
+            if (entry.keySwitch () >= 0)
+                keySwitches = keySwitchRange[2];
             if (entry.isStereo ())
                 hasStereo = true;
             else
@@ -363,14 +477,19 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
 
         // The number of layers is the maximum number of zones which play at the same time
         int layers = 1;
-        for (final int [] velocityZone: velocityZones)
-            for (int release = 0; release < (hasRelease ? 2 : 1); release++)
-                for (int roundRobin = 0; roundRobin < roundRobins; roundRobin++)
-                    layers = Math.max (layers, getActiveZones (entries, velocityZone, release == 1, roundRobin, roundRobins, version).size ());
+        for (int keySwitchZone = 0; keySwitchZone < keySwitches; keySwitchZone++)
+        {
+            final int keySwitch = keySwitches > 1 ? getKeySwitch (keySwitchRange[0], keySwitchRange[1], keySwitches, keySwitchZone) : -1;
+            for (final int [] velocityZone: velocityZones)
+                for (int release = 0; release < (hasRelease ? 2 : 1); release++)
+                    for (int roundRobin = 0; roundRobin < roundRobins; roundRobin++)
+                        layers = Math.max (layers, getActiveZones (entries, velocityZone, release == 1, roundRobin, roundRobins, keySwitch, version).size ());
+        }
 
-        // Reduce the dimensions until they fit into the maximum number of dimension regions
+        // Reduce the dimensions until they fit into the maximum number of dimension regions,
+        // the key-switches are never reduced
         final int maxBits = version >= 3 ? 8 : 5;
-        final int fixedBits = (hasStereo ? 1 : 0) + (hasRelease ? 1 : 0);
+        final int fixedBits = (hasStereo ? 1 : 0) + (hasRelease ? 1 : 0) + getBits (keySwitches);
         while (fixedBits + getBits (layers) + getBits (velocityZones.size ()) + getBits (roundRobins) > maxBits)
             if (roundRobins > 1)
                 roundRobins = 1 << getBits (roundRobins) - 1;
@@ -392,6 +511,8 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
             bitPosition = addDefinition (definitions, GigDimension.RELEASE_TRIGGER, 2, bitPosition);
         if (roundRobins > 1)
             bitPosition = addDefinition (definitions, GigDimension.ROUND_ROBIN, roundRobins, bitPosition);
+        if (keySwitches > 1)
+            bitPosition = addDefinition (definitions, GigDimension.KEYBOARD, keySwitches, bitPosition);
 
         // Create all dimension regions
         final int numDimensionRegions = 1 << bitPosition;
@@ -405,6 +526,7 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
             int velocityZone = 0;
             boolean isRelease = false;
             int roundRobin = 0;
+            int keySwitch = -1;
             boolean isValid = true;
             for (final GigDimensionDefinition definition: definitions)
             {
@@ -437,6 +559,10 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
                         roundRobin = zone;
                         dimensionRegion.setDimensionUpperLimit (definition.slot (), upperLimit);
                         break;
+                    case KEYBOARD:
+                        keySwitch = getKeySwitch (keySwitchRange[0], keySwitchRange[1], definition.zones (), zone);
+                        dimensionRegion.setDimensionUpperLimit (definition.slot (), upperLimit);
+                        break;
                     default:
                         dimensionRegion.setDimensionUpperLimit (definition.slot (), upperLimit);
                         break;
@@ -446,7 +572,7 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
             int sampleIndex = GigRegion.NO_SAMPLE;
             if (isValid)
             {
-                final List<ZoneEntry> activeZones = getActiveZones (entries, velocityZones.get (velocityZone), isRelease, roundRobin, roundRobins, version);
+                final List<ZoneEntry> activeZones = getActiveZones (entries, velocityZones.get (velocityZone), isRelease, roundRobin, roundRobins, keySwitch, version);
                 if (layer < activeZones.size ())
                 {
                     final ZoneEntry entry = activeZones.get (layer);
@@ -498,15 +624,22 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
      * @param isRelease True to get the zones triggered on release
      * @param roundRobin The position in the round robin cycle (starting with 0)
      * @param roundRobins The number of positions in the round robin cycle
+     * @param keySwitch The selected key-switch, zones which are selected by a different
+     *            key-switch are not active, zones without a key-switch are always active
      * @param version The version of the format to write
      * @return The zones in their original order
      */
-    private static List<ZoneEntry> getActiveZones (final List<ZoneEntry> entries, final int [] velocityZone, final boolean isRelease, final int roundRobin, final int roundRobins, final int version)
+    private static List<ZoneEntry> getActiveZones (final List<ZoneEntry> entries, final int [] velocityZone, final boolean isRelease, final int roundRobin, final int roundRobins, final int keySwitch, final int version)
     {
         final List<ZoneEntry> activeZones = new ArrayList<> ();
         for (final ZoneEntry entry: entries)
         {
-            if (entry.velocityLow () > velocityZone[0] || entry.velocityHigh () < velocityZone[1] || entry.isRelease () != isRelease)
+            // The velocity zones are split at the borders of all zones, therefore a zone either
+            // covers a velocity zone completely or not at all. If velocity zones were merged to
+            // save dimension bits, the zones which play at the upper end are used
+            if (entry.velocityLow () > velocityZone[1] || entry.velocityHigh () < velocityZone[1] || entry.isRelease () != isRelease)
+                continue;
+            if (entry.keySwitch () >= 0 && entry.keySwitch () != keySwitch)
                 continue;
             // Zones which are not played round robin play in all positions, if round robin is not
             // supported only the first position is used

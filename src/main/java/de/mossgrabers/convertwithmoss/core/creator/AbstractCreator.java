@@ -17,7 +17,6 @@ import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -421,7 +420,8 @@ public abstract class AbstractCreator<T extends ICoreTaskSettings> extends Abstr
      * combination fails, the file is created anyway but might contain wrong panning.
      *
      * @param multisampleSource The multi-sample source
-     * @return The combined stereo group or the original groups if they could not be combined
+     * @return The combined stereo group (one for each key-switch) or the original groups if they
+     *         could not be combined
      * @throws IOException Could not combine the groups
      */
     protected List<IGroup> combineSplitStereo (final IMultisampleSource multisampleSource) throws IOException
@@ -439,11 +439,11 @@ public abstract class AbstractCreator<T extends ICoreTaskSettings> extends Abstr
             return groups;
         }
 
-        final Optional<IGroup> stereoGroup = ZoneChannels.combineSplitStereo (groups);
-        if (stereoGroup.isPresent ())
+        final Optional<List<IGroup>> stereoGroups = ZoneChannels.combineSplitStereoByKeySwitch (groups);
+        if (stereoGroups.isPresent ())
         {
             this.notifier.log ("IDS_NOTIFY_COMBINED_TO_STEREO");
-            return Collections.singletonList (stereoGroup.get ());
+            return stereoGroups.get ();
         }
 
         this.notifier.logError ("IDS_NOTIFY_NOT_COMBINED_TO_STEREO");

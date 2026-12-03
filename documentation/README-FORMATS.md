@@ -373,6 +373,8 @@ Bliss is a multi-platform (Windows, MacOS & Linux) sampler by discoDSP (https://
 It provides support for multi-samples and a bank system (containing up to 128 patches).
 Both the program (.zbp) as well as the bank (.zbb) are stored as monoliths (zipped) with a XML description file and all samples. The samples are stored in FLAC format (16/24 bit). The full format specification is available here: https://github.com/reales/bliss-format.
 
+Key-switches (Bliss 3.8 or later) are read and written. A zone with a key-switch (`sw_last`) plays only if its key-switch was the last one played in the key-switch range (`sw_lokey` to `sw_hikey`), zones without a key-switch always play. The format defines neither a default key-switch nor names for the key-switches, therefore they get lost when writing.
+
 ## Downloadable Sounds (DLS)
 
 The DLS format (*.dls) is a standardized file format developed for storing and distributing collections of digital musical instrument sounds, enabling their use in software synthesizers and hardware devices compatible with the MIDI protocol. It encapsulates audio samples, instrument definitions, articulations, and performance parameters into a single file. Developed in the 1990s initially by the Interactive Audio Special Interest Group (IASIG) and later standardized by the MIDI Manufacturers Association (MMA), with the first formal specification released in 1999.
@@ -639,11 +641,12 @@ A region of an instrument can be split into up to 8 dimensions (e.g. velocity, l
 * Layer: Each layer is stored in a separate group ('Layer 1', 'Layer 2', ...).
 * Release trigger: The zones are triggered on note release and are stored in a separate group ('Layer 1 - Release').
 * Round robin, random: The zones are played round robin (there is no random play mode).
-* All other dimensions (key-switches, controllers like the sustain pedal or the modulation wheel, smart MIDI) cannot be switched in the destination formats. Their zones are stored in separate groups (e.g. 'Layer 1 - Sustain Pedal 2'), which are played at the same time. Remove the groups which are not needed in the destination.
+* Keyswitch: The zones of each key-switch are stored in separate groups ('Layer 1 - Keyswitch 2') which are selected by the key-switch. The key-switch range of the instrument is divided equally into the zones of the dimension, the lowest key of each zone becomes the key-switch. The first key-switch is active by default. If the instrument has no valid key-switch range, the zones are stored in separate groups which play at the same time.
+* All other dimensions (controllers like the sustain pedal or the modulation wheel, smart MIDI) cannot be switched in the destination formats. Their zones are stored in separate groups (e.g. 'Layer 1 - Sustain Pedal 2'), which are played at the same time. Remove the groups which are not needed in the destination.
 
 The key and velocity ranges, root key, tuning, gain, panning, pitch tracking, sample start offset, loops, the pitch-bend range, the velocity sensitivity, the amplitude envelope, the pitch envelope, the pitch LFO (vibrato, also when controlled by the modulation wheel) and the filter (type, cutoff, resonance and key tracking) are read. Since the cutoff value (0-127) is not documented, it is mapped exponentially to the range of 20Hz to 20kHz.
 
-When writing, one GIG file is created for each multi-sample or one file with all multi-samples as instruments for a library. The zones are distributed to regions which do not overlap on the keyboard. Zones which share keys are distributed to the dimensions of a region: stereo samples use the sample channel dimension, zones which play at the same time become layers, zones with different velocity ranges are split by the velocity dimension, release trigger and round robin zones use the respective dimensions. The same parameters are written which are read (see above). The samples are written uncompressed. Written files are tested with libgig but not yet with GigaStudio itself.
+When writing, one GIG file is created for each multi-sample or one file with all multi-samples as instruments for a library. The zones are distributed to regions which do not overlap on the keyboard. Zones which share keys are distributed to the dimensions of a region: stereo samples use the sample channel dimension, zones which play at the same time become layers, zones with different velocity ranges are split by the velocity dimension, release trigger, round robin and key-switch zones use the respective dimensions. Zones without a key-switch play with all key-switches. The same parameters are written which are read (see above). The samples are written uncompressed. Written files are tested with libgig but not yet with GigaStudio itself.
 
 ### Destination Options
 
@@ -652,7 +655,7 @@ When writing, one GIG file is created for each multi-sample or one file with all
   * GigaStudio 2: Like GigaSampler but with release triggers.
   * GigaStudio 3: 16 or 24-bit samples, up to 256 dimension regions per key range, release trigger and round robin.
 
-  If the zones on the same keys need more dimension regions than available, round robin zones are reduced first, then layers and finally the velocity zones are merged. Not written zones are reported. A GIG file can be up to 2GB (GigaSampler, GigaStudio 2) or 4GB (GigaStudio 3) large.
+  If the zones on the same keys need more dimension regions than available, round robin zones are reduced first, then layers and finally the velocity zones are merged. Key-switches are never reduced, but at most 16 (GigaSampler), 8 (GigaStudio 2) or 64 (GigaStudio 3) key-switch zones are possible. Not written zones are reported. A GIG file can be up to 2GB (GigaSampler, GigaStudio 2) or 4GB (GigaStudio 3) large.
 
 ## Groove Synthesis 3rd Wave
 
@@ -1021,6 +1024,8 @@ SFZ can only mark a sample as a one-shot (`loop_mode=one_shot`) if it has no loo
 Exclusive groups are read and written with the `group` and `off_by` opcodes: the regions of an exclusive group carry its number in both, so that each of them switches off the others. A region which is switched off by another group than its own, e.g. an open hi-hat which the closed one stops but not vice versa, cannot be expressed as an exclusive group and is read without one.
 
 A pitch LFO (vibrato) is read and written via the `pitchlfo_freq` (Hertz), `pitchlfo_depth` (cent), `pitchlfo_delay` and `pitchlfo_fade` (seconds) opcodes. A volume LFO (tremolo) is read and written via the `amplfo_freq` (Hertz), `amplfo_depth` (decibels), `amplfo_delay` and `amplfo_fade` (seconds) opcodes.
+
+Key-switches are read and written via the `sw_last` opcode, the default key-switch via `sw_default` and its name via `sw_label` (ARIA). When writing, the range of all key-switches is set with `sw_lokey` and `sw_hikey` and each group gets the `sw_last` of its key-switch. When reading, regions of one group with different key-switches are split into separate groups. Of a key-switch range (`sw_lolast` to `sw_hilast`) only the lowest key-switch is used; `sw_up`, `sw_down` and `sw_previous` are not supported.
 
 The intensity of the velocity to volume modulation is read and written via the `amp_veltrack` opcode. If the source also describes the response curve of the modulation (e.g. the velocity modulation of Kontakt scales the amplitude with the cube of the velocity), the curve is written as `amp_velcurve_N` points between which the players interpolate linearly. When reading, `amp_velcurve_N` points are fitted to the closest power law and stored as the curve of the modulation, so the response survives a round trip.
 
