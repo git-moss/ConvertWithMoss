@@ -109,6 +109,8 @@ import de.mossgrabers.convertwithmoss.format.music1010.bento.BentoCreator;
 import de.mossgrabers.convertwithmoss.format.music1010.bento.BentoDetector;
 import de.mossgrabers.convertwithmoss.format.music1010.blackbox.Music1010Creator;
 import de.mossgrabers.convertwithmoss.format.music1010.blackbox.Music1010Detector;
+import de.mossgrabers.convertwithmoss.format.ni.battery.BatteryCreator;
+import de.mossgrabers.convertwithmoss.format.ni.battery.BatteryDetector;
 import de.mossgrabers.convertwithmoss.format.ni.kontakt.KontaktCreator;
 import de.mossgrabers.convertwithmoss.format.ni.kontakt.KontaktDetector;
 import de.mossgrabers.convertwithmoss.format.ni.maschine.MaschineCreator;
@@ -267,6 +269,7 @@ public class ConverterBackend
         this.detectors.add (new KurzweilDetector (notifier));
         this.detectors.add (new PC3Detector (notifier));
         this.detectors.add (new EXS24Detector (notifier));
+        this.detectors.add (new BatteryDetector (notifier));
         this.detectors.add (new KontaktDetector (notifier));
         this.detectors.add (new MaschineDetector (notifier));
         this.detectors.add (new PolyendTrackerDetector (notifier));
@@ -323,6 +326,7 @@ public class ConverterBackend
         this.creators.add (new KurzweilCreator (notifier));
         this.creators.add (new PC3Creator (notifier));
         this.creators.add (new EXS24Creator (notifier));
+        this.creators.add (new BatteryCreator (notifier));
         this.creators.add (new KontaktCreator (notifier));
         this.creators.add (new MaschineCreator (notifier));
         this.creators.add (new PolyendTrackerCreator (notifier));

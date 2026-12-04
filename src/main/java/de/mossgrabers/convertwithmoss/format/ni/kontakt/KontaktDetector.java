@@ -80,7 +80,7 @@ public class KontaktDetector extends AbstractDetector<MetadataSettingsUI>
 
         try (final RandomAccessFile fileAccess = new RandomAccessFile (sourceFile, "r"))
         {
-            final IKontaktFormat format = this.detectFormat (fileAccess);
+            final IKontaktFormat format = detectFormat (this.notifier, fileAccess);
             final List<IMultisampleSource> result = format.readNKI (this.sourceFolder, sourceFile, fileAccess, this.settingsConfiguration);
             if (result.isEmpty ())
                 this.notifier.logError ("IDS_NI_COULD_NOT_DETECT_GROUPS");
@@ -103,7 +103,7 @@ public class KontaktDetector extends AbstractDetector<MetadataSettingsUI>
 
         try (final RandomAccessFile fileAccess = new RandomAccessFile (sourceFile, "r"))
         {
-            final IKontaktFormat format = this.detectFormat (fileAccess);
+            final IKontaktFormat format = detectFormat (this.notifier, fileAccess);
             final Optional<IPerformanceSource> result = format.readNKM (this.sourceFolder, sourceFile, fileAccess, this.settingsConfiguration);
             if (result.isEmpty () || result.get ().getInstruments ().isEmpty ())
             {
@@ -122,13 +122,14 @@ public class KontaktDetector extends AbstractDetector<MetadataSettingsUI>
 
     /**
      * Detect the format of the NKI file. Supported versions are Kontakt 1, 2-4 and 5-7 including
-     * monolith files.
+     * monolith files. Battery 2-4 use the same formats for their kits.
      *
+     * @param notifier Where to report errors
      * @param fileAccess The random access file for which to detect the format
      * @return The detected format
      * @throws IOException Could not detect the format
      */
-    private IKontaktFormat detectFormat (final RandomAccessFile fileAccess) throws IOException
+    public static IKontaktFormat detectFormat (final INotifier notifier, final RandomAccessFile fileAccess) throws IOException
     {
         final int typeID = fileAccess.readInt ();
 
@@ -138,7 +139,7 @@ public class KontaktDetector extends AbstractDetector<MetadataSettingsUI>
         if ("hsin".equals (id))
         {
             fileAccess.seek (0);
-            return new Kontakt5Format (this.notifier);
+            return new Kontakt5Format (notifier);
         }
 
         fileAccess.seek (4);
@@ -146,21 +147,21 @@ public class KontaktDetector extends AbstractDetector<MetadataSettingsUI>
         switch (typeID)
         {
             case Magic.KONTAKT1_INSTRUMENT_LE, Magic.KONTAKT1_MULTI_LE:
-                return new Kontakt1Format (this.notifier, false);
+                return new Kontakt1Format (notifier, false);
 
             case Magic.KONTAKT1_INSTRUMENT_BE, Magic.KONTAKT1_MULTI_BE:
-                return new Kontakt1Format (this.notifier, true);
+                return new Kontakt1Format (notifier, true);
 
             // Note: these magic bytes are also used in NKI 1.5.x files
             case Magic.KONTAKT2_INSTRUMENT_LE, Magic.KONTAKT2_INSTRUMENT_BE, Magic.KONTAKT2_MULTI_LE, Magic.KONTAKT2_MULTI_BE:
                 final boolean isBigEndian = typeID == Magic.KONTAKT2_INSTRUMENT_BE || typeID == Magic.KONTAKT2_MULTI_BE;
                 final boolean version1 = StreamUtils.readUnsigned32 (fileAccess, isBigEndian) == 0x24;
                 fileAccess.seek (4);
-                return version1 ? new Kontakt1Format (this.notifier, isBigEndian) : new Kontakt2Format (this.notifier, isBigEndian);
+                return version1 ? new Kontakt1Format (notifier, isBigEndian) : new Kontakt2Format (notifier, isBigEndian);
 
             case Magic.KONTAKT5_MONOLITH:
                 fileAccess.seek (0);
-                return new Kontakt5MonolithFormat (this.notifier);
+                return new Kontakt5MonolithFormat (notifier);
 
             default:
                 throw new IOException (Functions.getMessage ("IDS_NI_UNKNOWN_FILE_ID", Integer.toHexString (typeID).toUpperCase ()));

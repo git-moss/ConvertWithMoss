@@ -240,13 +240,15 @@ public class KontaktCreator extends AbstractWavCreator<KontaktCreatorUI>
      * @return The summed size
      * @throws IOException Could not read a file
      */
-    private static int calculateSampleSize (final List<File> sampleFiles) throws IOException
+    public static int calculateSampleSize (final List<File> sampleFiles) throws IOException
     {
         int size = 0;
         try
         {
             for (final File file: sampleFiles)
-                size += new WaveFile (file, true).getDataChunk ().getData ().length;
+                // A sample which could not be written (e.g. the source sample is missing) is empty
+                if (file.length () > 0)
+                    size += new WaveFile (file, true).getDataChunk ().getData ().length;
         }
         catch (final ParseException ex)
         {
@@ -254,4 +256,4 @@ public class KontaktCreator extends AbstractWavCreator<KontaktCreatorUI>
         }
         return size;
     }
-}
+}

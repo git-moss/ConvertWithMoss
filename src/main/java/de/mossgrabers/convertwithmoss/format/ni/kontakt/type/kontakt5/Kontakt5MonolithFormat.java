@@ -95,7 +95,7 @@ public class Kontakt5MonolithFormat extends AbstractKontaktFormat
         try (final InputStream inputStream = Channels.newInputStream (fileAccess.getChannel ()))
         {
             final Map<Long, MonolithFile> monolithFiles = this.readMonolithFiles (inputStream);
-            final MonolithFile mainFile = findMainFile (monolithFiles, sourceFile.getName ().endsWith (".nki") ? ".nki" : ".nkm");
+            final MonolithFile mainFile = findMainFile (monolithFiles, getMainFileEnding (sourceFile));
             final InputStream dataInputStream = new ByteArrayInputStream (mainFile.data);
             return this.kontakt5Type.readNKI (this.sourceFolder, sourceFile, dataInputStream, metadataConfig, createSamples (monolithFiles));
         }
@@ -122,6 +122,22 @@ public class Kontakt5MonolithFormat extends AbstractKontaktFormat
             final InputStream dataInputStream = new ByteArrayInputStream (findMainFile (monolithFiles, ".nkm").data);
             return this.kontakt5Type.readNKM (sourceFolder, sourceFile, dataInputStream, metadataConfig, createSamples (monolithFiles));
         }
+    }
+
+
+    /**
+     * Get the ending of the main file in the monolith which matches the type of the monolith. A
+     * Battery 4 kit monolith (*.nbkt) contains a *.nbkt file.
+     *
+     * @param sourceFile The monolith file
+     * @return The file ending
+     */
+    private static String getMainFileEnding (final File sourceFile)
+    {
+        final String name = sourceFile.getName ();
+        if (name.endsWith (".nki"))
+            return ".nki";
+        return name.toLowerCase ().endsWith (".nbkt") ? ".nbkt" : ".nkm";
     }
 
 

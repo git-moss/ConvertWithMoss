@@ -92,6 +92,7 @@ The following multi-sample formats are supported:
 * [Kurzweil K2000/K2500/K2600](#kurzweil-k2000k2500k2600)
 * [Kurzweil PC3/Forte](#kurzweil-pc3forte)
 * [Logic EXS24](#logic-exs24)
+* [Native Instruments Battery](#native-instruments-battery)
 * [Native Instruments Kontakt](#native-instruments-kontakt)
 * [Native Instruments Maschine](#native-instruments-maschine)
 * [Polyend Tracker](#polyend-tracker)
@@ -782,6 +783,33 @@ The format only stores absolute paths to the sample files. Therefore, the easies
 Logic can store all samples of an instrument in one consolidated audio file in which every zone plays its own section of the recording. Such an instrument is converted the way it is authored - the one sample file with the play range of each zone - so the result contains that single large sample and not one file per zone.
 
 Key-switches are read and written with the group setting 'Select Group by: Note'. A group can only be selected by one condition, therefore a group with a key-switch cannot be part of a round robin cycle as well: only the first group of each such cycle is written and a warning is logged.
+
+## Native Instruments Battery
+
+Battery is a drum sampler from Native Instruments. A Battery kit consists of cells, each cell plays its velocity layers on one key or a key range. The file format changed with every version of Battery, the following kit formats are supported as a source:
+
+| Battery Version | File Ending | Format |
+| :-------------- | :---------- | :----- |
+| 1               | kit         | XML document |
+| 2               | kt2         | Kontakt 2 instrument format (not tested, no example files available) |
+| 3               | kt3         | Kontakt 4.2 instrument format |
+| 4               | nbkt        | NI container format of Kontakt 5+ incl. monoliths |
+
+Since Battery 2 to 4 are based on the Kontakt engine, these kits are read like the [Kontakt](#native-instruments-kontakt) instruments of the same format: each cell is a group of the instrument. The parameters which Battery stores outside of the Kontakt structures (e.g. its own envelopes and effects) are not read.
+
+Battery 1 kits are read with the key range, root key and key tracking, the volume and panning of the cells, the velocity layers with their volume, the tuning, sample start, loop, mute group (as the exclusive group) and the velocity to volume modulation. The samples are expected in the folder next to the kit which is named after it followed by ' samples' (e.g. 'Argon samples'), otherwise they are searched next to the kit and in the folders below. The envelopes, the pitch envelope, the wave shaper, the bit reduction and the other entries of the modulation matrix are not read. Since Battery plays all samples on a single key at their original pitch, the root key is only used if key tracking is enabled for a key range.
+
+Since Battery kits are drum kits, the category is set to 'Drum' unless a drum or percussion category is detected.
+
+If selected as a destination, a Battery 4 kit (*.nbkt) or a Battery 1 kit (*.kit) is written and the samples are placed in a sub-folder with the name of the kit followed by ' samples'. Battery 2 and 3 can open Battery 1 kits, Battery 4 cannot. All zones of a group which play the same key range are combined into one cell as its velocity layers, therefore a group of a drum kit becomes one cell while a group which spreads its zones across the keyboard is split into several cells. A cell is labelled with the name of its group, the cells of a split group with the name of their first zone without the part which the names of all of these cells have in common (e.g. '01W FreezeDrum_ms0_036_c1' becomes '036_c1'), since Battery displays only the beginning of a label. A Battery 4 kit has 128 cells, a Battery 1 kit 54, additional cells are dropped.
+
+A Battery 4 kit contains a Kontakt program in which each cell is a group, it is written like a [Kontakt](#native-instruments-kontakt) 6.8 instrument with the same parameters.
+
+In a Battery 1 kit, the tuning, panning, loop, sample start, mute group and velocity to volume modulation of a cell are taken from its first zone. A cell on a single key plays its samples without key tracking, a root key which differs from the key is added to the tuning.
+
+### Destination Options
+
+* Output Format: Choose between Battery 1 (*.kit, can also be opened by Battery 2 and 3) and Battery 4 (*.nbkt).
 
 ## Native Instruments Kontakt
 

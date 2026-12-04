@@ -375,6 +375,7 @@ public class Kontakt2Header
         KNOWN_LIBRARY_IDS.add ("Kon4"); // Kontakt 4
         KNOWN_LIBRARY_IDS.add ("AkPi"); // Akustik Piano from Kontakt 3 Library
         KNOWN_LIBRARY_IDS.add ("ElPi"); // Elektrik Piano from Kontakt 3 Library
+        KNOWN_LIBRARY_IDS.add ("Bat3"); // Battery 3 kit
     }
 
     private final INotifier        notifier;

@@ -28,6 +28,7 @@ public class SampleChunk extends AbstractSpecificRIFFChunk
     public static final int             LOOP_BACKWARDS   = 2;
 
     private static final int            CHUNK_SIZE       = 36;
+    private static final int            MIN_CHUNK_SIZE   = 32;
     private static final int            LOOP_SIZE        = 24;
 
     private final List<SampleChunkLoop> loops;
@@ -60,7 +61,15 @@ public class SampleChunk extends AbstractSpecificRIFFChunk
     {
         super (WaveRiffChunkId.SMPL_ID, chunk);
 
-        final byte [] data = chunk.getData ();
+        byte [] data = chunk.getData ();
+
+        // Some files (e.g. of the Battery 1 library) contain a sample chunk without the last field
+        // (the size of the sampler data): add the missing field
+        if (data.length >= MIN_CHUNK_SIZE && data.length < CHUNK_SIZE)
+        {
+            data = Arrays.copyOf (data, CHUNK_SIZE);
+            chunk.setData (data);
+        }
 
         // Check loop data
         final int additionalDataSize = data.length - CHUNK_SIZE;

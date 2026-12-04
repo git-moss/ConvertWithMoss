@@ -598,9 +598,13 @@ public abstract class AbstractKontaktFormat implements IKontaktFormat
             files.add (sampleFile);
         }
 
-        // Only search for missing files, if all of them are missing!
-        if (isMonolith || missingFiles != files.size ())
+        if (isMonolith || missingFiles == 0)
             return files;
+
+        // Some samples are missing, e.g. a Battery kit which references the samples of another kit
+        // with a relative path (e.g. '../07 Artist Kits/Dracula Eastwood Kit Samples/SNARE 1.wav')
+        if (missingFiles != files.size ())
+            return this.lookupMissingFiles (files, sourceFilePath);
 
         final List<File> lookedupFiles = new ArrayList<> ();
         File previousFolder = null;
@@ -616,7 +620,48 @@ public abstract class AbstractKontaktFormat implements IKontaktFormat
                 previousFolder = file.getParentFile ();
             }
             else
+            {
                 lookedupFiles.add (sampleFile);
+                this.notifier.logError ("IDS_NKI_SAMPLE_FILE_DOES_NOT_EXIST", sampleFile.getAbsolutePath ());
+            }
+        }
+        return lookedupFiles;
+    }
+
+
+    /**
+     * Look up the sample files which do not exist at their stored location by their name in the
+     * folder of the instrument and the folders below it (starting 2 folders up). Files which are
+     * not found are reported.
+     *
+     * @param files The sample files at their stored location
+     * @param sourceFilePath The folder which contains the instrument
+     * @return The sample files, the found ones replace the missing ones
+     */
+    private List<File> lookupMissingFiles (final List<File> files, final String sourceFilePath)
+    {
+        final File sourceFolder = new File (sourceFilePath);
+        final List<File> lookedupFiles = new ArrayList<> (files.size ());
+        File previousFolder = null;
+        for (final File sampleFile: files)
+        {
+            if (sampleFile.exists ())
+            {
+                lookedupFiles.add (sampleFile);
+                continue;
+            }
+
+            final File file = AbstractDetector.findSampleFile (this.notifier, sourceFolder, previousFolder, sampleFile.getName (), 2);
+            if (file != null && file.exists ())
+            {
+                lookedupFiles.add (file);
+                previousFolder = file.getParentFile ();
+            }
+            else
+            {
+                lookedupFiles.add (sampleFile);
+                this.notifier.logError ("IDS_NKI_SAMPLE_FILE_DOES_NOT_EXIST", sampleFile.getAbsolutePath ());
+            }
         }
         return lookedupFiles;
     }
