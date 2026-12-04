@@ -28,6 +28,8 @@ public class Group
 {
     /** Start criteria mode: always. */
     public static final int                  START_MODE_ALWAYS                = 0;
+    /** Start criteria mode: start on key (key-switch). */
+    public static final int                  START_MODE_ON_KEY                = 1;
     /** Start criteria mode: cycle round robin. */
     public static final int                  START_MODE_CYCLE_ROUND_ROBIN     = 3;
     /** Start criteria mode: cycle random. */
@@ -179,6 +181,7 @@ public class Group
     private final List<ExternalModulator> externalModulators = new ArrayList<> ();
     private int                           startCriteriaMode  = START_MODE_ALWAYS;
     private int                           cycleClass         = -1;
+    private int                           keySwitch          = -1;
     private final List<IFilter>           filters            = new ArrayList<> ();
 
 
@@ -378,7 +381,8 @@ public class Group
 
 
     /**
-     * Parses the start criteria list. Only the cycle modes (round-robin and random) are used.
+     * Parses the start criteria list. Only the key-switch ('start on key') and the cycle modes
+     * (round-robin and random) are used.
      *
      * @param data The public data of the start criteria list
      */
@@ -398,11 +402,18 @@ public class Group
             if (offset + START_CRITERIA_SIZE > data.length || readUnsigned16 (data, offset + 1) != START_CRITERIA_VERSION)
                 return;
             final int mode = (int) readUnsigned32 (data, offset + 3);
-            if (mode == START_MODE_CYCLE_ROUND_ROBIN || mode == START_MODE_CYCLE_RANDOM)
+            if ((mode == START_MODE_CYCLE_ROUND_ROBIN || mode == START_MODE_CYCLE_RANDOM) && this.startCriteriaMode == START_MODE_ALWAYS)
             {
                 this.startCriteriaMode = mode;
                 this.cycleClass = readUnsigned16 (data, offset + 21);
-                return;
+            }
+            // The group plays after a key in the range of key min and key max was played, the
+            // lowest key is used as the key-switch
+            else if (mode == START_MODE_ON_KEY && this.keySwitch < 0)
+            {
+                final int keyMin = readUnsigned16 (data, offset + 11);
+                if (keyMin <= 127)
+                    this.keySwitch = keyMin;
             }
         }
     }
@@ -482,6 +493,29 @@ public class Group
     public int getStartCriteriaMode ()
     {
         return this.startCriteriaMode;
+    }
+
+
+    /**
+     * Get the key-switch of the group, which is the lowest key of the first 'start on key' start
+     * criteria.
+     *
+     * @return The MIDI note of the key-switch, -1 if the group is not started by a key
+     */
+    public int getKeySwitch ()
+    {
+        return this.keySwitch;
+    }
+
+
+    /**
+     * Set the key-switch of the group.
+     *
+     * @param keySwitch The MIDI note of the key-switch, -1 if the group is not started by a key
+     */
+    public void setKeySwitch (final int keySwitch)
+    {
+        this.keySwitch = keySwitch;
     }
 
 

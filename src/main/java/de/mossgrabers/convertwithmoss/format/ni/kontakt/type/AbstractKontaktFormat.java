@@ -127,6 +127,7 @@ public abstract class AbstractKontaktFormat implements IKontaktFormat
         setMetadata (multiSample, program, parts);
         if (program.getMaxVoices () > 0)
             multiSample.setPolyphony (program.getMaxVoices ());
+        multiSample.setDefaultKeySwitch (program.getDefaultKeySwitch ());
 
         final List<File> files = this.lookupFiles (filePaths, multiSample.getSourceFile ().getParent (), isMonolith);
         final Map<Integer, Pair<IGroup, Group>> indexedGroups = createGroups (program);
@@ -546,6 +547,8 @@ public abstract class AbstractKontaktFormat implements IKontaktFormat
             group.setName (kontaktGroup.getName ());
             if (kontaktGroup.isReleaseTrigger ())
                 group.setTrigger (TriggerType.RELEASE);
+            // 'Start on key' is a latched key-switch
+            group.setKeySwitch (kontaktGroup.getKeySwitch ());
 
             // Additionally record the group values on the group. Note that they are (and must stay)
             // multiplied into each of the sample zones as well, see fillInto. A creator must

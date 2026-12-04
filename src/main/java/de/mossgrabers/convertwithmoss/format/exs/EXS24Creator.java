@@ -62,6 +62,14 @@ public class EXS24Creator extends AbstractWavCreator<WavChunkSettingsUI>
 
     /** {@inheritDoc} */
     @Override
+    public boolean supportsKeySwitches ()
+    {
+        return true;
+    }
+
+
+    /** {@inheritDoc} */
+    @Override
     public void createPreset (final File destinationFolder, final IMultisampleSource multisampleSource) throws IOException
     {
         final String sampleName = SafeFileNames.create (multisampleSource.getName ());
@@ -95,8 +103,19 @@ public class EXS24Creator extends AbstractWavCreator<WavChunkSettingsUI>
         final List<IGroup> groups = multisampleSource.getNonEmptyGroups (false);
         final Map<IGroup, Integer> roundRobinGroups = multisampleSource.getRoundRobinGroups ();
         boolean hasRandomZone = false;
+        boolean hasDroppedRoundRobins = false;
         for (final IGroup group: groups)
         {
+            // A group can either be selected by a note (key-switch) or by round robin. Since the
+            // articulation is more important, only the first group of a round robin cycle is
+            // written; otherwise all groups of the cycle would play at the same time
+            final int keySwitch = group.getKeySwitch ();
+            if (keySwitch >= 0 && roundRobinGroups.containsKey (group) && roundRobinGroups.get (group).intValue () > 1)
+            {
+                hasDroppedRoundRobins = true;
+                continue;
+            }
+
             final EXS24Group exsGroup = new EXS24Group ();
             exs24File.addGroup (exsGroup);
             exsGroup.name = group.getName ();
@@ -106,7 +125,12 @@ public class EXS24Creator extends AbstractWavCreator<WavChunkSettingsUI>
             // applied if all zones of the group use the same one
             exsGroup.exclusive = getUniformExclusiveGroup (group);
 
-            if (roundRobinGroups.containsKey (group))
+            if (keySwitch >= 0)
+            {
+                exsGroup.enableByNote = true;
+                exsGroup.enableByNoteValue = keySwitch;
+            }
+            else if (roundRobinGroups.containsKey (group))
             {
                 final int sequencePosition = roundRobinGroups.get (group).intValue ();
                 if (sequencePosition > 0)
@@ -191,6 +215,9 @@ public class EXS24Creator extends AbstractWavCreator<WavChunkSettingsUI>
         }
 
         exs24File.createInstrument (StringUtils.fixASCII (multisampleSource.getName ()));
+
+        if (hasDroppedRoundRobins)
+            this.notifier.logError ("IDS_EXS_KEYSWITCH_NO_ROUND_ROBIN", multisampleSource.getName ());
 
         // Random sample selection can only be enabled globally
         if (hasRandomZone)

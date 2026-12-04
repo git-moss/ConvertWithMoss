@@ -36,7 +36,7 @@
         <V name="highVelocity" value="127"/>
         <V name="lowKey" value="%MASTER_LOW_KEY%"/>
         <V name="highKey" value="%MASTER_HIGH_KEY%"/>
-        <V name="defaultKeyKeySwitch" value="-1"/>
+        <V name="defaultKeyKeySwitch" value="%DEFAULT_KEY_SWITCH%"/>
         <V name="dfdChannelPreloadSize" value="61440"/>
         <V name="libraryID" value="0"/>
         <V name="loadingFlags" value="0"/>
@@ -75,7 +75,7 @@
         <V name="instrumentCat2" value="%PROGRAM_CATEGORY_2%"/>
         <V name="instrumentCat3" value="%PROGRAM_CATEGORY_3%"/>
       </Parameters>
-      <Scripts/>
+%PROGRAM_SCRIPTS%
       <Automation/>
       <Polyphony>
         <VoiceGroup index="0" version="0.60">

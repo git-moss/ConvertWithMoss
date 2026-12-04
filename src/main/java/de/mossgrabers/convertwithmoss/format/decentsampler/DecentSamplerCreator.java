@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -70,6 +71,20 @@ public class DecentSamplerCreator extends AbstractWavCreator<DecentSamplerCreato
     private static final String       TAG_MOD_BEHAVIOR           = "modBehavior";
     private static final String       TAG_PARAMETER              = "parameter";
     private static final String       TAG_TRANSLATION            = "translation";
+    // The colors of the keys which play samples and of the key-switches (orange, red, green,
+    // violet, yellow, magenta, teal, brown), the key-switch colors are repeated if there are more
+    private static final String       KEY_COLOR_PLAYABLE         = "FF7FB2E5";
+    private static final String []    KEY_COLORS_KEYSWITCH       =
+    {
+        "FFE5A23D",
+        "FFE0453A",
+        "FF4CB050",
+        "FF9C5FD6",
+        "FFF2D43A",
+        "FFE052B4",
+        "FF2FA8A0",
+        "FFA8743F"
+    };
     // Maps the range of [0..1] to the cutoff frequency, the same table is used by the template
     private static final String       FILTER_CUTOFF_TABLE        = "0,33;0.3,150;0.4,450;0.5,1100;0.7,4100;0.9,11000;1.0001,22000";
 
@@ -104,6 +119,14 @@ public class DecentSamplerCreator extends AbstractWavCreator<DecentSamplerCreato
     public DecentSamplerCreator (final INotifier notifier)
     {
         super (DECENT_SAMPLER, DECENT_SAMPLER, notifier, new DecentSamplerCreatorUI (DECENT_SAMPLER));
+    }
+
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean supportsKeySwitches ()
+    {
+        return true;
     }
 
 
@@ -369,8 +392,172 @@ public class DecentSamplerCreator extends AbstractWavCreator<DecentSamplerCreato
         }
 
         this.applyPolyphony (document, multisampleElement, groupsElement, multisampleSource);
+        final boolean hasKeySwitches = createKeySwitches (document, multisampleElement, groupsElement, multisampleSource, groups);
         this.applyTemplate (document, multisampleElement, groupsElement, modulatorsElement, hasModWheelVibrato);
+        if (hasKeySwitches)
+            colorKeySwitches (document, multisampleElement, groups);
         return this.createXMLString (document);
+    }
+
+
+    /**
+     * Create the key-switches. DecentSampler has no dedicated key-switch setting, a key-switch is a
+     * MIDI note which enables the groups of its articulation and disables the groups of all other
+     * articulations. Groups without a key-switch are not changed and always play. Only the groups
+     * of the default key-switch are enabled when the preset is loaded.
+     *
+     * @param document The XML document
+     * @param rootElement The top level element
+     * @param groupsElement The groups element
+     * @param multisampleSource The multi-sample source
+     * @param groups The written groups, in the order of the group elements
+     * @return True if key-switches were created
+     */
+    private static boolean createKeySwitches (final Document document, final Element rootElement, final Element groupsElement, final IMultisampleSource multisampleSource, final List<IGroup> groups)
+    {
+        final TreeSet<Integer> keySwitches = getKeySwitches (groups);
+        if (keySwitches.isEmpty ())
+            return false;
+
+        final int defaultKeySwitch = getDefaultKeySwitch (multisampleSource, keySwitches);
+        final List<Element> groupElements = XMLUtils.getChildElementsByName (groupsElement, DecentSamplerTag.GROUP, false);
+        for (int groupIndex = 0; groupIndex < groups.size (); groupIndex++)
+        {
+            final int keySwitch = groups.get (groupIndex).getKeySwitch ();
+            if (keySwitch >= 0 && keySwitch != defaultKeySwitch)
+                groupElements.get (groupIndex).setAttribute (DecentSamplerTag.GROUP_ENABLED, "false");
+        }
+
+        final Element midiElement = getOrAddChild (document, rootElement, DecentSamplerTag.MIDI);
+        for (final Integer keySwitch: keySwitches)
+        {
+            final Element noteElement = XMLUtils.addElement (document, midiElement, DecentSamplerTag.MIDI_NOTE);
+            XMLUtils.setIntegerAttribute (noteElement, DecentSamplerTag.MIDI_NOTE_NUMBER, keySwitch.intValue ());
+            addKeySwitchBindings (document, noteElement, groups, keySwitch.intValue ());
+        }
+        return true;
+    }
+
+
+    /**
+     * Color the keys of the key-switches on the keyboard of the user interface, each key-switch
+     * gets a different color. Coloring a key disables the highlighting of all keys which play
+     * samples, therefore they are colored as well (without the keys of the key-switches). If the
+     * template already colors the keyboard nothing is changed.
+     *
+     * @param document The XML document
+     * @param rootElement The top level element
+     * @param groups The written groups
+     */
+    private static void colorKeySwitches (final Document document, final Element rootElement, final List<IGroup> groups)
+    {
+        Element uiElement = XMLUtils.getChildElementByName (rootElement, DecentSamplerTag.UI);
+        if (uiElement == null)
+            uiElement = XMLUtils.addElement (document, rootElement, DecentSamplerTag.UI);
+        if (XMLUtils.getChildElementByName (uiElement, DecentSamplerTag.KEYBOARD) != null)
+            return;
+
+        final TreeSet<Integer> keySwitches = getKeySwitches (groups);
+        final boolean [] isPlayable = new boolean [128];
+        for (final IGroup group: groups)
+            for (final ISampleZone zone: group.getSampleZones ())
+                for (int key = limitToDefault (zone.getKeyLow (), 0); key <= Math.min (limitToDefault (zone.getKeyHigh (), 127), 127); key++)
+                    isPlayable[key] = !keySwitches.contains (Integer.valueOf (key));
+
+        final Element keyboardElement = XMLUtils.addElement (document, uiElement, DecentSamplerTag.KEYBOARD);
+        int colorIndex = 0;
+        for (final Integer keySwitch: keySwitches)
+        {
+            addKeyColor (document, keyboardElement, keySwitch.intValue (), keySwitch.intValue (), KEY_COLORS_KEYSWITCH[colorIndex % KEY_COLORS_KEYSWITCH.length]);
+            colorIndex++;
+        }
+        int rangeStart = -1;
+        for (int key = 0; key <= 128; key++)
+        {
+            final boolean playable = key < 128 && isPlayable[key];
+            if (playable && rangeStart < 0)
+                rangeStart = key;
+            else if (!playable && rangeStart >= 0)
+            {
+                addKeyColor (document, keyboardElement, rangeStart, key - 1, KEY_COLOR_PLAYABLE);
+                rangeStart = -1;
+            }
+        }
+    }
+
+
+    /**
+     * Add the bindings which enable the groups of a key-switch and disable the groups of all other
+     * key-switches.
+     *
+     * @param document The XML document
+     * @param parentElement The MIDI note element to which to add the bindings
+     * @param groups The written groups, in the order of the group elements
+     * @param keySwitch The key-switch to select
+     */
+    private static void addKeySwitchBindings (final Document document, final Element parentElement, final List<IGroup> groups, final int keySwitch)
+    {
+        for (int groupIndex = 0; groupIndex < groups.size (); groupIndex++)
+        {
+            final int groupKeySwitch = groups.get (groupIndex).getKeySwitch ();
+            if (groupKeySwitch < 0)
+                continue;
+            final Element bindingElement = XMLUtils.addElement (document, parentElement, DecentSamplerTag.BINDING);
+            bindingElement.setAttribute (DecentSamplerTag.BINDING_TYPE, DecentSamplerTag.TYPE_GENERAL);
+            bindingElement.setAttribute (DecentSamplerTag.BINDING_LEVEL, DecentSamplerTag.LEVEL_GROUP);
+            XMLUtils.setIntegerAttribute (bindingElement, DecentSamplerTag.BINDING_POSITION, groupIndex);
+            bindingElement.setAttribute (DecentSamplerTag.BINDING_PARAMETER, DecentSamplerTag.PARAMETER_ENABLED);
+            bindingElement.setAttribute (DecentSamplerTag.TRANSLATION, DecentSamplerTag.TRANSLATION_FIXED);
+            bindingElement.setAttribute (DecentSamplerTag.TRANSLATION_VALUE, Boolean.toString (groupKeySwitch == keySwitch));
+        }
+    }
+
+
+    /**
+     * Get the key-switches of the written groups.
+     *
+     * @param groups The written groups
+     * @return The key-switches
+     */
+    private static TreeSet<Integer> getKeySwitches (final List<IGroup> groups)
+    {
+        final TreeSet<Integer> keySwitches = new TreeSet<> ();
+        for (final IGroup group: groups)
+            if (group.getKeySwitch () >= 0)
+                keySwitches.add (Integer.valueOf (group.getKeySwitch ()));
+        return keySwitches;
+    }
+
+
+    /**
+     * Get the key-switch whose groups play when the preset is loaded.
+     *
+     * @param multisampleSource The multi-sample source
+     * @param keySwitches The key-switches of the written groups
+     * @return The default key-switch
+     */
+    private static int getDefaultKeySwitch (final IMultisampleSource multisampleSource, final TreeSet<Integer> keySwitches)
+    {
+        final int defaultKeySwitch = multisampleSource.findDefaultKeySwitch ();
+        return keySwitches.contains (Integer.valueOf (defaultKeySwitch)) ? defaultKeySwitch : keySwitches.first ().intValue ();
+    }
+
+
+    /**
+     * Add a color to a range of keys of the keyboard.
+     *
+     * @param document The XML document
+     * @param keyboardElement The keyboard element
+     * @param lowKey The lowest key of the range
+     * @param highKey The highest key of the range
+     * @param color The color as ARGB in hexadecimal notation
+     */
+    private static void addKeyColor (final Document document, final Element keyboardElement, final int lowKey, final int highKey, final String color)
+    {
+        final Element colorElement = XMLUtils.addElement (document, keyboardElement, DecentSamplerTag.KEYBOARD_COLOR);
+        XMLUtils.setIntegerAttribute (colorElement, DecentSamplerTag.LO_NOTE, lowKey);
+        XMLUtils.setIntegerAttribute (colorElement, DecentSamplerTag.HI_NOTE, highKey);
+        colorElement.setAttribute (DecentSamplerTag.COLOR, color);
     }
 
 

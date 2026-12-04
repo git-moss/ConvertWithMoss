@@ -152,7 +152,7 @@
 			</Snap>
 			<SampleSelector>
 				<LomId Value="0" />
-				<Manual Value="0" />
+				<Manual Value="%SAMPLE_SELECTOR%" />
 				<MidiControllerRange>
 					<Min Value="0" />
 					<Max Value="127" />

@@ -5,7 +5,7 @@
 * New: The source and destination path fields complete folders while typing: the rest of the first matching folder is shown dimmed behind the cursor and taken over with Cursor Right. Cursor Right on a complete folder appends its first sub-folder, Cursor Up/Down step to the previous/next folder. In single file mode, files are offered as well. The path history is still available in the drop-down list (Alt+Down).
 * New: Destinations whose samplers support it can store the samples in other audio file formats than WAV: AIFF and FLAC for Ableton Sampler, DecentSampler, SFZ, TAL-Sampler and TX16Wx; AIFF for Elektron Tonverk, NI Maschine and Synthstrom Deluge.
 * New: The abbreviation SFX is recognized as a category tag at the start of a name (FX).
-* New: Key-switches are supported (currently read and written by Bliss, GigaStudio/GigaSampler and SFZ). If the destination format cannot store them, one preset is created for each articulation, e.g. 'Trombone - Keyswitch 2'. Zones which do not depend on a key-switch are added to all of them.
+* New: Key-switches are supported (currently read and written by Bliss, DecentSampler, GigaStudio/GigaSampler, Kontakt, Logic EXS24, SFZ and TX16Wx; Ableton Sampler and Bitwig Multisample write them as sample-select ranges). If the destination format cannot store them, one preset is created for each articulation. Zones which do not depend on a key-switch are added to all of them.
 * Improved: The notes about samples which sound away from their root keys ('Note: the samples of ... sound +23.8 semitones from their root keys') and about loops which wrap with an audible step ('Note: 1 of the 14 loops of ... wrap with an audible step') are now optional (settings "Warn about sample pitch" and "Warn about loop clicks", on the command line `-cp` and `-cl`) and off by default. If they are off, the samples are not measured at all, which speeds up the conversion. The processing options 'Transpose: Auto', 'Snap loops which click' and 'Only loops which still click' still work without them. The log options are in their own section of the Settings dialog.
 * Fixed: WAV files which lack the pad byte after a chunk of an odd size (e.g. 24-bit mono samples followed by a sample chunk) could not be read ("Can't read sample file. Either not a WAV or broken"). The following chunk is now found at the position where it actually starts.
 * Fixed: Presets with the same name in one conversion (e.g. 'Dual Mode #2' in two banks of an Emax hard disk image) wrote their samples into the same folder, so one preset played the samples of the other one and loops could be invalid. The second preset is now named e.g. 'Dual Mode #2 (2)'.
@@ -20,6 +20,8 @@
 * 1010music Bento
   * New: The mute and solo state of the tracks is read and written.
   * Fixed: The level and panning of the tracks were not read and always written as 0dB/center.
+* Ableton
+  * New: Key-switches are written as sample-select (selector) ranges since Sampler has no key-switches: each articulation gets its own slice of the selector (e.g. 0-41, 42-84 and 85-127 for 3 key-switches) and is chosen with the Sample Selector, which is set to the default articulation. Round-robin cycles which are stored as selector ranges are split further inside of the slice of their articulation.
 * Akai S5000/S6000/Z4/Z8
   * New: AKM: The mute state of the parts is read and written. Since there is no solo, all parts which are not soloed are muted if at least one instrument is soloed.
 * Akai MPC / Force
@@ -30,6 +32,8 @@
   * Fixed: Written XTY tracks had a dark grey track colour which is not part of the colour palette of the MPC. They are now written in green (#00FF80).
 * Akai MPC60/MPC2000
   * Fixed: Disk images (IMG, HFE) of other samplers (e.g. a Casio FZ disk) caused a 'NegativeArraySizeException' instead of being reported as not being a MPC disk image.
+* Bitwig Multisample
+  * New: Key-switches are written as select ranges since the Sampler has no key-switches: each articulation gets its own slice of the select range and is chosen with the Select parameter. The default articulation gets the first slice (e.g. 0-41 for 3 key-switches), which is heard with the Select parameter at its minimum.
 * Bliss
   * New: Key-switches are read and written (Bliss 3.8 or later, `sw_last`, `sw_lokey`, `sw_hikey`). Zones of one group with different key-switches are read into separate groups.
 * Casio FZ-1
@@ -37,6 +41,8 @@
   * Fixed: Files on disk images (IMG, HFE) were read shifted by one sector (the first sector range includes the file head) and with swapped voice/bank counters: voice files were not found at all and banks contained only one long sample.
   * Fixed: Voices without a name (or with the same name) were all stored into one sample file. Such voices are now named 'Voice 01', 'Voice 02', etc. These names are not used for the detection of the category (before, 'Voice' always resulted in the category 'Vocal').
   * Fixed: Written disk images used the wrong order of the bank/voice counters and a sector range without the file head. Disk images written by previous versions are no longer read correctly.
+* DecentSampler
+  * New: Key-switches are read and written. They are MIDI notes which enable the groups of an articulation and disable the others. When writing, the keys of the key-switches are colored on the keyboard.
 * E-mu Emax / Emax II
   * Fixed: The samples of the Emax sounded thin and harsh: the Emax stores its audio pre-emphasized like the Emulator II and de-emphasizes it when playing. The samples are now de-emphasized when read and pre-emphasized when written (with the filter of the Emulator II). The Emax II is not affected.
   * Fixed: The samples of Emax banks on floppy and hard disk images (HFE, IMG, EM1FD, EZ1) started 8 KB (about 0.3 s) too early with the end of the previous sample: the Emax keeps 8 KB of unused memory in front of the sample memory on its disks. EM1 files were not affected.
@@ -73,13 +79,17 @@
 * GigaStudio/GigaSampler
   * New: GIG files (*.gig) can be read (GigaSampler, GigaStudio 2 and 3). Each instrument of a file becomes a multi-sample. Samples in extension files (*.gx01, *.gx02, ...) and compressed samples are supported. The velocity, layer, release trigger, round robin and key-switch dimensions are converted, all other dimensions (controllers) are stored in separate groups (e.g. 'Layer 1 - Sustain Pedal 2'). Envelopes, the vibrato, the filter, loops and the pitch-bend range are read as well. The format and version of each file are logged (e.g. 'Detected GigaStudio 3 format (version 3.0.305.41851)'), missing extension files are reported.
   * New: GIG files can be written as GigaSampler, GigaStudio 2 or GigaStudio 3 files (setting 'Format version', on the command line `GigVersion` with 1, 2 or 3). Overlapping zones are distributed to the sample channel, layer, velocity, release trigger, round robin and key-switch dimensions. A library is written as one file with all multi-samples as instruments. Samples are stored uncompressed with 16 bit (GigaStudio 3: 16 or 24 bit), a file can have up to 2 GB (GigaStudio 3: 4 GB).
+  * New: Empty samples which some libraries use for unused zones are left out, since most samplers cannot load them (e.g. DecentSampler reported an error).
 * ISO/IMG file
   * New: Performances can be read from E-mu EOS (multimaps) and Roland S-7xx images.
 * Kontakt
+  * New: Key-switches are read and written (all Kontakt formats, group start option 'Start on Key' and the instrument option 'Key Switch Default Key' which is not available in Kontakt 1). If a group also plays round robin, both start criteria are combined with 'and'. In the Kontakt 2 and 5+ formats, a script colors the keys of the key-switches on the keyboard, each one with a different color.
   * New: NKM: The mute and solo state of the instruments is read and written (Kontakt 2 and 5+).
   * Improved: A NKM which contains at least one instrument of a protected library is now reported as such, since Kontakt then encrypts all of its instruments. Previously, only "The file contains an encrypted sub-tree (encrypted files are not supported)." was logged.
   * Fixed: Instruments and multis which store absolute sample paths (e.g. saved by Kontakt 5.4) searched for all of their samples ("Looking for sample in ...") although the samples were found at the stored location.
   * Fixed: Every note clicked at its start if a sample contained a chunk in front of its audio data, e.g. the broadcast audio metadata chunk (bext) written with the option 'Broadcast Audio Metadata'. Kontakt plays the content of such a chunk as audio, which put about 7 ms of header data with spikes in front of the sample. Since the source samples can contain such a chunk as well, the samples are now always rewritten with all additional chunks behind the audio data.
+* Logic EXS24
+  * New: Key-switches are read and written ('Select Group by Note'). Since a group can either be selected by a note or by round robin, only the first group of a round robin cycle is written for groups with a key-switch.
 * Maschine
   * Fixed: Sounds which store absolute sample paths searched for all of their samples although the samples were found at the stored location.
 * Roland SP-404MK2
@@ -103,6 +113,8 @@
 * Teenage Engineering OP-XY
   * New: Read and write the filter (cut-off, resonance, envelope amount, key tracking) and the filter envelope. The order of the filter parameters is taken from the documentation of the device, the scaling of the cut-off and the envelope amount is estimated; this is not yet verified with presets of the device.
 * TX16W
+  * New: Key-switches are read and written as group switchers with the 'last' key condition, the key-switch range and the default key (requires TX16Wx Professional). Other switcher conditions (e.g. down, up, previous, sequence or a modulation source) are logged and ignored.
+  * Fixed: Note names were read one octave too high (e.g. a root key 'C4' as MIDI note 72 instead of 60, the program range 'C-1' to 'G9' as 12 to 127). TX16Wx stores the canonical MIDI octave names where C-1 is note 0.
   * Fixed: Reading a performance slot with a transpose but without a detune value crashed.
 * Yamaha YSFC
   * New: The mute state of the performance parts is read and written. Since there is no solo, all parts which are not soloed are muted if at least one instrument is soloed.

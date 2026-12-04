@@ -37,6 +37,7 @@ import de.mossgrabers.convertwithmoss.core.model.enumeration.FilterType;
 import de.mossgrabers.convertwithmoss.core.model.enumeration.LoopType;
 import de.mossgrabers.convertwithmoss.core.model.enumeration.PlayLogic;
 import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultFilter;
+import de.mossgrabers.convertwithmoss.core.utils.NoteParser;
 import de.mossgrabers.tools.XMLUtils;
 import de.mossgrabers.tools.ui.Functions;
 
@@ -73,6 +74,14 @@ public class AbletonCreator extends AbstractWavCreator<AbletonCreatorUI>
     public AbletonCreator (final INotifier notifier)
     {
         super ("Ableton Sampler", "Ableton", notifier, new AbletonCreatorUI ());
+    }
+
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean supportsKeySwitches ()
+    {
+        return true;
     }
 
 
@@ -138,8 +147,10 @@ public class AbletonCreator extends AbstractWavCreator<AbletonCreatorUI>
 
             // Add all groups
             final List<IGroup> groups = multisampleSource.getNonEmptyGroups (false);
+            final Map<Integer, int []> keySwitchRanges = this.calculateKeySwitchRanges (multisampleSource);
+            final Map<ISampleZone, int []> selectorRanges = calculateSelectorRanges (groups, keySwitchRanges, selectorRoundRobin);
             final String multiSamplePartTemplate = Functions.textFileFor (TEMPLATE_FOLDER + "ADV-MultiSamplePart-Template.xml");
-            final String multisampleParts = addGroups (groups, multiSamplePartTemplate, SafeFileNames.create (multisampleSource.getName ()), writtenSamples, selectorRoundRobin, this.getSampleFileEnding ());
+            final String multisampleParts = addGroups (groups, multiSamplePartTemplate, SafeFileNames.create (multisampleSource.getName ()), writtenSamples, selectorRanges, this.getSampleFileEnding ());
 
             String text = Functions.textFileFor (TEMPLATE_FOLDER + (isVersion12 ? "ADV12-Template.xml" : "ADV11-Template.xml"));
 
@@ -207,6 +218,10 @@ public class AbletonCreator extends AbstractWavCreator<AbletonCreatorUI>
                 text = text.replace ("%ROUND_ROBIN_MODE%", Integer.toString (getRoundRobinMode (multisampleSource)));
             }
             text = text.replace ("%PITCHBEND_RANGE%", Integer.toString (pitchBend));
+
+            // Start with the articulation of the default key-switch
+            final int [] defaultKeySwitchRange = keySwitchRanges.get (Integer.valueOf (multisampleSource.findDefaultKeySwitch ()));
+            text = text.replace ("%SAMPLE_SELECTOR%", Integer.toString (defaultKeySwitchRange == null ? 0 : defaultKeySwitchRange[0]));
             text = addFilter (multisampleSource.getGlobalFilter (), text);
             text = addLfos (text, groups, multisampleSource.getGlobalFilter ());
             return Optional.of (text);
@@ -416,10 +431,8 @@ public class AbletonCreator extends AbstractWavCreator<AbletonCreatorUI>
     }
 
 
-    private static String addGroups (final List<IGroup> groups, final String multiSamplePartTemplate, final String sampleSubFolder, final Map<String, File> writtenSamples, final boolean selectorRoundRobin, final String fileEnding) throws IOException
+    private static String addGroups (final List<IGroup> groups, final String multiSamplePartTemplate, final String sampleSubFolder, final Map<String, File> writtenSamples, final Map<ISampleZone, int []> selectorRanges, final String fileEnding) throws IOException
     {
-        final Map<ISampleZone, int []> selectorRanges = selectorRoundRobin ? calculateSelectorRanges (groups) : Collections.emptyMap ();
-
         int zoneCount = 0;
         final StringBuilder result = new StringBuilder ();
         for (final IGroup group: groups)
@@ -435,6 +448,91 @@ public class AbletonCreator extends AbstractWavCreator<AbletonCreatorUI>
 
 
     /**
+     * Calculate the sample-select (selector) range of each key-switch. Ableton Sampler has no
+     * key-switches, therefore each key-switch (articulation) gets its own slice of the 0-127
+     * selector axis in ascending order of the key-switches and the articulation is chosen with the
+     * Sample Selector parameter.
+     *
+     * @param multisampleSource The multi-sample
+     * @return The selector range (low, high) of each key-switch, empty if there are less than 2
+     *         key-switches
+     */
+    private Map<Integer, int []> calculateKeySwitchRanges (final IMultisampleSource multisampleSource)
+    {
+        final Map<Integer, int []> keySwitchRanges = new HashMap<> ();
+        final List<Integer> keySwitches = new ArrayList<> (multisampleSource.getKeySwitches ());
+        final int count = keySwitches.size ();
+        if (count < 2)
+            return keySwitchRanges;
+
+        for (int i = 0; i < count; i++)
+        {
+            final Integer keySwitch = keySwitches.get (i);
+            final int [] range = calculateSelectorSlice (i, count);
+            keySwitchRanges.put (keySwitch, range);
+            this.notifier.log ("IDS_NOTIFY_KEYSWITCH_SELECT_RANGE", NoteParser.formatNoteSharps (keySwitch.intValue ()), multisampleSource.getKeySwitchName (keySwitch.intValue ()), Integer.toString (range[0]), Integer.toString (range[1]));
+        }
+        return keySwitchRanges;
+    }
+
+
+    /**
+     * Calculate the sample-select (selector) range of each zone which does not use the full
+     * selector axis. Zones of a group with a key-switch are placed in the slice of the key-switch.
+     * Round-robin cycles are split further inside of that slice.
+     *
+     * @param groups The groups with the zones
+     * @param keySwitchRanges The selector range of each key-switch
+     * @param selectorRoundRobin True to store the round-robin cycles as selector ranges
+     * @return The selector range (low, high) of each zone which does not use the full range
+     */
+    private static Map<ISampleZone, int []> calculateSelectorRanges (final List<IGroup> groups, final Map<Integer, int []> keySwitchRanges, final boolean selectorRoundRobin)
+    {
+        final Map<ISampleZone, int []> roundRobinRanges = selectorRoundRobin ? calculateRoundRobinRanges (groups) : Collections.emptyMap ();
+        if (keySwitchRanges.isEmpty ())
+            return roundRobinRanges;
+
+        final Map<ISampleZone, int []> selectorRanges = new HashMap<> ();
+        for (final IGroup group: groups)
+        {
+            final int [] keySwitchRange = keySwitchRanges.get (Integer.valueOf (group.getKeySwitch ()));
+            for (final ISampleZone zone: group.getSampleZones ())
+            {
+                final int [] roundRobinRange = roundRobinRanges.get (zone);
+                if (keySwitchRange == null)
+                {
+                    if (roundRobinRange != null)
+                        selectorRanges.put (zone, roundRobinRange);
+                }
+                else
+                    selectorRanges.put (zone, roundRobinRange == null ? keySwitchRange : scaleSelectorRange (keySwitchRange, roundRobinRange));
+            }
+        }
+        return selectorRanges;
+    }
+
+
+    /**
+     * Place a range of the full 0-127 selector axis inside of the given outer range.
+     *
+     * @param outerRange The outer range (low, high)
+     * @param innerRange The range (low, high) on the full selector axis
+     * @return The scaled range (low, high)
+     */
+    private static int [] scaleSelectorRange (final int [] outerRange, final int [] innerRange)
+    {
+        final int width = outerRange[1] - outerRange[0] + 1;
+        final int low = outerRange[0] + innerRange[0] * width / 128;
+        final int high = outerRange[0] + (innerRange[1] + 1) * width / 128 - 1;
+        return new int []
+        {
+            low,
+            Math.max (low, high)
+        };
+    }
+
+
+    /**
      * Calculate the sample-select (selector) range of each alternating (round-robin or random)
      * zone. The cycles are spread evenly across the 0-127 selector axis, therefore only the zones
      * of the first cycle are heard at the default selector position and the other cycles can be
@@ -443,7 +541,7 @@ public class AbletonCreator extends AbstractWavCreator<AbletonCreatorUI>
      * @param groups The groups with the zones
      * @return The selector range (low, high) of each alternating zone
      */
-    private static Map<ISampleZone, int []> calculateSelectorRanges (final List<IGroup> groups)
+    private static Map<ISampleZone, int []> calculateRoundRobinRanges (final List<IGroup> groups)
     {
         // Collect the distinct cycle positions of all alternating zones
         final TreeSet<Integer> positions = new TreeSet<> ();

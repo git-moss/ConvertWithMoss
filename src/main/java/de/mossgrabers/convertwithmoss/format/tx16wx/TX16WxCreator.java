@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeSet;
 import java.util.UUID;
 
 import javax.xml.XMLConstants;
@@ -272,6 +273,14 @@ public class TX16WxCreator extends AbstractWavCreator<WavChunkSettingsUI>
 
     /** {@inheritDoc} */
     @Override
+    public boolean supportsKeySwitches ()
+    {
+        return true;
+    }
+
+
+    /** {@inheritDoc} */
+    @Override
     public boolean supportsPerformances ()
     {
         return true;
@@ -502,6 +511,8 @@ public class TX16WxCreator extends AbstractWavCreator<WavChunkSettingsUI>
         programElement.setAttribute (XMLNS_XSI, XMLConstants.W3C_XML_SCHEMA_INSTANCE_NS_URI);
 
         final List<IGroup> groups = multisampleSource.getNonEmptyGroups (true);
+        final TreeSet<Integer> keySwitches = multisampleSource.getKeySwitches ();
+        final int defaultKeySwitch = multisampleSource.findDefaultKeySwitch ();
         final List<Element> groupElements = new ArrayList<> ();
         final List<Element> soundshapeElements = new ArrayList<> ();
         // The wave IDs must be unique across the whole program and not only within one group
@@ -539,6 +550,10 @@ public class TX16WxCreator extends AbstractWavCreator<WavChunkSettingsUI>
             }
 
             addGroupModulationAttributes (document, soundshapeElement, zones);
+
+            final int keySwitch = group.getKeySwitch ();
+            if (keySwitch >= 0)
+                addKeySwitcher (document, groupElement, keySwitch, keySwitches, defaultKeySwitch);
         }
 
         final Element globalBoundsElement = XMLUtils.addElement (document, programElement, TX16WxTag.BOUNDS);
@@ -553,6 +568,31 @@ public class TX16WxCreator extends AbstractWavCreator<WavChunkSettingsUI>
             programElement.appendChild (groupElement);
 
         return this.createXMLString (document);
+    }
+
+
+    /**
+     * Add a switcher to a group which plays the group if the given key-switch was the last key
+     * pressed in the key-switch range (a latched key-switch). The key-switch range covers all
+     * key-switches. Group switching requires TX16Wx Professional.
+     *
+     * @param document The XML document
+     * @param groupElement The XML group element to which to add the switcher
+     * @param keySwitch The MIDI note of the key-switch of the group
+     * @param keySwitches All key-switches of the multi-sample
+     * @param defaultKeySwitch The key-switch which is active before any key-switch was pressed
+     */
+    private static void addKeySwitcher (final Document document, final Element groupElement, final int keySwitch, final TreeSet<Integer> keySwitches, final int defaultKeySwitch)
+    {
+        final Element switcherElement = XMLUtils.addElement (document, groupElement, TX16WxTag.SWITCHER);
+        XMLUtils.setIntegerAttribute (switcherElement, TX16WxTag.SWITCHER_KEY_LO, keySwitches.first ().intValue ());
+        XMLUtils.setIntegerAttribute (switcherElement, TX16WxTag.SWITCHER_KEY_HI, keySwitches.last ().intValue ());
+        // Set both the single key and the range of 'last' keys since it is not documented which
+        // one is used by TX16Wx
+        XMLUtils.setIntegerAttribute (switcherElement, TX16WxTag.SWITCHER_KEY_LAST, keySwitch);
+        XMLUtils.setIntegerAttribute (switcherElement, TX16WxTag.SWITCHER_KEY_LO_LAST, keySwitch);
+        XMLUtils.setIntegerAttribute (switcherElement, TX16WxTag.SWITCHER_KEY_HI_LAST, keySwitch);
+        XMLUtils.setIntegerAttribute (switcherElement, TX16WxTag.SWITCHER_KEY_DEFAULT, defaultKeySwitch);
     }
 
 

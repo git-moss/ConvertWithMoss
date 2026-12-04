@@ -155,6 +155,12 @@ public abstract class AbstractNKIMetadataFileHandler
 
     private static final String                CYCLE_ROUND_ROBIN         = "cycle_round_robin";
     private static final String                CYCLE_RANDOM              = "cycle_random";
+    private static final String                ON_KEY                    = "on_key";
+    private static final String                KEY_MIN                   = "key_min";
+    private static final String                KEY_MAX                   = "key_max";
+    private static final String                DEFAULT_KEY_SWITCH        = "defaultKeyKeySwitch";
+    // Finds the cycle class line of the start criteria template including its indentation
+    private static final Pattern               CYCLE_CLASS_PATTERN       = Pattern.compile ("(\\r?\\n[ \\t]*)<V name=\"cycleClass\" value=\"%START_CRITERIA_CYCLE_CLASS%\"/>");
 
     protected final AbstractTagsAndAttributes  tags;
     protected final INotifier                  notifier;
@@ -470,6 +476,9 @@ public abstract class AbstractNKIMetadataFileHandler
         text = text.replace ("%MASTER_TUNE%", formatDouble (Math.pow (2.0, instrumentSource.getTuning () / 12.0)));
         text = text.replace ("%MASTER_LOW_KEY%", Integer.toString (instrumentSource.getClipKeyLow ()));
         text = text.replace ("%MASTER_HIGH_KEY%", Integer.toString (instrumentSource.getClipKeyHigh ()));
+        // The key-switch which is active when the instrument is loaded (only Kontakt 2+)
+        text = text.replace ("%DEFAULT_KEY_SWITCH%", Integer.toString (multisampleSource.hasKeySwitches () ? multisampleSource.findDefaultKeySwitch () : -1));
+        text = text.replace ("%PROGRAM_SCRIPTS%", createKeySwitchScript (multisampleSource));
 
         final IMetadata metadata = multisampleSource.getMetadata ();
         final String category = metadata.getCategory ();
@@ -490,6 +499,33 @@ public abstract class AbstractNKIMetadataFileHandler
 
 
     protected abstract String getTemplatePrefix ();
+
+
+    /**
+     * Creates the script slots of a Kontakt 2+ program. If the multi-sample has key-switches, a
+     * script in the first slot colors the keys of the key-switches on the keyboard.
+     *
+     * @param multisampleSource The multi-sample
+     * @return The scripts element
+     */
+    private static String createKeySwitchScript (final IMultisampleSource multisampleSource)
+    {
+        final Optional<String> source = KeySwitchScript.createSource (multisampleSource);
+        if (source.isEmpty ())
+            return "      <Scripts/>";
+
+        // Line breaks must be encoded, otherwise they are normalized to spaces by XML parsers
+        final String sourceText = XMLUtils.escapeAttribute (source.get ()).replace ("\n", "&#010;");
+        return "      <Scripts>\r\n" +
+                "        <Script index=\"0\" version=\"0.50\">\r\n" +
+                "          <V name=\"sourceText\" value=\"" + sourceText + "\"/>\r\n" +
+                "          <V name=\"sourceEditorOpen\" value=\"no\"/>\r\n" +
+                "          <V name=\"touchedButNotApplied\" value=\"no\"/>\r\n" +
+                "          <V name=\"bypass\" value=\"no\"/>\r\n" +
+                "          <V name=\"description\" value=\"" + KeySwitchScript.DESCRIPTION + "\"/>\r\n" +
+                "        </Script>\r\n" +
+                "      </Scripts>";
+    }
 
 
     protected String addGroups (final String templatePrefix, final String safeSampleFolderName, final List<IGroup> groups) throws IOException
@@ -558,7 +594,7 @@ public abstract class AbstractNKIMetadataFileHandler
             final String [] lfoModulators = this.createLfoModulators (firstZone, lfoTemplate, modWheelTemplate);
             groupContent = groupContent.replace ("%LFO_MODULATORS%", lfoModulators[0]);
             groupContent = groupContent.replace ("%LFO_MOD_WHEEL_MODULATORS%", lfoModulators[1]);
-            groupContent = groupContent.replace ("%GROUP_START_CRITERIA%", createStartCriteria (firstZone, startCriteriaTemplate));
+            groupContent = replaceStartCriteria (groupContent, firstZone, group.getKeySwitch (), startCriteriaTemplate);
             groupContent = groupContent.replace ("%AMP_VELOCITY_MOD%", formatDouble (ampVelocityMod));
             groupContent = groupContent.replace ("%PITCH_BEND%", formatDouble (pitchBendUp / 1200));
             groupContent = groupContent.replace ("%GROUP_ONE_SHOT%", isOneShot ? "yes" : "no");
@@ -575,6 +611,50 @@ public abstract class AbstractNKIMetadataFileHandler
         }
 
         return groupsText.toString () + Functions.textFileFor (TEMPLATE_FOLDER + templatePrefix + "_03_Groups_Zones.xml") + zonesText.toString ();
+    }
+
+
+    /**
+     * Replaces the start criteria placeholder of a group. A key-switch is written as a 'start on
+     * key' criteria, which is combined ('and') with a round-robin or random criteria. Since the
+     * Kontakt 1 template contains the empty criteria 1 to 3, the ones which are replaced by
+     * additional criteria are removed.
+     *
+     * @param groupContent The text of the group
+     * @param zone The zone from which to take the play logic, might be null
+     * @param keySwitch The key-switch of the group, -1 if none
+     * @param template The template of a start criteria
+     * @return The group text with the start criteria
+     */
+    private static String replaceStartCriteria (final String groupContent, final ISampleZone zone, final int keySwitch, final String template)
+    {
+        if (!groupContent.contains ("%GROUP_START_CRITERIA%"))
+            return groupContent;
+
+        final List<String> criteria = new ArrayList<> ();
+        if (keySwitch >= 0)
+        {
+            // Replace the cycle class with the key range, the indentation is kept
+            final Matcher matcher = CYCLE_CLASS_PATTERN.matcher (template);
+            final String keyRange = matcher.find () ? matcher.group (1) + "<V name=\"" + KEY_MIN + "\" value=\"" + keySwitch + "\"/>" + matcher.group (1) + "<V name=\"" + KEY_MAX + "\" value=\"" + keySwitch + "\"/>" : "";
+            criteria.add (CYCLE_CLASS_PATTERN.matcher (template).replaceFirst (Matcher.quoteReplacement (keyRange)).replace ("%START_CRITERIA_MODE%", ON_KEY));
+        }
+        final String cycleCriteria = createStartCriteria (zone, template);
+        if (keySwitch < 0 || !cycleCriteria.contains ("\"always\""))
+            criteria.add (cycleCriteria);
+
+        String content = groupContent;
+        final StringBuilder criteriaText = new StringBuilder ();
+        for (int i = 0; i < criteria.size (); i++)
+        {
+            if (i > 0)
+            {
+                criteriaText.append ("\r\n");
+                content = content.replaceFirst ("\\r?\\n[ \\t]*<StartCriteria index=\"" + i + "\"[^>]*/>", "");
+            }
+            criteriaText.append (criteria.get (i).replaceFirst ("index=\"0\"", "index=\"" + i + "\""));
+        }
+        return content.replace ("%GROUP_START_CRITERIA%", criteriaText.toString ());
     }
 
 
@@ -1046,6 +1126,10 @@ public abstract class AbstractNKIMetadataFileHandler
         }
 
         multisampleSource.setGroups (groups);
+        // The key-switch which is active when the instrument is loaded (only Kontakt 2+)
+        final int defaultKeySwitch = parseIndex (programParameters.get (DEFAULT_KEY_SWITCH));
+        if (defaultKeySwitch >= 0 && defaultKeySwitch <= 127)
+            multisampleSource.setDefaultKeySwitch (defaultKeySwitch);
 
         String name = programElement.getAttribute (programName);
         // Kontakt seems to behave like this...
@@ -1329,6 +1413,7 @@ public abstract class AbstractNKIMetadataFileHandler
             applyLfoModulator (groupLfoModulators.get (this.tags.targetPitchValue ()), zone.getPitchLfoModulator ());
         }
         this.parseRoundRobin (groupElement, zones);
+        group.setKeySwitch (this.parseKeySwitch (groupElement));
         return Optional.of (group);
     }
 
@@ -1444,6 +1529,27 @@ public abstract class AbstractNKIMetadataFileHandler
             if (this.tags.yes ().equals (startCriteria.get (this.tags.sequencerOnlyParam ())))
                 return true;
         return false;
+    }
+
+
+    /**
+     * Get the key-switch of a group, which is the lowest key of the first 'start on key' start
+     * criteria. Such a group plays after one of the keys of the range was played until the key of
+     * another 'start on key' group is played.
+     *
+     * @param groupElement The group element
+     * @return The MIDI note of the key-switch, -1 if the group is not started by a key
+     */
+    private int parseKeySwitch (final Element groupElement)
+    {
+        for (final Map<String, String> startCriteria: this.getStartCriteria (groupElement))
+            if (ON_KEY.equals (startCriteria.get (this.tags.startModeParam ())))
+            {
+                final int keyMin = parseIndex (startCriteria.get (KEY_MIN));
+                if (keyMin >= 0 && keyMin <= 127)
+                    return keyMin;
+            }
+        return -1;
     }
 
 

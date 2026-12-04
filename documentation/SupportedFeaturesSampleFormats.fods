@@ -872,7 +872,7 @@
     <table:table-column table:style-name="co15" table:default-cell-style-name="ce12"/>
     <table:table-column table:style-name="co16" table:default-cell-style-name="ce12"/>
     <table:table-column table:style-name="co7" table:default-cell-style-name="ce12"/>
-    <table:table-column table:style-name="co17" table:number-columns-repeated="3" table:default-cell-style-name="ce12"/>
+    <table:table-column table:style-name="co17" table:number-columns-repeated="4" table:default-cell-style-name="ce12"/>
     <table:table-column table:style-name="co18" table:default-cell-style-name="ce12"/>
     <table:table-column table:style-name="co19" table:default-cell-style-name="ce12"/>
     <table:table-column table:style-name="co20" table:default-cell-style-name="ce12"/>
@@ -920,7 +920,7 @@
     <table:table-column table:style-name="co58" table:default-cell-style-name="ce4"/>
     <table:table-column table:style-name="co7" table:number-columns-repeated="66" table:default-cell-style-name="ce4"/>
     <table:table-column table:style-name="co7" table:default-cell-style-name="Default"/>
-    <table:table-column table:style-name="co7" table:number-columns-repeated="16247"/>
+    <table:table-column table:style-name="co7" table:number-columns-repeated="16246"/>
     <table:table-row table:style-name="ro1">
      <table:table-cell table:style-name="ce17"/>
      <table:table-cell table:style-name="ce6"/>
@@ -970,6 +970,8 @@
      <table:table-cell table:style-name="ce66"/>
      <table:table-cell table:style-name="ce7" office:value-type="string" calcext:value-type="string">
       <text:p>Num. Voices</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="ce7" office:value-type="string" calcext:value-type="string"><text:p>Key-switches</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce66"/>
      <table:table-cell table:style-name="ce7" office:value-type="string" calcext:value-type="string">
@@ -1111,7 +1113,7 @@
       <text:p>LFO (Cutoff)</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro2">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -1156,6 +1158,7 @@
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>polymode (Mono, Poly 2, 4, 6, 8, X)</text:p>
      </table:table-cell>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -1243,7 +1246,7 @@
       <text:p>lfo1 -&gt; dualfilcutoff (waveform, rate, beat sync at 120 BPM, restart), mod. wheel -&gt; lfoamount</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro2">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -1275,6 +1278,7 @@
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>polymode (Mono, Poly 2, 4, 6, 8, X)</text:p>
      </table:table-cell>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:covered-table-cell table:number-columns-repeated="2" table:style-name="ce24"/>
@@ -1338,7 +1342,7 @@
       <text:p>lfo1 -&gt; dualfilcutoff (waveform, rate, restart), mod. wheel -&gt; lfoamount; only 1 LFO</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro2">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -1383,6 +1387,7 @@
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>polymode (Mono, Poly 2, 4, 6, 8, X)</text:p>
      </table:table-cell>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -1460,7 +1465,7 @@
       <text:p>lfo1 -&gt; dualfilcutoff (waveform, rate, beat sync at 120 BPM, restart), mod. wheel -&gt; lfoamount</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro2">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -1492,6 +1497,7 @@
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>polymode (Mono, Poly 2, 4, 6, 8, X)</text:p>
      </table:table-cell>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:covered-table-cell table:number-columns-repeated="2" table:style-name="ce24"/>
@@ -1561,7 +1567,7 @@
       <text:p>lfo1 -&gt; dualfilcutoff (waveform, rate, restart), mod. wheel -&gt; lfoamount; only 1 LFO</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro3">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -1600,6 +1606,7 @@
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:style-name="ce44" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
@@ -1722,7 +1729,7 @@
       <text:p>LFO 1 (Filter), LFO 2/3 -&gt; Filter Freq (waveform, rate, beat sync at 120 BPM, retrigger), mod. wheel -&gt; LFO amount</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro4">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -1755,6 +1762,8 @@
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce44"/>
+     <table:table-cell table:style-name="ce21" office:value-type="string" calcext:value-type="string"><text:p>Sample-select ranges (one slice per articulation), Sample Selector set to the default</text:p>
+     </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:covered-table-cell table:number-columns-repeated="9" table:style-name="ce24"/>
@@ -1788,7 +1797,7 @@
       <text:p>LFO 3 -&gt; Filter Freq (waveform, rate, retrigger), mod. wheel -&gt; LFO 3 Amt A; mod. wheel has only 2 slots</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string">
@@ -1823,6 +1832,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
@@ -1885,7 +1895,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="8"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string">
@@ -1921,6 +1931,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce21" office:value-type="string" calcext:value-type="string">
@@ -1981,7 +1992,7 @@
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:style-name="ce44" table:number-columns-repeated="4"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro6">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string">
@@ -2018,6 +2029,7 @@
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce44"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce21" office:value-type="string" calcext:value-type="string">
       <text:p>calculated</text:p>
@@ -2058,7 +2070,7 @@
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:style-name="ce44" table:number-columns-repeated="4"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro6">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string">
@@ -2095,6 +2107,7 @@
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce44"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce21" office:value-type="string" calcext:value-type="string">
       <text:p>calculated</text:p>
@@ -2135,7 +2148,7 @@
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:style-name="ce44" table:number-columns-repeated="4"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro6">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string">
@@ -2172,6 +2185,7 @@
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce44"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce21" office:value-type="string" calcext:value-type="string">
       <text:p>calculated</text:p>
@@ -2212,7 +2226,7 @@
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:style-name="ce44" table:number-columns-repeated="4"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string"><text:p>Akai AKP/AKM</text:p><text:p>(S5000/S6000/Z4/Z8/MPC4000)</text:p>
@@ -2244,6 +2258,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14"/>
@@ -2335,7 +2350,7 @@
       <text:p>LFO Chunks 1/2 + Mod.Matrix</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:table-cell table:style-name="ce2"/>
@@ -2363,6 +2378,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14" table:number-columns-repeated="3"/>
@@ -2398,7 +2414,7 @@
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce14" table:number-columns-repeated="2"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro4">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -2439,6 +2455,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -2556,7 +2573,7 @@
       <text:p>Keygroup LFO (waveform, rate, reset) -&gt; Filter Cutoff, Wheel &gt; LFO -&gt; LFO amount</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro4">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -2585,6 +2602,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:covered-table-cell table:number-columns-repeated="3" table:style-name="ce24"/>
@@ -2630,7 +2648,7 @@
       <text:p>Keygroup LFO (waveform, rate, reset) -&gt; Filter Cutoff, Wheel &gt; LFO -&gt; LFO amount; only 1 LFO and 1 Wheel &gt; LFO value for all destinations</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string">
@@ -2663,6 +2681,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
@@ -2716,7 +2735,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="8"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string"><text:p>Akai MPC500/1000/2500</text:p><text:p/>
@@ -2753,6 +2772,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
@@ -2838,7 +2858,7 @@
      <table:table-cell table:style-name="ce55" office:value-type="string" calcext:value-type="string"><text:p>Pad LFO (waveform, rate + delay at 120 BPM) -&gt; Filter 1; </text:p><text:p>Depth unknown; MPC 1000/2500 only</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro7">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string">
@@ -2872,6 +2892,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
@@ -2953,7 +2974,7 @@
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string"><text:p>Akai S900/S950 Image</text:p><text:p/>
@@ -2985,6 +3006,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14"/>
@@ -3087,7 +3109,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string"><text:p>Akai S1000/S3000 Image</text:p><text:p>Akai MESA (S3P)</text:p>
@@ -3122,6 +3144,7 @@
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>Program polyphony (1-16)</text:p>
      </table:table-cell>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
@@ -3224,7 +3247,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro8">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -3274,6 +3297,7 @@
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
       <text:p>voice mode + glide</text:p>
      </table:table-cell>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5" office:value-type="string" calcext:value-type="string">
       <text:p>WAV / FLAC (no file ending)</text:p>
@@ -3371,7 +3395,7 @@
       <text:p>Engine assigned to the frequency of the filter effect</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro2">
      <table:covered-table-cell table:style-name="ce2"/>
@@ -3408,6 +3432,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
      <table:covered-table-cell table:style-name="ce15"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5" office:value-type="string" calcext:value-type="string">
       <text:p>WAV (no file ending)</text:p>
@@ -3448,7 +3473,7 @@
      <table:covered-table-cell table:number-columns-repeated="3" table:style-name="ce29"/>
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro6">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -3489,6 +3514,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14"/>
@@ -3562,7 +3588,7 @@
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:style-name="ce44" table:number-columns-repeated="4"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:covered-table-cell table:style-name="ce2"/>
@@ -3604,6 +3630,8 @@
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce44"/>
+     <table:table-cell table:style-name="ce21" office:value-type="string" calcext:value-type="string"><text:p>Select ranges (one slice per articulation, default first)</text:p>
+     </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
@@ -3677,7 +3705,7 @@
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:style-name="ce44" table:number-columns-repeated="4"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -3714,6 +3742,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14"/>
@@ -3800,7 +3829,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="ce44" table:number-columns-repeated="3"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro6">
      <table:covered-table-cell table:style-name="ce2"/>
@@ -3828,6 +3857,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14"/>
@@ -3914,7 +3944,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="ce44" table:number-columns-repeated="3"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -3963,6 +3993,8 @@
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>polyphony</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string"><text:p>note bindings which enable/disable groups (latched)</text:p><text:p>names from menu options</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -4073,7 +4105,7 @@
       <text:p>lfo -&gt; cutoff, mod. wheel</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -4105,6 +4137,8 @@
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>tags polyphony (monophonic)</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string"><text:p>note bindings which enable/disable groups</text:p><text:p>colored keys on the keyboard</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
      <table:covered-table-cell table:number-columns-repeated="3" table:style-name="ce24"/>
@@ -4145,7 +4179,7 @@
       <text:p>lfo -&gt; cutoff, mod. wheel</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro9">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string">
@@ -4180,6 +4214,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
@@ -4272,7 +4307,7 @@
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string"><text:p>LFO -&gt; cutoff</text:p><text:p>Mod. wheel: CC1 controlled connection</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro3">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -4310,6 +4345,8 @@
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce44"/>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string"><text:p>sw_last (Bliss 3.8+)</text:p>
+     </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
       <text:p>program_nnn/zone_nnn.flac (Read: or external path)</text:p>
@@ -4415,7 +4452,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro3">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -4438,6 +4475,8 @@
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce44"/>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string"><text:p>sw_last, sw_lokey, sw_hikey</text:p>
+     </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
      <table:covered-table-cell table:number-columns-repeated="3" table:style-name="ce24"/>
      <table:table-cell table:style-name="ce44"/>
@@ -4481,7 +4520,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro10">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -4516,6 +4555,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce15" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
@@ -4580,7 +4620,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -4607,6 +4647,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:covered-table-cell table:number-columns-repeated="2" table:style-name="ce24"/>
@@ -4644,7 +4685,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro11">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -4682,6 +4723,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
@@ -4765,7 +4807,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro12">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -4804,6 +4846,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
@@ -4882,7 +4925,7 @@
      <table:table-cell table:style-name="ce44" table:number-columns-repeated="3"/>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro9">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -4921,6 +4964,7 @@
      <table:table-cell table:style-name="ce19" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce19" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce8" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -4997,7 +5041,7 @@
      <table:table-cell table:style-name="ce19" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:covered-table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string">
@@ -5025,6 +5069,7 @@
      <table:covered-table-cell table:number-columns-repeated="3" table:style-name="ce29"/>
      <table:table-cell table:style-name="ce23"/>
      <table:covered-table-cell table:style-name="ce29"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:covered-table-cell table:style-name="ce8"/>
      <table:covered-table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string">
@@ -5074,7 +5119,7 @@
      <table:covered-table-cell table:number-columns-repeated="5" table:style-name="ce29"/>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro9">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -5117,6 +5162,7 @@
      <table:table-cell table:style-name="ce19" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce19" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce8" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -5219,7 +5265,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:covered-table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string">
@@ -5255,6 +5301,7 @@
      <table:covered-table-cell table:number-columns-repeated="2" table:style-name="Default"/>
      <table:table-cell table:style-name="ce23"/>
      <table:covered-table-cell table:style-name="ce29"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:covered-table-cell table:style-name="ce8"/>
      <table:covered-table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string">
@@ -5327,7 +5374,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro3">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string">
@@ -5367,6 +5414,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce29"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
@@ -5450,7 +5498,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro9">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -5494,6 +5542,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce29"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce8" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -5597,7 +5646,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro10">
      <table:covered-table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string">
@@ -5633,6 +5682,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce29"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:covered-table-cell table:style-name="ce8"/>
      <table:covered-table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string">
@@ -5730,7 +5780,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro9">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -5777,6 +5827,7 @@
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce29"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -5873,7 +5924,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro8">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -5901,6 +5952,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce29"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:covered-table-cell table:number-columns-repeated="4" table:style-name="ce24"/>
@@ -5957,7 +6009,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro9">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -5998,6 +6050,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce29"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5" office:value-type="string" calcext:value-type="string">
       <text:p>E5ZL zone</text:p>
@@ -6108,7 +6161,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro8">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -6139,6 +6192,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="3"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce29"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5" office:value-type="string" calcext:value-type="string">
       <text:p>E5ZL zone</text:p>
@@ -6241,7 +6295,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro13">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string">
@@ -6269,6 +6323,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
@@ -6373,7 +6428,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string">
@@ -6405,6 +6460,7 @@
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>MONO MODE switch (legato)</text:p>
      </table:table-cell>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>wave-sample</text:p>
@@ -6485,7 +6541,7 @@
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -6530,6 +6586,7 @@
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>Max voices</text:p>
      </table:table-cell>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
       <text:p>sample</text:p>
@@ -6590,7 +6647,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="8"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -6621,6 +6678,7 @@
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>Max voices</text:p>
      </table:table-cell>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:covered-table-cell table:number-columns-repeated="3" table:style-name="ce24"/>
      <table:table-cell table:style-name="ce44"/>
@@ -6655,7 +6713,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="8"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro14">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string">
@@ -6701,6 +6759,8 @@
      </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string"><text:p>Polyphony voices,</text:p><text:p>Mono legato</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="ce21" office:value-type="string" calcext:value-type="string"><text:p>Select Group by Note</text:p><text:p>Write: groups with a key-switch cannot be part of a round robin cycle</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14"/>
@@ -6826,7 +6886,7 @@
       <text:p>LFO 1-3 → Filter 1 Cutoff in the modulation matrix (rate incl. tempo sync, waveform, fade-in), mod. wheel as Via source</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro14">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -6859,6 +6919,7 @@
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce44" table:number-columns-repeated="3"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14"/>
@@ -6911,7 +6972,7 @@
      <table:table-cell table:style-name="ce53" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro3">
      <table:covered-table-cell table:style-name="ce2"/>
@@ -6939,6 +7000,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14"/>
@@ -6989,7 +7051,7 @@
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:style-name="ce44" table:number-columns-repeated="4"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro15">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -7032,6 +7094,7 @@
      <table:table-cell table:style-name="ce44" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce44" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -7129,7 +7192,7 @@
       <text:p>Zone LFO 1/2 -&gt; Fl1 Cutoff (waveform, rate, amount; 12800 cent at full strength); mod. wheel: Mod Wheel -&gt; Mod Amt of the slot (the wheel slot strength x 0.5 is added to the amount, measured)</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro16">
      <table:covered-table-cell/>
@@ -7155,6 +7218,7 @@
      <table:covered-table-cell table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce23"/>
      <table:covered-table-cell/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:covered-table-cell table:number-columns-repeated="7"/>
@@ -7184,7 +7248,7 @@
       <text:p>Zone LFO 1/2 -&gt; Fl1 Cutoff (shares the LFO of pitch or volume with the same waveform and rate, otherwise an unused one; dropped if both are taken)</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro14">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -7233,6 +7297,8 @@
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce44"/>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string"><text:p>Keyboard dimension and key-switch range</text:p>
+     </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5" office:value-type="string" calcext:value-type="string">
       <text:p>Dimension region</text:p>
@@ -7338,7 +7404,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro3">
      <table:covered-table-cell table:style-name="ce2"/>
@@ -7379,6 +7445,8 @@
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce44"/>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string"><text:p>Keyboard dimension and key-switch range</text:p>
+     </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5" office:value-type="string" calcext:value-type="string">
       <text:p>Dimension region</text:p>
@@ -7484,7 +7552,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro17">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -7527,6 +7595,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce19" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -7604,7 +7673,7 @@
      <table:table-cell table:style-name="ce19" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro17">
      <table:covered-table-cell/>
@@ -7637,6 +7706,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
      <table:covered-table-cell/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:covered-table-cell/>
@@ -7676,7 +7746,7 @@
      <table:covered-table-cell table:number-columns-repeated="7"/>
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro6">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -7714,6 +7784,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
@@ -7774,7 +7845,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="8"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro6">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -7791,6 +7862,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
@@ -7825,7 +7897,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="8"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro10">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -7857,6 +7929,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
@@ -7911,7 +7984,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="8"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro10">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -7931,6 +8004,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
@@ -7958,7 +8032,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="8"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro8">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -8003,6 +8077,7 @@
      <table:table-cell table:style-name="ce19" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce19" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -8082,7 +8157,7 @@
       <text:p>LFO1/2 -&gt; F1 frequency Src1/Src2 (shape, rate, phase, restart), mod. wheel -&gt; DptCtl with MinDpt/MaxDpt</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro8">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -8112,6 +8187,7 @@
      <table:covered-table-cell table:style-name="ce24"/>
      <table:table-cell table:style-name="ce23"/>
      <table:covered-table-cell table:style-name="ce24"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:covered-table-cell table:style-name="ce24"/>
@@ -8161,7 +8237,7 @@
       <text:p>LFO1/2 -&gt; F1 frequency Src2 (shape, rate, phase, restart), mod. wheel -&gt; DptCtl with MinDpt/MaxDpt; only 2 LFOs</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro8">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -8205,6 +8281,7 @@
      <table:table-cell table:style-name="ce19" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce19" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -8287,7 +8364,7 @@
       <text:p>LFO1/2 -&gt; filter record Src1/Src2 (rate, phase, restart; shapes read as sine), mod. wheel -&gt; DptCtl with MinDpt/MaxDpt</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro8">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -8318,6 +8395,7 @@
      <table:covered-table-cell table:style-name="ce24"/>
      <table:table-cell table:style-name="ce23"/>
      <table:covered-table-cell table:style-name="ce24"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:covered-table-cell table:style-name="ce24"/>
@@ -8383,7 +8461,7 @@
       <text:p>LFO1/2 -&gt; filter record Src2 (rate, phase, restart; always sine), mod. wheel -&gt; DptCtl with MinDpt/MaxDpt; only 2 LFOs</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2"><text:p><text:span text:style-name="T1">Native Instruments </text:span>Kontakt 1-4</text:p>
@@ -8431,6 +8509,8 @@
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5" office:value-type="string" calcext:value-type="string">
       <text:p>Polyphony</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string"><text:p>Start on Key (on_key), defaultKeyKeySwitch (K2+)</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
@@ -8561,7 +8641,7 @@
       <text:p>Lfo Modulator</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -8600,6 +8680,8 @@
      <table:table-cell table:style-name="ce5" office:value-type="string" calcext:value-type="string">
       <text:p>Polyphony</text:p>
      </table:table-cell>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string"><text:p>Start on Key (on_key), defaultKeyKeySwitch (K2), color script (K2)</text:p>
+     </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:covered-table-cell table:number-columns-repeated="14" table:style-name="ce24"/>
@@ -8629,7 +8711,7 @@
       <text:p>Lfo Modulator</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2"><text:p><text:span text:style-name="T1">Native Instruments </text:span>Kontakt 4.2-7</text:p>
@@ -8675,6 +8757,8 @@
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5" office:value-type="string" calcext:value-type="string">
       <text:p>maxVoices</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string"><text:p>Start on Key, Default Key Switch</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
@@ -8802,7 +8886,7 @@
       <text:p>LFO to cutoff</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -8847,6 +8931,8 @@
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5" office:value-type="string" calcext:value-type="string">
       <text:p>maxVoices</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string"><text:p>Start on Key, Default Key Switch, color script</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
@@ -8972,7 +9058,7 @@
       <text:p>LFO to cutoff</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro18">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2"><text:p><text:span text:style-name="T1">Native Instruments </text:span>Maschine 1</text:p>
@@ -9005,6 +9091,7 @@
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce44" table:number-columns-repeated="3"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
@@ -9098,7 +9185,7 @@
       <text:p>LFO -&gt; Cutoff (speed, type, phase), MW -&gt; LFO Depth (from 1.5)</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro19">
      <table:covered-table-cell table:style-name="ce8"/>
@@ -9121,6 +9208,7 @@
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce44" table:number-columns-repeated="3"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
@@ -9158,7 +9246,7 @@
       <text:p>LFO -&gt; Cutoff (speed, type, phase), MW -&gt; LFO Depth</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro19">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -9196,6 +9284,7 @@
      <table:table-cell table:style-name="ce38"/>
      <table:table-cell table:style-name="ce44" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
@@ -9289,7 +9378,7 @@
       <text:p>LFO -&gt; Cutoff (type, speed, phase), Modwheel -&gt; LFO</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro20">
      <table:covered-table-cell table:style-name="ce8"/>
@@ -9310,6 +9399,7 @@
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce44" table:number-columns-repeated="3"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
@@ -9345,7 +9435,7 @@
       <text:p>LFO -&gt; Cutoff (type, speed, phase), Modwheel -&gt; LFO</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -9392,6 +9482,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -9496,7 +9587,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -9515,6 +9606,7 @@
      <table:covered-table-cell table:style-name="ce24"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:covered-table-cell table:number-columns-repeated="3" table:style-name="ce24"/>
@@ -9557,7 +9649,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -9593,6 +9685,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5" office:value-type="string" calcext:value-type="string">
@@ -9659,7 +9752,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -9680,6 +9773,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
@@ -9723,7 +9817,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro6">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -9759,6 +9853,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5" office:value-type="string" calcext:value-type="string">
@@ -9823,7 +9918,7 @@
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -9853,6 +9948,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
@@ -9908,7 +10004,7 @@
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro3">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -9951,6 +10047,7 @@
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string"><text:p>Key polyphony, key mode</text:p><text:p>Legato, group mono</text:p>
      </table:table-cell>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
       <text:p>Zone</text:p>
@@ -10064,7 +10161,7 @@
       <text:p>LFO 1 -&gt; Filter, Mod Wheel -&gt; LFO 1 Amt</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro12">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -10090,6 +10187,7 @@
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string"><text:p>Key polyphony, key mode</text:p><text:p>Legato, group mono</text:p>
      </table:table-cell>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:covered-table-cell table:number-columns-repeated="3" table:style-name="ce24"/>
      <table:table-cell table:style-name="ce29"/>
@@ -10125,7 +10223,7 @@
       <text:p>LFO 1 -&gt; Filter, Mod Wheel -&gt; LFO 1 Amt</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro17">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -10167,6 +10265,7 @@
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -10258,7 +10357,7 @@
       <text:p>LFO device -&gt; Cutoff (mode, frequency, amplitude, dephase, delay); mod. wheel: ModulationWheelMacro -&gt; Amplitude</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro17">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -10281,6 +10380,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:covered-table-cell table:number-columns-repeated="3" table:style-name="ce24"/>
@@ -10336,7 +10436,7 @@
       <text:p>LFO device -&gt; Cutoff (mode, frequency, amplitude, dephase, delay); mod. wheel: ModulationWheelMacro -&gt; Amplitude</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro10">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -10367,6 +10467,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5" office:value-type="string" calcext:value-type="string">
@@ -10445,7 +10546,7 @@
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro10">
      <table:covered-table-cell table:style-name="ce31"/>
@@ -10472,6 +10573,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5" office:value-type="string" calcext:value-type="string">
@@ -10546,7 +10648,7 @@
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -10584,6 +10686,7 @@
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce8" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -10677,7 +10780,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -10696,6 +10799,7 @@
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:covered-table-cell table:number-columns-repeated="3" table:style-name="ce24"/>
@@ -10731,7 +10835,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro21">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string">
@@ -10765,6 +10869,7 @@
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5" office:value-type="string" calcext:value-type="string">
@@ -10836,7 +10941,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="8"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string">
@@ -10879,6 +10984,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14"/>
@@ -10970,7 +11076,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string">
@@ -11012,6 +11118,7 @@
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>Assign type Mono</text:p>
      </table:table-cell>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5" office:value-type="string" calcext:value-type="string">
       <text:p>Partial/Sample</text:p>
@@ -11122,7 +11229,7 @@
       <text:p>LFO -&gt; TVF, Mod -&gt; LFO TVF Depth (depth scale estimated)</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro8">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -11159,6 +11266,7 @@
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:style-name="ce44" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce41"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
@@ -11238,7 +11346,7 @@
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:style-name="ce44" table:number-columns-repeated="2"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro8">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -11267,6 +11375,7 @@
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:style-name="ce44" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce41"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
@@ -11350,7 +11459,7 @@
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:style-name="ce44" table:number-columns-repeated="2"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -11379,6 +11488,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5" office:value-type="string" calcext:value-type="string">
@@ -11474,7 +11584,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:covered-table-cell table:style-name="ce31"/>
@@ -11501,6 +11611,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5" office:value-type="string" calcext:value-type="string">
@@ -11594,7 +11705,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro2">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -11633,6 +11744,7 @@
      <table:table-cell table:style-name="ce19" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce19" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:table-cell table:style-name="ce5" office:value-type="string" calcext:value-type="string">
@@ -11703,7 +11815,7 @@
      <table:table-cell table:style-name="ce19" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro2">
      <table:covered-table-cell/>
@@ -11746,6 +11858,7 @@
      <table:covered-table-cell/>
      <table:table-cell table:style-name="ce23"/>
      <table:covered-table-cell/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:table-cell table:style-name="ce5" office:value-type="string" calcext:value-type="string">
@@ -11786,7 +11899,7 @@
      <table:covered-table-cell table:number-columns-repeated="7"/>
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro22">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -11836,6 +11949,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce8" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -11935,7 +12049,7 @@
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2"><text:p>modLfoToFilterFc, freqModLFO, </text:p><text:p>DelayModLFO</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro23">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -11955,6 +12069,7 @@
      <table:covered-table-cell table:number-columns-repeated="2" table:style-name="ce24"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:covered-table-cell table:number-columns-repeated="3" table:style-name="ce24"/>
@@ -11996,7 +12111,7 @@
      <table:table-cell table:style-name="ce29"/>
      <table:covered-table-cell table:style-name="ce24"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro24">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -12042,6 +12157,8 @@
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>polyphony</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string"><text:p>sw_last, sw_lolast, sw_default, sw_label</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -12168,7 +12285,7 @@
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2"><text:p>fillfo_freq, fillfo_depth, fillfo_delay,</text:p><text:p>fillfo_fade</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro25">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -12198,6 +12315,8 @@
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>polyphony</text:p>
      </table:table-cell>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string"><text:p>sw_last, sw_lokey, sw_hikey, sw_default, sw_label</text:p>
+     </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
      <table:covered-table-cell table:number-columns-repeated="15" table:style-name="ce24"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
@@ -12220,7 +12339,7 @@
      <table:table-cell table:style-name="ce24"/>
      <table:covered-table-cell table:number-columns-repeated="9" table:style-name="ce24"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -12262,6 +12381,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce19" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -12351,7 +12471,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro3">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -12384,6 +12504,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
      <table:covered-table-cell table:style-name="ce24"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:covered-table-cell table:number-columns-repeated="7" table:style-name="ce24"/>
@@ -12420,7 +12541,7 @@
      <table:covered-table-cell table:number-columns-repeated="7" table:style-name="ce24"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro2">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -12465,6 +12586,7 @@
       <text:p>Partial pan / tuning</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14"/>
@@ -12529,7 +12651,7 @@
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:style-name="ce44" table:number-columns-repeated="4"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro2">
      <table:covered-table-cell table:style-name="ce2"/>
@@ -12570,6 +12692,7 @@
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14"/>
@@ -12637,7 +12760,7 @@
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:style-name="ce44" table:number-columns-repeated="4"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -12677,6 +12800,7 @@
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>polyphonic (poly, mono, legato)</text:p>
      </table:table-cell>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
       <text:p>sampleRange</text:p>
@@ -12767,7 +12891,7 @@
       <text:p>LFO 1/2 -&gt; LPF/HPF Frequency, Y (Mod Wheel) -&gt; cable depth</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -12797,6 +12921,7 @@
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>polyphonic (poly, mono, legato)</text:p>
      </table:table-cell>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:covered-table-cell table:number-columns-repeated="3" table:style-name="ce24"/>
      <table:table-cell table:style-name="ce29"/>
@@ -12849,7 +12974,7 @@
       <text:p>LFO 1/2 -&gt; LPF/HPF Frequency, Y (Mod Wheel) -&gt; cable depth</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -12894,6 +13019,7 @@
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>numvoices</text:p>
      </table:table-cell>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -13002,7 +13128,7 @@
       <text:p>LFO 1-3 -&gt; Cutoff (mod matrix), MW -&gt; Matrix n</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -13035,6 +13161,7 @@
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>numvoices</text:p>
      </table:table-cell>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:covered-table-cell table:number-columns-repeated="2" table:style-name="ce24"/>
@@ -13077,7 +13204,7 @@
       <text:p>LFO 1-3 -&gt; Cutoff (mod matrix), MW -&gt; Matrix n</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro2">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -13124,6 +13251,8 @@
      </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce44"/>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string"><text:p>switcher: key-last (or lowest of key-lo-last), key-default; other conditions ignored</text:p>
+     </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -13238,7 +13367,7 @@
       <text:p>LFO 1/2 -&gt; Filter Freq (mod table), Via Mod Wheel</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro2">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -13271,6 +13400,8 @@
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce44"/>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string"><text:p>switcher: key-lo/hi, key-last, key-lo/hi-last, key-default (Professional)</text:p>
+     </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:covered-table-cell table:number-columns-repeated="8" table:style-name="ce24"/>
@@ -13310,7 +13441,7 @@
       <text:p>LFO 1/2 -&gt; Filter Freq (mod table), Via Mod Wheel</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -13344,6 +13475,7 @@
      <table:table-cell table:style-name="ce44" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce44" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -13453,7 +13585,7 @@
       <text:p>TODO Check for support (Destinations unclear)</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:covered-table-cell/>
@@ -13490,6 +13622,7 @@
      <table:covered-table-cell table:number-columns-repeated="3"/>
      <table:table-cell table:style-name="ce23"/>
      <table:covered-table-cell/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:covered-table-cell table:number-columns-repeated="16"/>
@@ -13521,7 +13654,7 @@
       <text:p>TODO Check for support (Destinations unclear)</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="Default" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="Default" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:table-cell table:style-name="ce2" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -13566,6 +13699,7 @@
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>PolyMonoMode (mono)</text:p>
      </table:table-cell>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce8" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
       <text:p>Sample-Map</text:p>
@@ -13683,7 +13817,7 @@
       <text:p>Modulation Matrix</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -13712,6 +13846,7 @@
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>PolyMonoMode (mono)</text:p>
      </table:table-cell>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:covered-table-cell table:number-columns-repeated="3" table:style-name="ce24"/>
      <table:table-cell table:style-name="ce29"/>
@@ -13739,7 +13874,7 @@
      <table:table-cell table:style-name="Default"/>
      <table:covered-table-cell table:number-columns-repeated="9" table:style-name="ce24"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:table-cell table:style-name="ce32" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -13776,6 +13911,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce21" office:value-type="string" calcext:value-type="string">
@@ -13835,7 +13971,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="8"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -13863,6 +13999,7 @@
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce21" office:value-type="string" calcext:value-type="string">
@@ -13901,7 +14038,7 @@
      <table:table-cell table:style-name="ce29" table:number-columns-repeated="8"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro2">
      <table:table-cell table:style-name="ce32" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -13948,6 +14085,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5" table:number-columns-repeated="3"/>
@@ -14038,7 +14176,7 @@
       <text:p>Element LFO FMD (estimated scaling)</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro5">
      <table:covered-table-cell table:style-name="ce24"/>
@@ -14063,6 +14201,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5" table:number-columns-repeated="3"/>
@@ -14113,21 +14252,21 @@
       <text:p>Element LFO FMD (estimated scaling)</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro10">
      <table:table-cell table:number-columns-repeated="4"/>
      <table:table-cell table:style-name="ce24" table:number-columns-repeated="2"/>
-     <table:table-cell table:number-columns-repeated="131"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:number-columns-repeated="14"/><table:table-cell/><table:table-cell table:number-columns-repeated="117"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro10" table:number-rows-repeated="1048455">
-     <table:table-cell table:number-columns-repeated="137"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:number-columns-repeated="20"/><table:table-cell/><table:table-cell table:number-columns-repeated="117"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
     <table:table-row table:style-name="ro10">
-     <table:table-cell table:number-columns-repeated="137"/>
-     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16247"/>
+     <table:table-cell table:number-columns-repeated="20"/><table:table-cell/><table:table-cell table:number-columns-repeated="117"/>
+     <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
     </table:table-row>
    </table:table>
    <table:table table:name="Performance" table:style-name="ta1">

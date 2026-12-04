@@ -57,6 +57,23 @@ public class TX16WxTag
     /** The group delay attribute. */
     public static final String GROUP_DELAY            = "tx:delay";
 
+    /** The group switcher tag (TX16Wx Professional). */
+    public static final String SWITCHER               = "tx:switcher";
+    /** The switcher enabled attribute. */
+    public static final String SWITCHER_ENABLED       = "tx:enabled";
+    /** The switcher attribute for the lowest key of the key-switch range. */
+    public static final String SWITCHER_KEY_LO        = "tx:key-lo";
+    /** The switcher attribute for the highest key of the key-switch range. */
+    public static final String SWITCHER_KEY_HI        = "tx:key-hi";
+    /** The switcher attribute for the key which needs to be the last one pressed. */
+    public static final String SWITCHER_KEY_LAST      = "tx:key-last";
+    /** The switcher attribute for the lowest key of the range of the last pressed key. */
+    public static final String SWITCHER_KEY_LO_LAST   = "tx:key-lo-last";
+    /** The switcher attribute for the highest key of the range of the last pressed key. */
+    public static final String SWITCHER_KEY_HI_LAST   = "tx:key-hi-last";
+    /** The switcher attribute for the key which is active before any key-switch was pressed. */
+    public static final String SWITCHER_KEY_DEFAULT   = "tx:key-default";
+
     /** The group sound shape tag and attribute. */
     public static final String SOUND_SHAPE            = "tx:soundshape";
     /** The group sound shape ID attribute. */

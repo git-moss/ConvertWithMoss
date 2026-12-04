@@ -7,6 +7,7 @@ package de.mossgrabers.convertwithmoss.format.ni.kontakt.type.kontakt5;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -22,6 +23,7 @@ import de.mossgrabers.convertwithmoss.core.model.IMetadata;
 import de.mossgrabers.convertwithmoss.core.model.ISampleZone;
 import de.mossgrabers.convertwithmoss.core.model.enumeration.TriggerType;
 import de.mossgrabers.convertwithmoss.file.StreamUtils;
+import de.mossgrabers.convertwithmoss.format.ni.kontakt.KeySwitchScript;
 import de.mossgrabers.convertwithmoss.format.ni.kontakt.type.AbstractKontaktFormat;
 import de.mossgrabers.convertwithmoss.format.ni.kontakt.type.KontaktIcon;
 import de.mossgrabers.convertwithmoss.format.ni.kontakt.type.kontakt2.Kontakt2Header;
@@ -64,6 +66,9 @@ public class Program
     // The fade time of a voice group in milliseconds
     private static final int            VOICE_GROUP_FADE_TIME    = 10;
     private static final int            LOOP_VERSION             = 0x60;
+    // The value of the default key-switch if there is none
+    private static final int            NO_KEY_SWITCH            = 0xFFFF;
+    private static final int            SCRIPT_VERSION           = 0x60;
     // The offset of the zone index (32 bit) and the 'selected' flag in the private zone data
     private static final int            ZONE_PRIVATE_INDEX       = ZONE_PRIVATE_DATA.length - 4;
     private static final int            ZONE_PRIVATE_SELECTED    = 20;
@@ -75,7 +80,7 @@ public class Program
     private int                         clipHighVelocity         = 127;
     private int                         clipLowKey               = 0;
     private int                         clipHighKey              = 127;
-    private int                         defaultKeySwitch         = 0xFFFF;
+    private int                         defaultKeySwitch         = NO_KEY_SWITCH;
     private long                        dfdChannelPreloadSize    = 0xF000;
     private long                        libraryID                = 0;
     private long                        fingerprint              = 0;
@@ -105,6 +110,7 @@ public class Program
     private final Map<Integer, Integer> voiceGroups              = new HashMap<> ();
     // The zones from which to take the modulation settings of the groups (one for each group)
     private final List<ISampleZone>     groupSettingZones        = new ArrayList<> ();
+    private String                      keySwitchScript          = null;
 
 
     /**
@@ -132,6 +138,18 @@ public class Program
     public String getInstrumentCredits ()
     {
         return this.instrumentCredits;
+    }
+
+
+    /**
+     * Get the key-switch which is active when the instrument is loaded ('Default Key Switch' in the
+     * instrument options).
+     *
+     * @return The MIDI note of the key-switch, -1 if not set
+     */
+    public int getDefaultKeySwitch ()
+    {
+        return this.defaultKeySwitch <= 127 ? this.defaultKeySwitch : -1;
     }
 
 
@@ -245,6 +263,7 @@ public class Program
         this.writeVoiceGroups (presetChunk);
         this.writeGroupList (presetChunk);
         this.writeZoneList (presetChunk);
+        this.writeScript (presetChunk);
 
         presetChunk.setPublicData (this.writeProgramData ());
     }
@@ -464,6 +483,52 @@ public class Program
 
 
     /**
+     * Stores the script which colors the key-switches in the first script slot of the program. The
+     * other slots are kept from the template.
+     *
+     * @param programPresetChunk The chunk which contains the script slots
+     * @throws IOException Could not write the script
+     */
+    private void writeScript (final KontaktPresetChunk programPresetChunk) throws IOException
+    {
+        if (this.keySwitchScript == null)
+            return;
+        for (final KontaktPresetChunk child: programPresetChunk.getChildren ())
+            if (child.getId () == KontaktPresetChunkID.PAR_SCRIPT)
+            {
+                child.setPublicData (createScriptSlot (this.keySwitchScript, KeySwitchScript.DESCRIPTION));
+                return;
+            }
+    }
+
+
+    /**
+     * Creates the data of a script slot.
+     *
+     * @param source The source code of the script
+     * @param description The description (title) of the script
+     * @return The data
+     * @throws IOException Could not write the data
+     */
+    private static byte [] createScriptSlot (final String source, final String description) throws IOException
+    {
+        // 2 bytes: version (0x60), 4 bytes: length of the source code (-1 if the slot is empty),
+        // the source code (ASCII), 4 bytes: ?, 3 bytes: ?, 4 bytes: length of the description,
+        // the description, 4 bytes: persistent variables (-1 if none), 4 bytes: ?
+        final ByteArrayOutputStream out = new ByteArrayOutputStream ();
+        StreamUtils.writeUnsigned16 (out, SCRIPT_VERSION, false);
+        StreamUtils.writeUnsigned32 (out, source.length (), false);
+        out.write (source.getBytes (StandardCharsets.US_ASCII));
+        out.write (new byte [7]);
+        StreamUtils.writeUnsigned32 (out, description.length (), false);
+        out.write (description.getBytes (StandardCharsets.US_ASCII));
+        StreamUtils.writeUnsigned32 (out, 0xFFFFFFFFL, false);
+        StreamUtils.writeUnsigned32 (out, 0, false);
+        return out.toByteArray ();
+    }
+
+
+    /**
      * Create the group list from the groups of the program.
      *
      * @param programPresetChunk The chunk which contains the group list
@@ -494,7 +559,7 @@ public class Program
                 // The filter is stored as an insert effect in the private data
                 final ISampleZone settingZone = this.groupSettingZones.get (i);
                 groupChunk.setPrivateData (GroupModulators.createPrivateData (GROUP_PRIVATE_DATA, settingZone));
-                groupChunk.setChildren (createGroupChildren (templateChildren, settingZone));
+                groupChunk.setChildren (createGroupChildren (templateChildren, settingZone, group.getKeySwitch ()));
             }
             else
             {
@@ -514,9 +579,10 @@ public class Program
      *
      * @param templateChildren The children of the template group
      * @param zone The zone from which to take the settings
+     * @param keySwitch The key-switch of the group, -1 if none
      * @return The children
      */
-    private static List<KontaktPresetChunk> createGroupChildren (final List<KontaktPresetChunk> templateChildren, final ISampleZone zone)
+    private static List<KontaktPresetChunk> createGroupChildren (final List<KontaktPresetChunk> templateChildren, final ISampleZone zone, final int keySwitch)
     {
         final List<KontaktPresetChunk> children = new ArrayList<> ();
         for (final KontaktPresetChunk child: templateChildren)
@@ -534,7 +600,7 @@ public class Program
                     break;
 
                 case KontaktPresetChunkID.STAR_CRIT_LIST:
-                    children.add (GroupModulators.createStartCriteria (zone));
+                    children.add (GroupModulators.createStartCriteria (zone, keySwitch));
                     break;
 
                 default:
@@ -718,6 +784,9 @@ public class Program
         this.instrumentCategory1 = Kontakt2Header.getCategory1Index (category);
         this.instrumentCategory2 = Kontakt2Header.getCategory2Index (keywords);
         this.instrumentCategory3 = Kontakt2Header.getCategory3Index (keywords);
+        // The key-switch which is active when the instrument is loaded, 0xFFFF if none
+        this.defaultKeySwitch = source.hasKeySwitches () ? source.findDefaultKeySwitch () : NO_KEY_SWITCH;
+        this.keySwitchScript = KeySwitchScript.createSource (source).orElse (null);
 
         final List<String> sampleFileNames = new ArrayList<> ();
         final List<IGroup> sourceGroups = source.getNonEmptyGroups (false);
@@ -747,7 +816,9 @@ public class Program
                 this.voiceGroups.put (Integer.valueOf (voiceGroupIdx), Integer.valueOf (1));
             }
 
-            this.groups.add (new Group (groupName, keyTracking, firstZone.isReversed (), isReleaseTrigger, voiceGroupIdx));
+            final Group group = new Group (groupName, keyTracking, firstZone.isReversed (), isReleaseTrigger, voiceGroupIdx);
+            group.setKeySwitch (sourceGroup.getKeySwitch ());
+            this.groups.add (group);
             this.groupSettingZones.add (firstZone);
 
             for (final ISampleZone sampleZone: sampleZones)

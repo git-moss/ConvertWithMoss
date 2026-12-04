@@ -132,6 +132,10 @@ public class DecentSamplerDetector extends AbstractDetector<DecentSamplerDetecto
     private final Set<String>           disabledTags         = new HashSet<> ();
     /** The exclusive groups of the sample elements of the current preset. */
     private final Map<Element, Integer> exclusiveGroups      = new HashMap<> ();
+    /** The key-switches of the current preset. */
+    private DecentSamplerKeySwitches    keySwitches          = null;
+    /** The key-switch whose groups are enabled when the current preset is loaded. */
+    private int                         defaultKeySwitch     = -1;
 
 
     /**
@@ -406,6 +410,11 @@ public class DecentSamplerDetector extends AbstractDetector<DecentSamplerDetecto
         this.currentGroupsElement = groupsElement;
         this.checkAttributes (DecentSamplerTag.GROUPS, groupsElement.getAttributes (), DecentSamplerTag.getAttributes (DecentSamplerTag.GROUPS));
 
+        // The key-switches must be read before the user interface controls disable the groups of
+        // the other articulations
+        this.keySwitches = DecentSamplerKeySwitches.read (topElement);
+        this.defaultKeySwitch = -1;
+
         // DecentSampler sends the values of the user interface controls to the parameters which
         // they are bound to when a preset is loaded, which is the sound to convert
         DecentSamplerUiState.apply (topElement, this.unsupportedPlayback);
@@ -446,6 +455,9 @@ public class DecentSamplerDetector extends AbstractDetector<DecentSamplerDetecto
         parseEffects (topElement, multisampleSource);
         if (polyphony > 0)
             multisampleSource.setPolyphony (polyphony);
+        multisampleSource.setDefaultKeySwitch (this.defaultKeySwitch);
+        for (final Map.Entry<Integer, String> name: this.keySwitches.getNames ().entrySet ())
+            multisampleSource.setKeySwitchName (name.getKey ().intValue (), name.getValue ());
         return Collections.singletonList (multisampleSource);
     }
 
@@ -658,7 +670,20 @@ public class DecentSamplerDetector extends AbstractDetector<DecentSamplerDetecto
     {
         if (this.settingsConfiguration.isMultisamplePerGroup ())
             return false;
-        return DecentSamplerUiState.isFalse (groupElement.getAttribute (DecentSamplerTag.GROUP_ENABLED)) || this.hasDisabledTag (groupsElement) || this.hasDisabledTag (groupElement);
+        return !this.isGroupEnabled (groupsElement, groupElement);
+    }
+
+
+    /**
+     * Test if a group is enabled when the preset is loaded, either by itself or by its tags.
+     *
+     * @param groupsElement The groups element
+     * @param groupElement The group element
+     * @return True if the group is enabled
+     */
+    private boolean isGroupEnabled (final Element groupsElement, final Element groupElement)
+    {
+        return !DecentSamplerUiState.isFalse (groupElement.getAttribute (DecentSamplerTag.GROUP_ENABLED)) && !this.hasDisabledTag (groupsElement) && !this.hasDisabledTag (groupElement);
     }
 
 
@@ -796,7 +821,7 @@ public class DecentSamplerDetector extends AbstractDetector<DecentSamplerDetecto
 
         // The modulation wheel bindings of the oscillator depths are converted
         final Element midiElement = XMLUtils.getChildElementByName (topElement, DecentSamplerTag.MIDI);
-        if (midiElement != null && midiElement.getElementsByTagName (DecentSamplerTag.BINDING).getLength () > getModWheelLfoBindings (topElement).size ())
+        if (midiElement != null && midiElement.getElementsByTagName (DecentSamplerTag.BINDING).getLength () > getModWheelLfoBindings (topElement).size () + this.keySwitches.getBindingCount ())
             this.unsupportedPlayback.add (Functions.getMessage ("IDS_DS_FEATURE_MIDI"));
         final Element busesElement = XMLUtils.getChildElementByName (topElement, DecentSamplerTag.BUSES);
         if (busesElement != null && busesElement.getElementsByTagName (DecentSamplerTag.EFFECTS_EFFECT).getLength () > 0)
@@ -912,13 +937,21 @@ public class DecentSamplerDetector extends AbstractDetector<DecentSamplerDetecto
 
             this.checkAttributes (DecentSamplerTag.GROUP, groupElement.getAttributes (), DecentSamplerTag.getAttributes (DecentSamplerTag.GROUP));
 
-            // Since we cannot support enabling deactivated groups in any way, simply skip them
-            if (this.isGroupSkipped (groupElements, groupElement))
-                continue;
+            // Groups of a key-switch are disabled until their key-switch is played. All other
+            // deactivated groups cannot be enabled in any way, therefore they are skipped
+            final int keySwitch = this.keySwitches.getKeySwitch (groupElement);
+            if (keySwitch < 0)
+            {
+                if (this.isGroupSkipped (groupElements, groupElement))
+                    continue;
+            }
+            else if (this.defaultKeySwitch < 0 && this.isGroupEnabled (groupElements, groupElement))
+                this.defaultKeySwitch = keySwitch;
 
             final String k = groupElement.getAttribute (DecentSamplerTag.GROUP_NAME);
             final String groupName = k == null || k.isBlank () ? "Group " + groupCounter : k;
             final IGroup group = new DefaultGroup (groupName);
+            group.setKeySwitch (keySwitch);
 
             final double groupVolumeOffset = parseVolume (groupElement, groupElement.hasAttribute (DecentSamplerTag.GROUP_VOLUME) ? DecentSamplerTag.GROUP_VOLUME : DecentSamplerTag.VOLUME) + parseGainEffects (groupElement);
             final double groupPanningOffset = XMLUtils.getDoubleAttribute (groupElement, DecentSamplerTag.GROUP_PAN, 0) / 100.0;

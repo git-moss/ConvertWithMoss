@@ -269,46 +269,68 @@ final class GroupModulators
 
 
     /**
-     * Creates the start criteria of a group. Only round-robin and random are supported.
+     * Creates the start criteria of a group. Only key-switches ('start on key'), round-robin and
+     * random are supported.
      *
      * @param zone The zone from which to take the play logic
+     * @param keySwitch The key-switch of the group, -1 if none
      * @return The start criteria list chunk
      */
-    static KontaktPresetChunk createStartCriteria (final ISampleZone zone)
+    static KontaktPresetChunk createStartCriteria (final ISampleZone zone, final int keySwitch)
     {
-        final int mode;
-        int cycleClass = 0;
+        // A key-switch is a 'start on key' criteria, which is combined ('and') with the cycle
+        final List<int []> criteria = new ArrayList<> ();
+        if (keySwitch >= 0)
+            criteria.add (new int []
+            {
+                Group.START_MODE_ON_KEY,
+                keySwitch,
+                0
+            });
         switch (zone.getPlayLogic ())
         {
             case ROUND_ROBIN:
-                mode = Group.START_MODE_CYCLE_ROUND_ROBIN;
                 // The cycle class is the zero based position in the round-robin cycle, the model
                 // starts with 1
-                cycleClass = Math.max (0, zone.getSequencePosition () - 1);
+                criteria.add (new int []
+                {
+                    Group.START_MODE_CYCLE_ROUND_ROBIN,
+                    START_CRITERIA_KEY,
+                    Math.max (0, zone.getSequencePosition () - 1)
+                });
                 break;
             case RANDOM:
-                mode = Group.START_MODE_CYCLE_RANDOM;
+                criteria.add (new int []
+                {
+                    Group.START_MODE_CYCLE_RANDOM,
+                    START_CRITERIA_KEY,
+                    0
+                });
                 break;
             default:
-                return createChunk (KontaktPresetChunkID.STAR_CRIT_LIST, new byte [1]);
+                break;
         }
 
-        // 1 entry: unknown byte, version, mode, next criteria, key range, controller and value,
-        // cycle class, unknown, 2 slice indices, unknown byte
-        final byte [] data = new byte [1 + Group.START_CRITERIA_SIZE];
-        data[0] = 1;
-        int pos = 2;
-        pos = writeUnsigned16 (data, pos, START_CRITERIA_VERSION);
-        pos = writeUnsigned32 (data, pos, mode);
-        pos = writeUnsigned32 (data, pos, 0);
-        pos = writeUnsigned16 (data, pos, START_CRITERIA_KEY);
-        pos = writeUnsigned16 (data, pos, START_CRITERIA_KEY);
-        pos = writeUnsigned32 (data, pos, START_CRITERIA_CC);
-        pos = writeUnsigned16 (data, pos, START_CRITERIA_CC_VALUE);
-        pos = writeUnsigned16 (data, pos, cycleClass);
-        pos = writeUnsigned16 (data, pos, 0);
-        pos = writeUnsigned32 (data, pos, 0xFFFFFFFFL);
-        writeUnsigned32 (data, pos, 0xFFFFFFFFL);
+        // Number of entries, each: unknown byte, version, mode, next criteria (0 = and), key
+        // range, controller and value, cycle class, unknown, 2 slice indices, unknown byte
+        final byte [] data = new byte [1 + criteria.size () * Group.START_CRITERIA_SIZE];
+        data[0] = (byte) criteria.size ();
+        for (int i = 0; i < criteria.size (); i++)
+        {
+            final int [] criterion = criteria.get (i);
+            int pos = 2 + i * Group.START_CRITERIA_SIZE;
+            pos = writeUnsigned16 (data, pos, START_CRITERIA_VERSION);
+            pos = writeUnsigned32 (data, pos, criterion[0]);
+            pos = writeUnsigned32 (data, pos, 0);
+            pos = writeUnsigned16 (data, pos, criterion[1]);
+            pos = writeUnsigned16 (data, pos, criterion[1]);
+            pos = writeUnsigned32 (data, pos, START_CRITERIA_CC);
+            pos = writeUnsigned16 (data, pos, START_CRITERIA_CC_VALUE);
+            pos = writeUnsigned16 (data, pos, criterion[2]);
+            pos = writeUnsigned16 (data, pos, 0);
+            pos = writeUnsigned32 (data, pos, 0xFFFFFFFFL);
+            writeUnsigned32 (data, pos, 0xFFFFFFFFL);
+        }
         return createChunk (KontaktPresetChunkID.STAR_CRIT_LIST, data);
     }
 

@@ -48,6 +48,15 @@ public class KontaktCreator extends AbstractWavCreator<KontaktCreatorUI>
 
     /** {@inheritDoc} */
     @Override
+    public boolean supportsKeySwitches ()
+    {
+        // Key-switches are written as the group start option 'start on key'
+        return true;
+    }
+
+
+    /** {@inheritDoc} */
+    @Override
     public boolean supportsPresetLibraries ()
     {
         return true;

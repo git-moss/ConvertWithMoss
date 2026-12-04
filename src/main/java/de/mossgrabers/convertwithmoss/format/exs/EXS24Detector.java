@@ -225,6 +225,9 @@ public class EXS24Detector extends AbstractDetector<MetadataWithSearchHeightSett
                 newGroup.setName (exs24Group.name.replace ((char) 0, ' '));
                 if (exs24Group.releaseTrigger)
                     newGroup.setTrigger (TriggerType.RELEASE);
+                // 'Select Group by Note' is a latched key-switch
+                if (exs24Group.enableByNote)
+                    newGroup.setKeySwitch (exs24Group.enableByNoteValue);
 
                 // Note: these values are additionally flattened into each zone of the group, see
                 // limitByGroupAttributes. The group volume is already stored in dB (-96 to +24).

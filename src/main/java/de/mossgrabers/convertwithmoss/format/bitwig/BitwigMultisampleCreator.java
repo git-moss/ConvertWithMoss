@@ -7,7 +7,10 @@ package de.mossgrabers.convertwithmoss.format.bitwig;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.zip.ZipOutputStream;
 
@@ -27,6 +30,7 @@ import de.mossgrabers.convertwithmoss.core.model.enumeration.LoopType;
 import de.mossgrabers.convertwithmoss.core.model.enumeration.PlayLogic;
 import de.mossgrabers.convertwithmoss.core.model.enumeration.TriggerType;
 import de.mossgrabers.convertwithmoss.core.settings.WavChunkSettingsUI;
+import de.mossgrabers.convertwithmoss.core.utils.NoteParser;
 import de.mossgrabers.tools.XMLUtils;
 
 
@@ -46,6 +50,14 @@ public class BitwigMultisampleCreator extends AbstractWavCreator<WavChunkSetting
     public BitwigMultisampleCreator (final INotifier notifier)
     {
         super ("Bitwig Multisample", "Bitwig", notifier, new WavChunkSettingsUI ("Bitwig"));
+    }
+
+
+    /** {@inheritDoc} */
+    @Override
+    public boolean supportsKeySwitches ()
+    {
+        return true;
     }
 
 
@@ -111,20 +123,63 @@ public class BitwigMultisampleCreator extends AbstractWavCreator<WavChunkSetting
             }
         }
 
+        final Map<Integer, int []> keySwitchRanges = this.calculateKeySwitchRanges (multisampleSource);
+
         int index = 0;
         for (final IGroup group: groups)
         {
             final String name = group.getName ();
             final int idx = name == null || name.isBlank () ? -1 : index;
+            final int [] selectRange = keySwitchRanges.get (Integer.valueOf (group.getKeySwitch ()));
 
             for (final ISampleZone zone: group.getSampleZones ())
                 if (zone.getTrigger () != TriggerType.RELEASE)
-                    createSample (document, multisampleElement, idx, zone);
+                    createSample (document, multisampleElement, idx, zone, selectRange);
 
             index++;
         }
 
         return this.createXMLString (document);
+    }
+
+
+    /**
+     * Calculate the select range of each key-switch. Bitwig Sampler has no key-switches, therefore
+     * each key-switch (articulation) gets its own slice of the 0-127 select range and the
+     * articulation is chosen with the Select parameter of the Sampler. Since the position of the
+     * Select parameter is not stored in the multi-sample, the default key-switch gets the first
+     * slice, which is heard with the Select parameter at its minimum. The other key-switches
+     * follow in ascending order.
+     *
+     * @param multisampleSource The multi-sample
+     * @return The select range (low, high) of each key-switch, empty if there are less than 2
+     *         key-switches
+     */
+    private Map<Integer, int []> calculateKeySwitchRanges (final IMultisampleSource multisampleSource)
+    {
+        final Map<Integer, int []> keySwitchRanges = new HashMap<> ();
+        final List<Integer> keySwitches = new ArrayList<> (multisampleSource.getKeySwitches ());
+        final int count = keySwitches.size ();
+        if (count < 2)
+            return keySwitchRanges;
+
+        final Integer defaultKeySwitch = Integer.valueOf (multisampleSource.findDefaultKeySwitch ());
+        keySwitches.remove (defaultKeySwitch);
+        keySwitches.add (0, defaultKeySwitch);
+
+        for (int i = 0; i < count; i++)
+        {
+            final Integer keySwitch = keySwitches.get (i);
+            final int low = i * 128 / count;
+            final int high = (i + 1) * 128 / count - 1;
+            keySwitchRanges.put (keySwitch, new int []
+            {
+                low,
+                high
+            });
+            this.notifier.log ("IDS_NOTIFY_KEYSWITCH_SELECT_RANGE", NoteParser.formatNoteSharps (keySwitch.intValue ()), multisampleSource.getKeySwitchName (keySwitch.intValue ()), Integer.toString (low), Integer.toString (high));
+        }
+        return keySwitchRanges;
     }
 
 
@@ -135,8 +190,10 @@ public class BitwigMultisampleCreator extends AbstractWavCreator<WavChunkSetting
      * @param multisampleElement The element where to add the sample information
      * @param groupIndex The index of the group to which this sample belongs
      * @param zone Where to get the sample zone info from
+     * @param selectRange The select range (low, high) of the key-switch of the group, null to use
+     *            the full range
      */
-    private static void createSample (final Document document, final Element multisampleElement, final int groupIndex, final ISampleZone zone)
+    private static void createSample (final Document document, final Element multisampleElement, final int groupIndex, final ISampleZone zone, final int [] selectRange)
     {
         // -----------------------------------------------------------
         // Sample element and attributes
@@ -180,6 +237,18 @@ public class BitwigMultisampleCreator extends AbstractWavCreator<WavChunkSetting
         XMLUtils.setIntegerAttribute (velocityElement, "low-fade", limitToDefault (zone.getVelocityCrossfadeLow (), 0));
         XMLUtils.setIntegerAttribute (velocityElement, "high", limitToDefault (zone.getVelocityHigh (), 127));
         XMLUtils.setIntegerAttribute (velocityElement, "high-fade", limitToDefault (zone.getVelocityCrossfadeHigh (), 0));
+
+        // -----------------------------------------------------------
+        // Select element and attributes
+
+        if (selectRange != null)
+        {
+            final Element selectElement = XMLUtils.addElement (document, sampleElement, "select");
+            XMLUtils.setIntegerAttribute (selectElement, "low", selectRange[0]);
+            XMLUtils.setIntegerAttribute (selectElement, "low-fade", 0);
+            XMLUtils.setIntegerAttribute (selectElement, "high", selectRange[1]);
+            XMLUtils.setIntegerAttribute (selectElement, "high-fade", 0);
+        }
 
         // -----------------------------------------------------------
         // Loops

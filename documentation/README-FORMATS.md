@@ -174,6 +174,8 @@ ADV files and their samples need to be placed in the Ableton user library in the
 
 Round-robin is supported in both representations: the native round-robin flag of Live 12 and the classic Sampler way of spreading the cycles across the sample-select (selector) ranges of otherwise identical zones. When writing, the selector representation is used whenever the native flag is not available (Ableton 11) or does not apply (only some of the groups alternate); at the default selector position only the first cycle is heard and the other cycles can be reached by modulating the sample selector.
 
+Sampler has no key-switches. When writing, each key-switch (articulation) gets its own slice of the selector range in ascending order of the key-switches (e.g. 0-41, 42-84 and 85-127 for 3 key-switches) and the articulation is chosen with the Sample Selector, which is set to the slice of the default articulation. Round-robin cycles which are stored as selector ranges are split further inside of the slice of their articulation. The log lists the range of each articulation. When reading, selector ranges are only interpreted as round-robin cycles.
+
 ### Destination Options
 
 * Option to set the *Ableton Version*. Setting it to *12* will add additional Round-Robin information (but cannot be loaded in Ableton 11).
@@ -297,6 +299,8 @@ It supports multiple groups, key and velocity crossfades as well as several meta
 
 The parser supports all information from the format except the group color and select parameters 1 to 3, which are not mappable.
 
+The format has no key-switches. When writing, each key-switch (articulation) gets its own slice of the select range (`<select>`) and the articulation is chosen with the Select parameter of the Sampler, which can be controlled directly, automated or modulated. Since the position of the Select parameter is not stored in the file, the default articulation gets the first slice and is heard with the Select parameter at its minimum; the others follow in ascending order of their key-switches. The log lists the range of each articulation. When reading, the select range is ignored.
+
 This converter supports (split) stereo uncompressed and IEEE float 32 bit formats for the WAV files.
 
 ## Casio FZ-1/FZ-10M/FZ-20M
@@ -320,6 +324,8 @@ The output formats use a XML format and keep the samples separate. There followi
 
 The two LFOs are converted from and to the entries of the modulation table which route them to the pitch (vibrato), the volume (tremolo) and the filter frequency, incl. the modulation wheel as the via source of such an entry, which scales the modulation between the amount and the via amount. The wave form, rate, fade-in, start position, key sync and amplitude of the LFOs are converted; a tempo synchronized rate is read as the rate in Hertz, the wave form Exponent as a triangle.
 
+Key-switches are read and written as group switchers (`<switcher>`, TX16Wx Professional only). A group with a key-switch plays if its key was the last one pressed in the key-switch range (the 'last' condition). When writing, the key-switch range covers all key-switches and the default key is set in every switcher. When reading, a range of 'last' keys uses its lowest key; all other conditions of a switcher (down, up, previous, random, BPM, sequence, modulation source) are ignored and logged.
+
 ### Destination Options
 
 * [Sample File Format](#sample-file-format): WAV, AIFF or FLAC.
@@ -334,6 +340,8 @@ A dspreset file contains a single preset and the description of the multi-sample
 There are no metadata fields (category, creator, etc.) specified in the format. Therefore, information is stored and retrieved from Broadcast Audio Extension chunks in the WAV files. If no such chunks are present an [automatic detection](#automatic-metadata-detection) is applied.
 
 A pitch LFO (vibrato) is converted as an `<lfo>` bound to the group tuning, carrying its rate (in Hertz), depth and delay. The oscillator's fade-in has no equivalent and is dropped, and the waveform is mapped to the nearest of sine, square and saw. A volume LFO (tremolo) is converted as an `<lfo>` bound to the group volume in the same way; since the volume parameter is linear, the depth in decibels is translated into the linear swing whose lowest point lies that many decibels below full volume.
+
+Key-switches are read and written. DecentSampler has no dedicated key-switch setting, a key-switch is a MIDI note (`<note>` in the `<midi>` section) whose bindings enable the groups of an articulation and disable the groups of the others. When reading, notes whose bindings all switch groups on or off (by their index or tags) with a fixed value are recognized as key-switches, the names are taken from the options of a menu which switch the same groups and the default is the key-switch whose groups are enabled when the preset is loaded. A group which is enabled by several key-switches always plays. When writing, a note is created for each key-switch, only the groups of the default key-switch are enabled and the keys of the key-switches are colored on the keyboard, each with a different color (unless the template already colors the keyboard). Since coloring disables the highlighting of the playable keys, they are colored as well.
 
 ### Source Options
 
@@ -773,6 +781,8 @@ The format only stores absolute paths to the sample files. Therefore, the easies
 
 Logic can store all samples of an instrument in one consolidated audio file in which every zone plays its own section of the recording. Such an instrument is converted the way it is authored - the one sample file with the play range of each zone - so the result contains that single large sample and not one file per zone.
 
+Key-switches are read and written with the group setting 'Select Group by: Note'. A group can only be selected by one condition, therefore a group with a key-switch cannot be part of a round robin cycle as well: only the first group of each such cycle is written and a warning is logged.
+
 ## Native Instruments Kontakt
 
 Kontakt is a sampler from Native Instruments which uses a plethora of file formats which all are sadly proprietary and therefore no documentation is publicly available. Nevertheless, several people analyzed the format and by now sufficient information is available to provide the support as the source.
@@ -798,6 +808,8 @@ Encrypted files are not supported. If a multi contains at least one instrument o
 If selected as a destination, a NKI file is written and all samples are placed in a sub-folder with the same name.
 
 If selected as a source and 'Performance' is selected as the destination type, only NKM files are used as sources.
+
+Key-switches are read and written in all formats: a group with the start option 'Start on Key' plays after one of the keys of its range was played until another key-switch is played. When reading, the lowest key of the range becomes the key-switch. The instrument option 'Key Switch Default Key' (not available in Kontakt 1) sets the key-switch which is active when the instrument is loaded. When writing, round-robin groups get the 'Start on Key' and the cycle start options combined with 'and'. In the Kontakt 2 and 5+ formats, a script is added to the first script slot which colors the keys of the key-switches on the keyboard, each one with a different color (the script command requires a Kontakt version which supports `set_key_color`). Kontakt 1 does not support scripts.
 
 ### Destination Options
 

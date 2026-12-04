@@ -295,6 +295,17 @@ public class GigDetector extends AbstractDetector<MetadataSettingsUI>
         final Optional<GigSample> sample = gigFile.getSample (sampleIndex);
         if (sample.isEmpty ())
             return true;
+        // Some libraries use an empty sample (e.g. 'zero mono') for unused zones, e.g. of
+        // key-switches without an articulation. Most samplers cannot load such a sample
+        try
+        {
+            if (sample.get ().getNumberOfFrames () == 0)
+                return false;
+        }
+        catch (final IOException _)
+        {
+            return true;
+        }
 
         int velocityLow = 0;
         int velocityHigh = 127;

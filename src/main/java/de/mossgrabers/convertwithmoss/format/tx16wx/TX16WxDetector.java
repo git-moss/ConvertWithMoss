@@ -18,6 +18,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -52,7 +54,6 @@ import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultGroup;
 import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultSampleLoop;
 import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultSampleZone;
 import de.mossgrabers.convertwithmoss.core.settings.MetadataWithSearchHeightSettingsUI;
-import de.mossgrabers.convertwithmoss.core.utils.NoteParser;
 import de.mossgrabers.convertwithmoss.file.StreamUtils;
 import de.mossgrabers.tools.FileUtils;
 import de.mossgrabers.tools.XMLUtils;
@@ -76,6 +77,36 @@ public class TX16WxDetector extends AbstractDetector<MetadataWithSearchHeightSet
     private static final Map<String, LoopType>   LOOP_MODES            = new HashMap<> ();
     private static final Map<String, FilterType> FILTER_TYPES          = new HashMap<> ();
     private static final Map<String, Integer>    FILTER_POLES          = new HashMap<> ();
+
+    /** The conditions of a group switcher which are not supported. */
+    private static final String []               UNSUPPORTED_SWITCHES  =
+    {
+        "tx:source",
+        "tx:rand-lo",
+        "tx:rand-hi",
+        "tx:bpm-lo",
+        "tx:bpm-hi",
+        "tx:seq-length",
+        "tx:seq-pos",
+        "tx:key-up",
+        "tx:key-down",
+        "tx:key-prev"
+    };
+
+    /** TX16Wx uses the canonical MIDI octave names: C-1 is MIDI note 0, middle C (60) is C4. */
+    private static final Pattern                 NOTE_NAME_PATTERN     = Pattern.compile ("([A-G])([#B]?)(-?\\d{1,2})");
+    /** The semi-tone offsets of the note names A to G. */
+    private static final int []                  NOTE_OFFSETS          =
+    {
+        9,
+        11,
+        0,
+        2,
+        4,
+        5,
+        7
+    };
+
     static
     {
         LOOP_MODES.put ("Forward", LoopType.FORWARDS);
@@ -282,6 +313,7 @@ public class TX16WxDetector extends AbstractDetector<MetadataWithSearchHeightSet
             name = FileUtils.getNameWithoutType (sourceFile);
 
         final IMultisampleSource multisampleSource = this.createMultisampleSource (sourceFile, name, groups);
+        multisampleSource.setDefaultKeySwitch (getDefaultKeySwitch (topElement));
         final String category = topElement.getAttribute (TX16WxTag.PROGRAM_ICON);
         if (category != null && !category.isBlank ())
             multisampleSource.getMetadata ().setCategory (category);
@@ -441,6 +473,10 @@ public class TX16WxDetector extends AbstractDetector<MetadataWithSearchHeightSet
             group.setTrigger (TriggerType.RELEASE);
         // A one-shot ignores a note-off and always plays the sample to its end
         final boolean isOneShot = "Oneshot".equals (playMode);
+
+        final Element switcherElement = getSwitcher (groupElement);
+        if (switcherElement != null)
+            group.setKeySwitch (this.parseKeySwitch (group, switcherElement));
 
         Optional<IFilter> filter = Optional.empty ();
         Optional<IEnvelopeModulator> pitchModulator = Optional.empty ();
@@ -940,6 +976,68 @@ public class TX16WxDetector extends AbstractDetector<MetadataWithSearchHeightSet
 
 
     /**
+     * Get the enabled switcher of a group (TX16Wx Professional).
+     *
+     * @param groupElement The XML group element
+     * @return The switcher element or null if the group has none or it is disabled
+     */
+    private static Element getSwitcher (final Element groupElement)
+    {
+        final Element switcherElement = XMLUtils.getChildElementByName (groupElement, TX16WxTag.SWITCHER);
+        if (switcherElement == null || "false".equals (switcherElement.getAttribute (TX16WxTag.SWITCHER_ENABLED)))
+            return null;
+        return switcherElement;
+    }
+
+
+    /**
+     * Parse the key-switch of a group from its switcher. Only the 'last' condition is supported
+     * which is a latched key-switch: the group plays if the last key pressed in the key-switch
+     * range (key lo/hi) is the 'last' key. If a range of 'last' keys is set, only its lowest key
+     * is used. All other conditions are ignored.
+     *
+     * @param group The group
+     * @param switcherElement The XML switcher element
+     * @return The MIDI note of the key-switch or -1 if there is none
+     */
+    private int parseKeySwitch (final IGroup group, final Element switcherElement)
+    {
+        final List<String> unsupported = new ArrayList<> ();
+        for (final String attributeName: UNSUPPORTED_SWITCHES)
+            if (switcherElement.hasAttribute (attributeName))
+                unsupported.add (attributeName.substring (3));
+        if (!unsupported.isEmpty ())
+            this.notifier.log ("IDS_TX16WX_UNSUPPORTED_SWITCH", group.getName (), String.join (", ", unsupported));
+
+        final int keyLowLast = getNoteAttribute (switcherElement, TX16WxTag.SWITCHER_KEY_LO_LAST);
+        return keyLowLast >= 0 ? keyLowLast : getNoteAttribute (switcherElement, TX16WxTag.SWITCHER_KEY_LAST);
+    }
+
+
+    /**
+     * Get the key-switch which is active before any key-switch was pressed. It is set in the
+     * switchers of the groups.
+     *
+     * @param programElement The XML program element
+     * @return The MIDI note of the default key-switch or -1 if not set
+     */
+    private static int getDefaultKeySwitch (final Element programElement)
+    {
+        for (final Element groupElement: XMLUtils.getChildElementsByName (programElement, TX16WxTag.GROUP, false))
+        {
+            final Element switcherElement = getSwitcher (groupElement);
+            if (switcherElement != null)
+            {
+                final int defaultKeySwitch = getNoteAttribute (switcherElement, TX16WxTag.SWITCHER_KEY_DEFAULT);
+                if (defaultKeySwitch >= 0)
+                    return defaultKeySwitch;
+            }
+        }
+        return -1;
+    }
+
+
+    /**
      * Get the value of a note element. The value can be either an integer MIDI note or a text like
      * C#5.
      *
@@ -952,10 +1050,46 @@ public class TX16WxDetector extends AbstractDetector<MetadataWithSearchHeightSet
         for (final String attributeName: attributeNames)
         {
             final String attribute = element.getAttribute (attributeName);
-            if (attribute != null)
-                return NoteParser.parseNote (attribute);
+            if (attribute != null && !attribute.isBlank ())
+                return parseNote (attribute.trim ());
         }
         return -1;
+    }
+
+
+    /**
+     * Parse a note which is either an integer MIDI note or a note name with the canonical MIDI
+     * octave (C-1 = 0, C4 = 60, G9 = 127), which is used by TX16Wx independently from the octave
+     * display setting.
+     *
+     * @param value The text of the note
+     * @return The MIDI note or -1 if it is not a valid note
+     */
+    private static int parseNote (final String value)
+    {
+        int note;
+        final Matcher matcher = NOTE_NAME_PATTERN.matcher (value.toUpperCase (Locale.US));
+        if (matcher.matches ())
+        {
+            note = NOTE_OFFSETS[matcher.group (1).charAt (0) - 'A'] + (Integer.parseInt (matcher.group (3)) + 1) * 12;
+            final String accidental = matcher.group (2);
+            if ("#".equals (accidental))
+                note++;
+            else if ("B".equals (accidental))
+                note--;
+        }
+        else
+        {
+            try
+            {
+                note = Integer.parseInt (value);
+            }
+            catch (final NumberFormatException ex)
+            {
+                return -1;
+            }
+        }
+        return note < 0 || note > 127 ? -1 : note;
     }
 
 
