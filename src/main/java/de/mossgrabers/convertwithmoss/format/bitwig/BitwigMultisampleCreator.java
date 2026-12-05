@@ -42,6 +42,10 @@ import de.mossgrabers.tools.XMLUtils;
  */
 public class BitwigMultisampleCreator extends AbstractWavCreator<WavChunkSettingsUI>
 {
+    private static final String TAG_LOW_FADE  = "low-fade";
+    private static final String TAG_HIGH_FADE = "high-fade";
+
+
     /**
      * Constructor.
      *
@@ -148,8 +152,8 @@ public class BitwigMultisampleCreator extends AbstractWavCreator<WavChunkSetting
      * each key-switch (articulation) gets its own slice of the 0-127 select range and the
      * articulation is chosen with the Select parameter of the Sampler. Since the position of the
      * Select parameter is not stored in the multi-sample, the default key-switch gets the first
-     * slice, which is heard with the Select parameter at its minimum. The other key-switches
-     * follow in ascending order.
+     * slice, which is heard with the Select parameter at its minimum. The other key-switches follow
+     * in ascending order.
      *
      * @param multisampleSource The multi-sample
      * @return The select range (low, high) of each key-switch, empty if there are less than 2
@@ -220,10 +224,10 @@ public class BitwigMultisampleCreator extends AbstractWavCreator<WavChunkSetting
         final Element keyElement = XMLUtils.addElement (document, sampleElement, "key");
         final int keyLow = limitToDefault (zone.getKeyLow (), 0);
         XMLUtils.setIntegerAttribute (keyElement, "low", keyLow);
-        XMLUtils.setIntegerAttribute (keyElement, "low-fade", limitToDefault (zone.getNoteCrossfadeLow (), 0));
+        XMLUtils.setIntegerAttribute (keyElement, TAG_LOW_FADE, limitToDefault (zone.getNoteCrossfadeLow (), 0));
         XMLUtils.setIntegerAttribute (keyElement, "root", limitToDefault (zone.getKeyRoot (), keyLow));
         XMLUtils.setIntegerAttribute (keyElement, "high", limitToDefault (zone.getKeyHigh (), 127));
-        XMLUtils.setIntegerAttribute (keyElement, "high-fade", limitToDefault (zone.getNoteCrossfadeHigh (), 0));
+        XMLUtils.setIntegerAttribute (keyElement, TAG_HIGH_FADE, limitToDefault (zone.getNoteCrossfadeHigh (), 0));
         XMLUtils.setDoubleAttribute (keyElement, "track", zone.getKeyTracking (), 4);
         final double tune = zone.getTuning ();
         if (tune != 0)
@@ -234,9 +238,9 @@ public class BitwigMultisampleCreator extends AbstractWavCreator<WavChunkSetting
 
         final Element velocityElement = XMLUtils.addElement (document, sampleElement, "velocity");
         XMLUtils.setIntegerAttribute (velocityElement, "low", limitToDefault (zone.getVelocityLow (), 1));
-        XMLUtils.setIntegerAttribute (velocityElement, "low-fade", limitToDefault (zone.getVelocityCrossfadeLow (), 0));
+        XMLUtils.setIntegerAttribute (velocityElement, TAG_LOW_FADE, limitToDefault (zone.getVelocityCrossfadeLow (), 0));
         XMLUtils.setIntegerAttribute (velocityElement, "high", limitToDefault (zone.getVelocityHigh (), 127));
-        XMLUtils.setIntegerAttribute (velocityElement, "high-fade", limitToDefault (zone.getVelocityCrossfadeHigh (), 0));
+        XMLUtils.setIntegerAttribute (velocityElement, TAG_HIGH_FADE, limitToDefault (zone.getVelocityCrossfadeHigh (), 0));
 
         // -----------------------------------------------------------
         // Select element and attributes
@@ -245,9 +249,9 @@ public class BitwigMultisampleCreator extends AbstractWavCreator<WavChunkSetting
         {
             final Element selectElement = XMLUtils.addElement (document, sampleElement, "select");
             XMLUtils.setIntegerAttribute (selectElement, "low", selectRange[0]);
-            XMLUtils.setIntegerAttribute (selectElement, "low-fade", 0);
+            XMLUtils.setIntegerAttribute (selectElement, TAG_LOW_FADE, 0);
             XMLUtils.setIntegerAttribute (selectElement, "high", selectRange[1]);
-            XMLUtils.setIntegerAttribute (selectElement, "high-fade", 0);
+            XMLUtils.setIntegerAttribute (selectElement, TAG_HIGH_FADE, 0);
         }
 
         // -----------------------------------------------------------

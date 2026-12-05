@@ -51,7 +51,9 @@ public class SfzOpcode
     public static final String SW_HI_KEY             = "sw_hikey";
     /** SFZ v1. The region plays if this was the last key-switch played in the range. */
     public static final String SW_LAST               = "sw_last";
-    /** SFZ v2. The region plays if the last key-switch is in the range of sw_lolast and sw_hilast. */
+    /**
+     * SFZ v2. The region plays if the last key-switch is in the range of sw_lolast and sw_hilast.
+     */
     public static final String SW_LO_LAST            = "sw_lolast";
     /** SFZ v2. The upper end of the key-switch range of sw_lolast. */
     public static final String SW_HI_LAST            = "sw_hilast";

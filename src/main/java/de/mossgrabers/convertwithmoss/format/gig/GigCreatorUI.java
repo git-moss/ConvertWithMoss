@@ -68,7 +68,7 @@ public class GigCreatorUI implements ICoreTaskSettings
     @Override
     public boolean checkSettingsUI (final INotifier notifier)
     {
-        this.version = Math.clamp (this.versionBox.getSelectionModel ().getSelectedIndex () + 1, 1, 3);
+        this.version = Math.clamp (this.versionBox.getSelectionModel ().getSelectedIndex () + 1L, 1, 3);
         return true;
     }
 

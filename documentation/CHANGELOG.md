@@ -1,6 +1,6 @@
 # Changes
 
-## 22.0.0 (work-in-progress)
+## 22.0.0
 
 * New: Added support for Native Instruments Battery kits (NI Battery). Reading: Battery 1 (*.kit), Battery 2 (*.kt2, not tested), Battery 3 (*.kt3) and Battery 4 (*.nbkt incl. monoliths); each cell becomes a group incl. its active envelopes and the velocity to volume modulation. Writing: Battery 4 kits (*.nbkt) or Battery 1 kits (*.kit) which can be opened with Battery 1 to 3.
 * New: The source and destination path fields complete folders while typing: the rest of the first matching folder is shown dimmed behind the cursor and taken over with Cursor Right. Cursor Right on a complete folder appends its first sub-folder, Cursor Up/Down step to the previous/next folder. In single file mode, files are offered as well. The path history is still available in the drop-down list (Alt+Down).

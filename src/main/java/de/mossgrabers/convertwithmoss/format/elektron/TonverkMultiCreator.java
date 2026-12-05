@@ -127,7 +127,7 @@ public class TonverkMultiCreator extends AbstractWavCreator<TonverkMultiCreatorU
 
         // Create the preset file - must be done after the samples were written since trimming
         // does update the zone/loop positions!
-        final TonverkMultiFile elektronMulti = createPreset (multisampleSource, this.getSampleFileEnding ());
+        final TonverkMultiFile elektronMulti = this.createPreset (multisampleSource, this.getSampleFileEnding ());
         final String presetFile = presetName + ".elmulti";
         this.notifier.log ("IDS_NOTIFY_STORING", presetFile);
         elektronMulti.write (new File (presetFolder, presetFile).toPath ());

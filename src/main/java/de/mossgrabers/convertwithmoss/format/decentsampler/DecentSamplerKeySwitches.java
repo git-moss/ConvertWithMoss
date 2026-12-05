@@ -6,6 +6,7 @@ package de.mossgrabers.convertwithmoss.format.decentsampler;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -164,12 +165,8 @@ final class DecentSamplerKeySwitches
             final boolean isEnabled = "true".equalsIgnoreCase (value) || "1".equals (value);
             if (!isEnabled && !DecentSamplerUiState.isFalse (value))
                 return Collections.emptySet ();
-
-            final List<Element> targets = getTargetGroups (binding, groupElements);
-            if (targets == null)
-                return Collections.emptySet ();
             if (isEnabled)
-                enabledGroups.addAll (targets);
+                enabledGroups.addAll (getTargetGroups (binding, groupElements));
         }
 
         // Keep the order of the groups to be able to compare the sets of menu options
@@ -188,11 +185,11 @@ final class DecentSamplerKeySwitches
      * @param groupElements All group elements
      * @return The groups, null if the binding does not enable or disable groups
      */
-    private static List<Element> getTargetGroups (final Element binding, final List<Element> groupElements)
+    private static Set<Element> getTargetGroups (final Element binding, final List<Element> groupElements)
     {
         final String type = binding.getAttribute (DecentSamplerTag.BINDING_TYPE);
         if (!DecentSamplerTag.TYPE_GENERAL.equals (type) && !DecentSamplerTag.TYPE_AMP.equals (type))
-            return null;
+            return Collections.emptySet ();
         final String level = binding.getAttribute (DecentSamplerTag.BINDING_LEVEL);
         final String parameter = binding.getAttribute (DecentSamplerTag.BINDING_PARAMETER);
 
@@ -200,13 +197,13 @@ final class DecentSamplerKeySwitches
         if (DecentSamplerTag.LEVEL_TAG.equals (level))
         {
             if (!DecentSamplerTag.PARAMETER_ENABLED.equals (parameter) && !DecentSamplerTag.PARAMETER_TAG_ON.equals (parameter))
-                return null;
+                return Collections.emptySet ();
             final String identifier = binding.getAttribute (DecentSamplerTag.BINDING_IDENTIFIER);
             return getTaggedGroups (identifier.isBlank () ? binding.getAttribute (DecentSamplerTag.TAGS_ATTRIBUTE) : identifier, groupElements);
         }
 
         if (!DecentSamplerTag.LEVEL_GROUP.equals (level) || !DecentSamplerTag.PARAMETER_ENABLED.equals (parameter))
-            return null;
+            return Collections.emptySet ();
         final String tags = binding.getAttribute (binding.hasAttribute (DecentSamplerTag.GROUP_TAGS_ATTRIBUTE) ? DecentSamplerTag.GROUP_TAGS_ATTRIBUTE : DecentSamplerTag.TAGS_ATTRIBUTE);
         if (!tags.isBlank ())
             return getTaggedGroups (tags, groupElements);
@@ -214,11 +211,11 @@ final class DecentSamplerKeySwitches
         try
         {
             final int groupIndex = index.isEmpty () ? 0 : (int) Double.parseDouble (index);
-            return groupIndex < 0 || groupIndex >= groupElements.size () ? Collections.emptyList () : List.of (groupElements.get (groupIndex));
+            return groupIndex < 0 || groupIndex >= groupElements.size () ? Collections.emptySet () : Set.of (groupElements.get (groupIndex));
         }
         catch (final NumberFormatException _)
         {
-            return null;
+            return Collections.emptySet ();
         }
     }
 
@@ -230,9 +227,9 @@ final class DecentSamplerKeySwitches
      * @param groupElements All group elements
      * @return The groups
      */
-    private static List<Element> getTaggedGroups (final String tags, final List<Element> groupElements)
+    private static Set<Element> getTaggedGroups (final String tags, final List<Element> groupElements)
     {
         final List<String> tagNames = Arrays.stream (tags.split (",")).map (String::trim).filter (tag -> !tag.isEmpty ()).toList ();
-        return groupElements.stream ().filter (groupElement -> Arrays.stream (groupElement.getAttribute (DecentSamplerTag.TAGS_ATTRIBUTE).split (",")).map (String::trim).anyMatch (tagNames::contains)).toList ();
+        return new HashSet<> (groupElements.stream ().filter (groupElement -> Arrays.stream (groupElement.getAttribute (DecentSamplerTag.TAGS_ATTRIBUTE).split (",")).map (String::trim).anyMatch (tagNames::contains)).toList ());
     }
 }

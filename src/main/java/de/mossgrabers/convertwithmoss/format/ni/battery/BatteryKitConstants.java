@@ -72,8 +72,8 @@ public class BatteryKitConstants
 
 
     /**
-     * Converts the pitch of a cell, which is the factor of the playback speed (1.0 plays the
-     * sample at its original pitch), to semi-tones.
+     * Converts the pitch of a cell, which is the factor of the playback speed (1.0 plays the sample
+     * at its original pitch), to semi-tones.
      *
      * @param pitch The pitch factor
      * @return The tuning in semi-tones

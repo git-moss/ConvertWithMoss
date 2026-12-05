@@ -62,6 +62,7 @@ import de.mossgrabers.tools.ui.Functions;
  */
 public class DecentSamplerCreator extends AbstractWavCreator<DecentSamplerCreatorUI>
 {
+    private static final String       FALSE                      = "false";
     private static final String       TAG_TRANSLATION_OUTPUT_MIN = "translationOutputMin";
     private static final String       TAG_TRANSLATION_OUTPUT_MAX = "translationOutputMax";
     private static final String       TAG_LINEAR                 = "linear";
@@ -425,7 +426,7 @@ public class DecentSamplerCreator extends AbstractWavCreator<DecentSamplerCreato
         {
             final int keySwitch = groups.get (groupIndex).getKeySwitch ();
             if (keySwitch >= 0 && keySwitch != defaultKeySwitch)
-                groupElements.get (groupIndex).setAttribute (DecentSamplerTag.GROUP_ENABLED, "false");
+                groupElements.get (groupIndex).setAttribute (DecentSamplerTag.GROUP_ENABLED, FALSE);
         }
 
         final Element midiElement = getOrAddChild (document, rootElement, DecentSamplerTag.MIDI);
@@ -685,12 +686,12 @@ public class DecentSamplerCreator extends AbstractWavCreator<DecentSamplerCreato
         // Loops are enabled by default!
         if (loops.isEmpty ())
         {
-            sampleElement.setAttribute (DecentSamplerTag.LOOP_ENABLED, "false");
+            sampleElement.setAttribute (DecentSamplerTag.LOOP_ENABLED, FALSE);
 
             // Without its amplitude envelope a sample plays to its end like a one-shot. A looped
             // sample would never stop, therefore only a sample without a loop is written as one
             if (zone.isOneShot ())
-                sampleElement.setAttribute (DecentSamplerTag.AMP_ENV_ENABLED, "false");
+                sampleElement.setAttribute (DecentSamplerTag.AMP_ENV_ENABLED, FALSE);
         }
         else
         {

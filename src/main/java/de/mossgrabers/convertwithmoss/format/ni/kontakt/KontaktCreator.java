@@ -256,4 +256,4 @@ public class KontaktCreator extends AbstractWavCreator<KontaktCreatorUI>
         }
         return size;
     }
-}
+}

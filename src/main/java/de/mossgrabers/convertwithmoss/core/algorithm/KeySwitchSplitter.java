@@ -63,7 +63,8 @@ public class KeySwitchSplitter
         keySwitches.remove (Integer.valueOf (defaultKeySwitch));
         keySwitches.add (0, Integer.valueOf (defaultKeySwitch));
 
-        // The key-switches of the groups are reset while splitting, therefore keep the original ones
+        // The key-switches of the groups are reset while splitting, therefore keep the original
+        // ones
         final List<IGroup> groups = new ArrayList<> (multisampleSource.getGroups ());
         final int [] groupKeySwitches = new int [groups.size ()];
         for (int i = 0; i < groups.size (); i++)

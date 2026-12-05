@@ -993,8 +993,8 @@ public class TX16WxDetector extends AbstractDetector<MetadataWithSearchHeightSet
     /**
      * Parse the key-switch of a group from its switcher. Only the 'last' condition is supported
      * which is a latched key-switch: the group plays if the last key pressed in the key-switch
-     * range (key lo/hi) is the 'last' key. If a range of 'last' keys is set, only its lowest key
-     * is used. All other conditions are ignored.
+     * range (key lo/hi) is the 'last' key. If a range of 'last' keys is set, only its lowest key is
+     * used. All other conditions are ignored.
      *
      * @param group The group
      * @param switcherElement The XML switcher element
@@ -1079,16 +1079,14 @@ public class TX16WxDetector extends AbstractDetector<MetadataWithSearchHeightSet
                 note--;
         }
         else
-        {
             try
             {
                 note = Integer.parseInt (value);
             }
-            catch (final NumberFormatException ex)
+            catch (final NumberFormatException _)
             {
                 return -1;
             }
-        }
         return note < 0 || note > 127 ? -1 : note;
     }
 

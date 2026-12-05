@@ -38,15 +38,16 @@ import de.mossgrabers.tools.XMLUtils;
 
 
 /**
- * Detector for Native Instruments Battery kits. Battery 1 kits (*.kit) are XML documents. Battery
- * 2 and 3 kits (*.kt2, *.kt3) use the Kontakt 2 respectively 4.2 instrument format and Battery 4
- * kits (*.nbkt) the NI container format of Kontakt 5+. Each cell of the kit becomes a group of the
+ * Detector for Native Instruments Battery kits. Battery 1 kits (*.kit) are XML documents. Battery 2
+ * and 3 kits (*.kt2, *.kt3) use the Kontakt 2 respectively 4.2 instrument format and Battery 4 kits
+ * (*.nbkt) the NI container format of Kontakt 5+. Each cell of the kit becomes a group of the
  * multi-sample.
  *
  * @author Jürgen Moßgraber
  */
 public class BatteryDetector extends AbstractDetector<MetadataSettingsUI>
 {
+    private static final String BATTERY                          = "Battery";
     private static final String IDS_NOTIFY_ERR_BAD_METADATA_FILE = "IDS_NOTIFY_ERR_BAD_METADATA_FILE";
     private static final String ENDING_BATTERY1                  = ".kit";
     private static final String SAMPLE_FOLDER_POSTFIX            = " samples";
@@ -61,7 +62,7 @@ public class BatteryDetector extends AbstractDetector<MetadataSettingsUI>
      */
     public BatteryDetector (final INotifier notifier)
     {
-        super ("NI Battery", "Battery", notifier, new MetadataSettingsUI ("Battery"), ENDING_BATTERY1, ".kt2", ".kt3", ".nbkt");
+        super ("NI Battery", BATTERY, notifier, new MetadataSettingsUI (BATTERY), ENDING_BATTERY1, ".kt2", ".kt3", ".nbkt");
     }
 
 
@@ -289,7 +290,7 @@ public class BatteryDetector extends AbstractDetector<MetadataSettingsUI>
             metadata.setCategory (TagDetector.CATEGORY_DRUM);
 
         final String creator = metadata.getCreator ();
-        if (creator != null && creator.startsWith ("Battery"))
+        if (creator != null && creator.startsWith (BATTERY))
         {
             final String defaultCreator = this.settingsConfiguration.getCreatorName ();
             metadata.setCreator (defaultCreator == null ? "" : defaultCreator);

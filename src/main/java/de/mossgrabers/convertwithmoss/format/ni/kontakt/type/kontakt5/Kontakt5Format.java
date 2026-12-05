@@ -470,8 +470,8 @@ public class Kontakt5Format extends AbstractKontaktFormat
 
 
     /**
-     * Write an instrument based on a template file. Besides Kontakt instruments, this writes Battery
-     * 4 kits, which contain a Kontakt program as well.
+     * Write an instrument based on a template file. Besides Kontakt instruments, this writes
+     * Battery 4 kits, which contain a Kontakt program as well.
      *
      * @param out Where to write the instrument to
      * @param safeSampleFolderName The name of the folder which contains the samples

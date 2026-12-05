@@ -89,6 +89,7 @@ import de.mossgrabers.tools.ui.Functions;
  */
 public abstract class AbstractNKIMetadataFileHandler
 {
+    private static final String                GROUP_START_CRITERIA      = "%GROUP_START_CRITERIA%";
     private static final String                LFO_SAWTOOTH              = "sawtooth";
     // The index of the first oscillator in the internal and external modulators of the templates
     private static final int                   FIRST_LFO_MODULATOR_INDEX = 3;
@@ -516,15 +517,7 @@ public abstract class AbstractNKIMetadataFileHandler
 
         // Line breaks must be encoded, otherwise they are normalized to spaces by XML parsers
         final String sourceText = XMLUtils.escapeAttribute (source.get ()).replace ("\n", "&#010;");
-        return "      <Scripts>\r\n" +
-                "        <Script index=\"0\" version=\"0.50\">\r\n" +
-                "          <V name=\"sourceText\" value=\"" + sourceText + "\"/>\r\n" +
-                "          <V name=\"sourceEditorOpen\" value=\"no\"/>\r\n" +
-                "          <V name=\"touchedButNotApplied\" value=\"no\"/>\r\n" +
-                "          <V name=\"bypass\" value=\"no\"/>\r\n" +
-                "          <V name=\"description\" value=\"" + KeySwitchScript.DESCRIPTION + "\"/>\r\n" +
-                "        </Script>\r\n" +
-                "      </Scripts>";
+        return "      <Scripts>\r\n" + "        <Script index=\"0\" version=\"0.50\">\r\n" + "          <V name=\"sourceText\" value=\"" + sourceText + "\"/>\r\n" + "          <V name=\"sourceEditorOpen\" value=\"no\"/>\r\n" + "          <V name=\"touchedButNotApplied\" value=\"no\"/>\r\n" + "          <V name=\"bypass\" value=\"no\"/>\r\n" + "          <V name=\"description\" value=\"" + KeySwitchScript.DESCRIPTION + "\"/>\r\n" + "        </Script>\r\n" + "      </Scripts>";
     }
 
 
@@ -537,7 +530,7 @@ public abstract class AbstractNKIMetadataFileHandler
         final boolean hasLfos = groupTemplate.contains ("%LFO_MODULATORS%");
         final String lfoTemplate = hasLfos ? Functions.textFileFor (TEMPLATE_FOLDER + templatePrefix + "_07_Lfo.xml") : "";
         final String modWheelTemplate = hasLfos ? Functions.textFileFor (TEMPLATE_FOLDER + templatePrefix + "_09_ModWheel_Intensity.xml") : "";
-        final String startCriteriaTemplate = groupTemplate.contains ("%GROUP_START_CRITERIA%") ? Functions.textFileFor (TEMPLATE_FOLDER + templatePrefix + "_08_Start_Criteria.xml") : "";
+        final String startCriteriaTemplate = groupTemplate.contains (GROUP_START_CRITERIA) ? Functions.textFileFor (TEMPLATE_FOLDER + templatePrefix + "_08_Start_Criteria.xml") : "";
 
         final StringBuilder groupsText = new StringBuilder ();
         final StringBuilder zonesText = new StringBuilder ();
@@ -628,7 +621,7 @@ public abstract class AbstractNKIMetadataFileHandler
      */
     private static String replaceStartCriteria (final String groupContent, final ISampleZone zone, final int keySwitch, final String template)
     {
-        if (!groupContent.contains ("%GROUP_START_CRITERIA%"))
+        if (!groupContent.contains (GROUP_START_CRITERIA))
             return groupContent;
 
         final List<String> criteria = new ArrayList<> ();
@@ -654,7 +647,7 @@ public abstract class AbstractNKIMetadataFileHandler
             }
             criteriaText.append (criteria.get (i).replaceFirst ("index=\"0\"", "index=\"" + i + "\""));
         }
-        return content.replace ("%GROUP_START_CRITERIA%", criteriaText.toString ());
+        return content.replace (GROUP_START_CRITERIA, criteriaText.toString ());
     }
 
 

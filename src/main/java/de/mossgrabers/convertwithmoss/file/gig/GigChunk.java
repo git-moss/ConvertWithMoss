@@ -28,7 +28,7 @@ import de.mossgrabers.convertwithmoss.file.riff.RiffChunkId;
 public class GigChunk
 {
     /** Chunks larger than this are never loaded into memory. */
-    private static final long    MAX_LOADED_SIZE = 1024 * 1024;
+    private static final long    MAX_LOADED_SIZE = 1024 * 1024L;
 
     private final int            id;
     private final int            type;

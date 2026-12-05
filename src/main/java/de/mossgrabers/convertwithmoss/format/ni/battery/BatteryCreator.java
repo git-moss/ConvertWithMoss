@@ -46,7 +46,7 @@ public class BatteryCreator extends AbstractWavCreator<BatteryCreatorUI>
     private static final String  INDENT_SLOT           = "    ";
     private static final String  INDENT_SLOT_ATTRIBUTE = "                ";
     private static final String  INDENT_SAMPLE         = "        ";
-    private static final String  SOUNDINFO_TAG_BATTERY = "Battery";
+    private static final String  TAG_BATTERY           = "Battery";
     private static final byte [] BATTERY4_TEMPLATE;
 
     static
@@ -69,7 +69,7 @@ public class BatteryCreator extends AbstractWavCreator<BatteryCreatorUI>
      */
     public BatteryCreator (final INotifier notifier)
     {
-        super ("NI Battery", "Battery", notifier, new BatteryCreatorUI ("Battery"));
+        super ("NI Battery", TAG_BATTERY, notifier, new BatteryCreatorUI ("Battery"));
     }
 
 
@@ -139,7 +139,7 @@ public class BatteryCreator extends AbstractWavCreator<BatteryCreatorUI>
 
         try (final FileOutputStream out = new FileOutputStream (kitFile))
         {
-            new Kontakt5Format (this.notifier).writeInstrument (out, safeSampleFolderName, multisampleSource, sizeOfSamples, BATTERY4_TEMPLATE, ".nbkt", SOUNDINFO_TAG_BATTERY);
+            new Kontakt5Format (this.notifier).writeInstrument (out, safeSampleFolderName, multisampleSource, sizeOfSamples, BATTERY4_TEMPLATE, ".nbkt", TAG_BATTERY);
         }
     }
 
@@ -176,10 +176,10 @@ public class BatteryCreator extends AbstractWavCreator<BatteryCreatorUI>
 
 
     /**
-     * Distribute the zones across the cells of the kit. All zones of a group which play on the
-     * same key range are combined in one cell as its velocity layers. Therefore, a group of a drum
-     * kit becomes one cell, while a group which spreads its zones across the keyboard is split
-     * into several cells.
+     * Distribute the zones across the cells of the kit. All zones of a group which play on the same
+     * key range are combined in one cell as its velocity layers. Therefore, a group of a drum kit
+     * becomes one cell, while a group which spreads its zones across the keyboard is split into
+     * several cells.
      *
      * @param multisampleSource The multi-sample
      * @param maxCells The maximum number of cells of the kit
@@ -386,10 +386,11 @@ public class BatteryCreator extends AbstractWavCreator<BatteryCreatorUI>
 
 
     /**
-     * Battery displays only the beginning of a label in a cell. Therefore, remove the part which all
-     * labels of the cells of a split group have in common, e.g. the name of the instrument in the
-     * names of its samples ('01W FreezeDrum_ms0_036_c1' becomes '036_c1'). Only a prefix which ends
-     * with a space, an underscore or a dash is removed, so that e.g. 'Hyd1' and 'Hyd2' are kept.
+     * Battery displays only the beginning of a label in a cell. Therefore, remove the part which
+     * all labels of the cells of a split group have in common, e.g. the name of the instrument in
+     * the names of its samples ('01W FreezeDrum_ms0_036_c1' becomes '036_c1'). Only a prefix which
+     * ends with a space, an underscore or a dash is removed, so that e.g. 'Hyd1' and 'Hyd2' are
+     * kept.
      *
      * @param labels The labels of the cells of one group to shorten
      */

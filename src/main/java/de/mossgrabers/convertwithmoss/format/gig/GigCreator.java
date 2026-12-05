@@ -319,9 +319,9 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
 
     /**
      * Calculate the key-switch range of the instrument and the number of zones of the key-switch
-     * dimension. GigaStudio divides the range equally into the zones. The smallest number of
-     * zones is used for which each key-switch is the lowest key of its zone. Before version 3 the
-     * number of zones must be a power of 2.
+     * dimension. GigaStudio divides the range equally into the zones. The smallest number of zones
+     * is used for which each key-switch is the lowest key of its zone. Before version 3 the number
+     * of zones must be a power of 2.
      *
      * @param entries All zones of the instrument
      * @param version The version of the format to write
@@ -624,8 +624,8 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
      * @param isRelease True to get the zones triggered on release
      * @param roundRobin The position in the round robin cycle (starting with 0)
      * @param roundRobins The number of positions in the round robin cycle
-     * @param keySwitch The selected key-switch, zones which are selected by a different
-     *            key-switch are not active, zones without a key-switch are always active
+     * @param keySwitch The selected key-switch, zones which are selected by a different key-switch
+     *            are not active, zones without a key-switch are always active
      * @param version The version of the format to write
      * @return The zones in their original order
      */

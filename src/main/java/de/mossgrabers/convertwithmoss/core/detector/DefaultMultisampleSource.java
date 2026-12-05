@@ -29,16 +29,16 @@ import de.mossgrabers.convertwithmoss.core.model.enumeration.TriggerType;
  */
 public class DefaultMultisampleSource extends DefaultSource implements IMultisampleSource
 {
-    private File         sourceFile;
-    private String []    subPath;
-    private List<IGroup> groups             = Collections.emptyList ();
+    private File                       sourceFile;
+    private String []                  subPath;
+    private List<IGroup>               groups             = Collections.emptyList ();
 
-    private int          polyphony          = 0;
-    private boolean      isMonophonicLegato = false;
-    private double       portamentoTime     = 0;
+    private int                        polyphony          = 0;
+    private boolean                    isMonophonicLegato = false;
+    private double                     portamentoTime     = 0;
 
-    private int                        defaultKeySwitch = -1;
-    private final Map<Integer, String> keySwitchNames   = new TreeMap<> ();
+    private int                        defaultKeySwitch   = -1;
+    private final Map<Integer, String> keySwitchNames     = new TreeMap<> ();
 
 
     /**
