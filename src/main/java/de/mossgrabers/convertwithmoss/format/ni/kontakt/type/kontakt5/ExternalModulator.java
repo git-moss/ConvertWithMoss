@@ -184,13 +184,19 @@ public class ExternalModulator
         if (name == null)
             return false;
         int pos = offset + 4 + name.length ();
-        if (pos + 9 > data.length || readUnsigned16 (data, pos + 4) != 0xFFFF)
+        if (pos + 9 > data.length)
             return false;
+        final int marker = readUnsigned16 (data, pos + 4);
         final float paramIntensity = Float.intBitsToFloat ((int) readUnsigned32 (data, pos));
         final int flags = data[pos + 6] & 0xFF;
         pos += 9;
 
-        final String description = readAscii (data, pos);
+        // Kontakt stores 0xFFFF, Battery 3 and 4 store 0 or 0x029A. Battery 4 sometimes stores no
+        // description (length of 0xFFFFFFFF)
+        if (marker != 0xFFFF && marker != 0 && marker != 0x029A)
+            return false;
+        final boolean hasNoDescription = marker == 0 && pos + 4 <= data.length && readUnsigned32 (data, pos) == 0xFFFFFFFFL;
+        final String description = hasNoDescription ? "" : readAscii (data, pos);
         if (description == null)
             return false;
         pos += 4 + description.length ();

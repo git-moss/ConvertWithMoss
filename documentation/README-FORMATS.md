@@ -792,10 +792,10 @@ Battery is a drum sampler from Native Instruments. A Battery kit consists of cel
 | :-------------- | :---------- | :----- |
 | 1               | kit         | XML document |
 | 2               | kt2         | Kontakt 2 instrument format (not tested, no example files available) |
-| 3               | kt3         | Kontakt 4.2 instrument format |
+| 3               | kt3         | Kontakt 2 instrument format (Battery 3.0) or Kontakt 4.2 instrument format (later versions) |
 | 4               | nbkt        | NI container format of Kontakt 5+ incl. monoliths |
 
-Since Battery 2 to 4 are based on the Kontakt engine, these kits are read like the [Kontakt](#native-instruments-kontakt) instruments of the same format: each cell is a group of the instrument. The parameters which Battery stores outside of the Kontakt structures (e.g. its own envelopes and effects) are not read.
+Since Battery 2 to 4 are based on the Kontakt engine, these kits are read like the [Kontakt](#native-instruments-kontakt) instruments of the same format: each cell is a group of the instrument. Battery stores the settings of a cell as Kontakt modulators and insert effects, therefore the active volume and pitch envelopes, LFOs, the velocity to volume modulation and filters are read as well. The settings which Battery stores in its scripts (e.g. the velocity curve, articulations and humanize) are not read.
 
 Battery 1 kits are read with the key range, root key and key tracking, the volume and panning of the cells, the velocity layers with their volume, the tuning, sample start, loop, mute group (as the exclusive group) and the velocity to volume modulation. The samples are expected in the folder next to the kit which is named after it followed by ' samples' (e.g. 'Argon samples'), otherwise they are searched next to the kit and in the folders below. The envelopes, the pitch envelope, the wave shaper, the bit reduction and the other entries of the modulation matrix are not read. Since Battery plays all samples on a single key at their original pitch, the root key is only used if key tracking is enabled for a key range.
 

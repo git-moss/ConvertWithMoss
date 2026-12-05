@@ -343,7 +343,9 @@ public class InternalModulator
         if (pos + 9 > data.length)
             return false;
         modulatedParameter.intensity = Float.intBitsToFloat ((int) readUnsigned32 (data, pos));
-        if (readUnsigned16 (data, pos + 4) != 0xFFFF)
+        // Kontakt always stores 0xFFFF, Battery 3 and 4 store 0x029A
+        final int marker = readUnsigned16 (data, pos + 4);
+        if (marker != 0xFFFF && marker != 0x029A)
             return false;
         modulatedParameter.flags = data[pos + 6] & 0xFF;
         modulatedParameter.lag = (short) readUnsigned16 (data, pos + 7);
