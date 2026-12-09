@@ -64,7 +64,7 @@ public class AkaiS1000Volume implements IAkaiVolume
                         this.programs.add (new AkaiS1000Program (disk, dataPosition, isS3000));
                         break;
                     case 's':
-                        this.samples.add (new AkaiS1000Sample (disk, dataPosition));
+                        this.samples.add (new AkaiS1000Sample (disk, dataPosition, isS3000));
                         break;
                     case 0:
                         // Empty

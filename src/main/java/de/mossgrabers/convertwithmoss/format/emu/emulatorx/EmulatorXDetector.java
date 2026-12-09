@@ -503,6 +503,13 @@ public class EmulatorXDetector extends AbstractDetector<MetadataSettingsUI>
         // Banks written by third party converters exceed the documented panning range, clamp them
         final double panning = amplifier == null ? 0 : Math.clamp (amplifier.getSignedByte (EmulatorXConstants.AMPLIFIER_PAN) / EmulatorXConstants.PAN_RANGE, -1, 1);
         final double gain = amplifier == null ? 0 : Math.clamp (amplifier.getFloat (EmulatorXConstants.AMPLIFIER_VOLUME), EmulatorXConstants.MIN_VOLUME_DB, EmulatorXConstants.MAX_VOLUME_DB);
+        final double sampleStart = oscillator == null ? 0 : Math.clamp (oscillator.getFloat (EmulatorXConstants.OSCILLATOR_SAMPLE_START) / 100.0, 0, 1);
+
+        // The bend range is the one of the pitch wheel itself, the down range is stored as a
+        // positive number of semitones as well
+        final EmulatorXChunk voiceHeader = voice.getChild (EmulatorXConstants.VOICE_HEADER_TAG);
+        final int bendUp = voiceHeader == null ? 200 : (int) Math.round (Math.abs (voiceHeader.getFloat (EmulatorXConstants.VOICE_HEADER_BEND_UP)) * 100.0);
+        final int bendDown = voiceHeader == null ? -200 : (int) -Math.round (Math.abs (voiceHeader.getFloat (EmulatorXConstants.VOICE_HEADER_BEND_DOWN)) * 100.0);
 
         final IEnvelope amplitudeEnvelope = readEnvelope (voice, EmulatorXConstants.ENVELOPE_AMPLITUDE);
         final double velocityDepth = readVelocityToVolume (voice);
@@ -556,9 +563,11 @@ public class EmulatorXDetector extends AbstractDetector<MetadataSettingsUI>
             zone.setVelocityCrossfadeHigh (zoneVelocities[2]);
             zone.setKeyRoot (zoneHeader.getByte (EmulatorXConstants.ZONE_ORIGINAL_KEY));
             zone.setSampleData (createSampleData (sampleFile));
-            zone.setStart (0);
+            zone.setStart ((int) Math.min (Math.round (sampleStart * sampleFile.getNumFrames ()), Math.max (0, sampleFile.getNumFrames () - 1)));
             zone.setStop (sampleFile.getNumFrames ());
             zone.setTuning (tuning);
+            zone.setBendUp (bendUp);
+            zone.setBendDown (bendDown);
             zone.setPanning (panning);
             zone.setGain (gain);
             if (isFixedPitch)
@@ -692,13 +701,27 @@ public class EmulatorXDetector extends AbstractDetector<MetadataSettingsUI>
         // The six stages are attack 1, attack 2, decay 1, decay 2, release 1 and release 2. The
         // model has one attack, hold, decay and release stage, so the pairs are added up; a decay 1
         // stage which stays at the level of attack 2 is a plateau and therefore the hold stage
-        final double [] times = new double [EmulatorXConstants.ENVELOPE_NUM_STAGES];
+        final double [] values = new double [EmulatorXConstants.ENVELOPE_NUM_STAGES];
+        final double [] stageLevels = new double [EmulatorXConstants.ENVELOPE_NUM_STAGES];
         final double [] levels = new double [EmulatorXConstants.ENVELOPE_NUM_STAGES];
         for (int stage = 0; stage < EmulatorXConstants.ENVELOPE_NUM_STAGES; stage++)
         {
             final int stageOffset = EmulatorXConstants.ENVELOPE_STAGES + stage * EmulatorXConstants.ENVELOPE_STAGE_SIZE;
-            times[stage] = Math.max (0, chunk.getFloat (stageOffset));
-            levels[stage] = Math.clamp (chunk.getFloat (stageOffset + 4) / EmulatorXConstants.FULL_LEVEL, 0, 1);
+            values[stage] = Math.max (0, chunk.getFloat (stageOffset));
+            stageLevels[stage] = Math.clamp (chunk.getFloat (stageOffset + 4) / EmulatorXConstants.FULL_LEVEL, -1, 1);
+            levels[stage] = Math.clamp (stageLevels[stage], 0, 1);
+        }
+
+        // The times are positions on the time table of Emulator X, which stores them twice as large
+        // in chunks of version 1. Tempo based envelopes store rates whose duration depends on the
+        // tempo instead, they are converted at the default tempo
+        final boolean isVersion1 = chunk.getU16 (2) < EmulatorXConstants.VERSION_2;
+        final boolean isTempoBased = chunk.getByte (EmulatorXConstants.ENVELOPE_MODE) == EmulatorXConstants.ENVELOPE_MODE_TEMPO;
+        final double [] times = new double [EmulatorXConstants.ENVELOPE_NUM_STAGES];
+        for (int stage = 0; stage < EmulatorXConstants.ENVELOPE_NUM_STAGES; stage++)
+        {
+            final double value = isVersion1 ? values[stage] / 2 : values[stage];
+            times[stage] = isTempoBased ? EmulatorXEnvelopeTime.tempoToSeconds (value) : EmulatorXEnvelopeTime.toSeconds (value, EmulatorXEnvelopeTime.getLevelChange (stageLevels, stage));
         }
 
         final IEnvelope envelope = new DefaultEnvelope ();
@@ -1014,11 +1037,10 @@ public class EmulatorXDetector extends AbstractDetector<MetadataSettingsUI>
         if (type == FilterType.LOW_PASS && startCutoff >= 1)
             return null;
 
-        // The resonance of the filter chunk is zero in all factory banks: the banks set it with
-        // MIDI
-        // controller B, which the manual names as the control of the filter resonance and whose
-        // cord into the resonance nearly every voice has, and its initial value
-        final double resonance = Math.clamp (controllerOffset (voice, initialControllers, EmulatorXConstants.CORD_DEST_RESONANCE), 0, 1);
+        // The resonance is the gain of the filter chunk, which is zero in all factory banks: the
+        // banks set it with MIDI controller B, which the manual names as the control of the filter
+        // resonance and whose cord into the resonance nearly every voice has, and its initial value
+        final double resonance = Math.clamp (chunk.getFloat (EmulatorXConstants.FILTER_GAIN) + controllerOffset (voice, initialControllers, EmulatorXConstants.CORD_DEST_RESONANCE), 0, 1);
         final IFilter filter = new DefaultFilter (type, poles, EmulatorXConstants.cutoffToHertz (startCutoff), resonance);
         filter.setCutoffKeyTracking (readCutoffKeyTracking (voice));
         if (envelopeDepth != 0)

@@ -1,5 +1,25 @@
 # Changes
 
+## 22.1.0 (work-in-progress)
+
+* Akai S1000/S3000
+  * New: Disk images (*.iso) can be written, which can be burned on a CD-ROM or used with a SCSI emulator. Each multi-sample becomes a volume with its programs and samples, the volumes are distributed over partitions of up to 60MB. The option "Target Sampler" selects the S1000 format (loaded by all S1000 and S3000 models) or the S3000 format. All groups of a multi-sample are combined into one program, the option "Write each group as a separate program" writes a program for each group instead.
+  * New: Source option "Combine layered programs (same MIDI program number) into one multi-sample" (enabled by default). If disabled, each program becomes a multi-sample of its own. Also available in the ISO/IMG detector.
+  * Fixed: The samples of S3000 images started with 21 frames of the sample header (a click at the start) and lost their last 21 frames. The header of an S3000 sample is 192 bytes long, not 150 bytes as the one of the S1000.
+  * Fixed: The polyphony of the programs was read 1 voice too low (e.g. 15 instead of 16 voices), on the S3000 it was additionally limited to 16 instead of 32 voices.
+* E-mu Emulator X
+  * New: The pitch bend range of a voice is read and written (2 semitones up and down in the factory banks), before it was always 2 semitones.
+  * New: The sample offset of a voice is read as the start of the zone and the start of a zone is written as the sample offset.
+  * New: The filter gain is read as the resonance and added to the resonance set by MIDI controller B, which the factory banks use instead.
+  * Fixed: The times of the envelopes were read and written as seconds but Emulator X stores them as positions on its table of envelope times (up to 163.6 seconds), as the time which a stage needs for the full level range. The times were therefore far too short, e.g. most voices of the 'Vintage Keys' bank fade out to a sustain level of 0.001% and the 'epo:ARPinet' preset faded out in 0.28 seconds instead of 4.1 seconds, which sounded like the notes stopped right away, and the decay of the 'epo:Clavinet' preset took 0.38 instead of 15.5 seconds (issue #519). Written banks had much too long envelopes accordingly. Envelopes in the tempo based mode ('Factory' in Emulator X), whose times are note values, are read at 120 BPM, the default tempo of Emulator X.
+* Roland MV-8000
+  * Fixed: The velocity ranges and fades of the samples were written in the range of 1-127 (fades 0-127), but the firmware of the MV-8000 accepts only 1-126 for the lower bound, 2-127 for the upper bound and 0-125 for the fades. A zone which only plays at velocity 127, or with a wider fade, is now written within these limits.
+* Roland S-7xx
+  * New: CD-ROM images (*.iso) can be written for the S-760/SP-700 (SCSI emulator or CD-ROM). Each multi-sample becomes a patch with a performance, performances with up to 32 parts are supported. Velocity layers use the 4 sample slots of the partials, stereo samples are written as 2 panned mono samples.
+  * Fixed: The envelopes were read shifted by one stage: the attack time was read as a delay, the hold level as the start of the decay and the sustain level as the end level, e.g. a TVA envelope with an attack of 0.1s and a sustain level of 50% started after a delay of 0.1s and sustained at full level.
+  * Fixed: The velocity sensitivity of the filter cutoff was read from the velocity sensitivity of the TVF envelope depth, e.g. the cutoff of a partial with 'TVF Velo Sens' 50 did not change with the velocity.
+
+
 ## 22.0.0
 
 * New: Added support for Native Instruments Battery kits (NI Battery). Reading: Battery 1 (*.kit), Battery 2 (*.kt2, not tested), Battery 3 (*.kt3) and Battery 4 (*.nbkt incl. monoliths); each cell becomes a group incl. its active envelopes and the velocity to volume modulation. Writing: Battery 4 kits (*.nbkt) or Battery 1 kits (*.kit) which can be opened with Battery 1 to 3.

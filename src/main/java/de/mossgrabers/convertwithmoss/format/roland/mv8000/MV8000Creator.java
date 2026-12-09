@@ -244,6 +244,14 @@ public class MV8000Creator extends AbstractCreator<ShortNameSettingsUI>
         final int fineTune = Math.clamp (64L + (int) Math.round ((tuning - semitones) * 100), 14, 114);
         final int rootKey = Math.clamp (zone.getKeyRoot () < 0 ? zone.getKeyLow () : zone.getKeyRoot (), 0, 127);
 
+        // The parameter tables of the firmware limit the lower bound of the velocity range to
+        // 1-126, the upper bound to 2-127 and the fades to 0-125; a range of a single velocity is
+        // therefore widened by 1
+        final int velocityLow = Math.clamp (zone.getVelocityLow (), 1, MV8000Smt.MAX_VELOCITY_LOW);
+        final int velocityHigh = Math.clamp (zone.getVelocityHigh (), velocityLow + 1, 127);
+        final int velocityFadeLow = Math.clamp (zone.getVelocityCrossfadeLow (), 0, MV8000Smt.MAX_VELOCITY_FADE);
+        final int velocityFadeHigh = Math.clamp (zone.getVelocityCrossfadeHigh (), 0, MV8000Smt.MAX_VELOCITY_FADE);
+
         final String baseName = createUniqueSampleName (zone.getName (), usedSampleNames, isStereo ? 10 : 12);
 
         final MV8000Partial partial = patch.getPartial (partialIndex);
@@ -292,10 +300,10 @@ public class MV8000Creator extends AbstractCreator<ShortNameSettingsUI>
                 slot.setPanning (Math.clamp (64L + (int) Math.round (zone.getPanning () * 32.0), 32, 96));
             slot.setCoarseTune (coarseTune);
             slot.setFineTune (fineTune);
-            slot.setVelocityLow (Math.clamp (zone.getVelocityLow (), 1, 127));
-            slot.setVelocityFadeLow (Math.clamp (zone.getVelocityCrossfadeLow (), 0, 127));
-            slot.setVelocityHigh (Math.clamp (zone.getVelocityHigh (), 1, 127));
-            slot.setVelocityFadeHigh (Math.clamp (zone.getVelocityCrossfadeHigh (), 0, 127));
+            slot.setVelocityLow (velocityLow);
+            slot.setVelocityFadeLow (velocityFadeLow);
+            slot.setVelocityHigh (velocityHigh);
+            slot.setVelocityFadeHigh (velocityFadeHigh);
             slot.setPlayMode (isOneShot ? 1 : 0);
             slot.setKeyFollow (isKeyTracked ? Math.clamp (MV8000Smt.KEY_FOLLOW_OFF + Math.round (zone.getKeyTracking () * 8), 16, 48) : MV8000Smt.KEY_FOLLOW_OFF);
 

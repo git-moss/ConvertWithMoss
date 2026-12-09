@@ -579,6 +579,8 @@ public class S770Detector extends AbstractDetector<MetadataSettingsUI>
             cutoffEnvelopeModulator.setSource (envelope);
             cutoffEnvelopeModulator.setDepth (tvf.getEnvTvfDepth () / 63.0);
 
+            // The velocity sensitivity of the envelope depth (tvf.getEnvelopeVelocitySens ()) has no
+            // counterpart in the model
             filter.getCutoffVelocityModulator ().setDepth (tvf.getVelocityCurveType () == 0 ? 0 : tvf.getCutoffVelocitySens () / 63.0);
             filter.setCutoffKeyTracking (Math.clamp (tvf.getCutoffKf () / 63.0, -1, 1));
 
@@ -705,15 +707,26 @@ public class S770Detector extends AbstractDetector<MetadataSettingsUI>
     {
         final IEnvelope envelope = new DefaultEnvelope ();
 
+        // The first level is the start level (it is 0 for the TVA of all factory partials), time 1
+        // is the attack to level 2, time 2 goes to level 3, time 3 is the decay to the sustain level
+        // (level 4) and time 4 the release to 0
         envelope.setStartLevel (levels[0] / 127.0);
+        envelope.setAttackTime (calculateTime (times[0]));
         envelope.setHoldLevel (levels[1] / 127.0);
-        envelope.setSustainLevel (levels[2] / 127.0);
-        envelope.setEndLevel (levels[3] / 127.0);
-
-        envelope.setDelayTime (calculateTime (times[0]));
-        envelope.setAttackTime (calculateTime (times[1]));
-        envelope.setDecayTime (calculateTime (times[2]));
+        if (levels[2] == levels[1])
+        {
+            envelope.setHoldTime (times[1] == 0 ? 0 : calculateTime (times[1]));
+            envelope.setDecayTime (calculateTime (times[2]));
+        }
+        else
+        {
+            // There is only one decay stage in the model, combine both
+            envelope.setHoldTime (0);
+            envelope.setDecayTime ((times[1] == 0 ? 0 : calculateTime (times[1])) + calculateTime (times[2]));
+        }
+        envelope.setSustainLevel (levels[3] / 127.0);
         envelope.setReleaseTime (calculateTime (times[3]));
+        envelope.setEndLevel (0);
 
         // Both are stored in the native range of [-63..63] with 0 for no scaling, which maps to the
         // model range of [-1..1]. The polarity of both is identical to the model: a positive value

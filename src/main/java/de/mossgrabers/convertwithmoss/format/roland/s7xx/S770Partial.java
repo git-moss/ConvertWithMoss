@@ -389,9 +389,9 @@ public class S770Partial
         private final int    cutoff;
         private final int    resonance;
         private final int    velocityCurveType;
-        private final int    velocityCurveRatio;
-        private final int    timeVelocitySensitivity;
         private final int    cutoffVelocitySens;
+        private final int    timeVelocitySensitivity;
+        private final int    envelopeVelocitySens;
         private final int [] levels;
         private final int [] times;
         private final int    envTvfDepth;
@@ -414,9 +414,9 @@ public class S770Partial
             this.cutoff = StreamUtils.readUnsigned8 (input);
             this.resonance = StreamUtils.readUnsigned8 (input);
             this.velocityCurveType = StreamUtils.readUnsigned8 (input);
-            this.velocityCurveRatio = StreamUtils.readSigned8 (input);
-            this.timeVelocitySensitivity = StreamUtils.readSigned8 (input);
             this.cutoffVelocitySens = StreamUtils.readSigned8 (input);
+            this.timeVelocitySensitivity = StreamUtils.readSigned8 (input);
+            this.envelopeVelocitySens = StreamUtils.readSigned8 (input);
             this.levels = new int [4];
             for (int i = 0; i < 4; i++)
                 this.levels[i] = StreamUtils.readUnsigned8 (input);
@@ -477,13 +477,14 @@ public class S770Partial
 
 
         /**
-         * Get the velocity curve ratio.
+         * Get the cutoff velocity sensitivity ('Vel-C.sens'), which sets how much the velocity
+         * (via the velocity curve) changes the cutoff.
          *
-         * @return The curve ratio in the range of -63..63
+         * @return The velocity sensitivity in the range of -63..63
          */
-        public int getVelocityCurveRatio ()
+        public int getCutoffVelocitySens ()
         {
-            return this.velocityCurveRatio;
+            return this.cutoffVelocitySens;
         }
 
 
@@ -501,13 +502,14 @@ public class S770Partial
 
 
         /**
-         * Get the cutoff velocity sensitivity.
+         * Get the envelope velocity sensitivity ('Envelope-Vel Sens'), which sets how much the
+         * velocity changes the depth of the TVF envelope.
          *
          * @return The velocity sensitivity in the range of -63..63
          */
-        public int getCutoffVelocitySens ()
+        public int getEnvelopeVelocitySens ()
         {
-            return this.cutoffVelocitySens;
+            return this.envelopeVelocitySens;
         }
 
 
@@ -605,7 +607,7 @@ public class S770Partial
         @Override
         public String toString ()
         {
-            return "TvfSection [filterMode=" + this.filterMode + ", cutoff=" + this.cutoff + ", resonance=" + this.resonance + ", velocityCurveType=" + this.velocityCurveType + ", velocityCurveRatio=" + this.velocityCurveRatio + ", timeVelocitySens=" + this.timeVelocitySensitivity + ", cutoffVelocitySens=" + this.cutoffVelocitySens + ", levels=" + Arrays.toString (this.levels) + ", times=" + Arrays.toString (this.times) + ", envTvfDepth=" + this.envTvfDepth + ", envPitchDepth=" + this.envPitchDepth + ", tvfKfPoint=" + this.tvfKfPoint + ", envTimeKf=" + this.envTimeKf + ", envDepthKf=" + this.envDepthKf + ", cutoffKf=" + this.cutoffKf + "]";
+            return "TvfSection [filterMode=" + this.filterMode + ", cutoff=" + this.cutoff + ", resonance=" + this.resonance + ", velocityCurveType=" + this.velocityCurveType + ", cutoffVelocitySens=" + this.cutoffVelocitySens + ", timeVelocitySens=" + this.timeVelocitySensitivity + ", envelopeVelocitySens=" + this.envelopeVelocitySens + ", levels=" + Arrays.toString (this.levels) + ", times=" + Arrays.toString (this.times) + ", envTvfDepth=" + this.envTvfDepth + ", envPitchDepth=" + this.envPitchDepth + ", tvfKfPoint=" + this.tvfKfPoint + ", envTimeKf=" + this.envTimeKf + ", envDepthKf=" + this.envDepthKf + ", cutoffKf=" + this.cutoffKf + "]";
         }
     }
 

@@ -10,7 +10,6 @@ import java.util.List;
 
 import de.mossgrabers.convertwithmoss.core.IMultisampleSource;
 import de.mossgrabers.convertwithmoss.core.INotifier;
-import de.mossgrabers.convertwithmoss.core.settings.MetadataSettingsUI;
 import de.mossgrabers.convertwithmoss.format.iso.AbstractIsoDetector;
 import de.mossgrabers.convertwithmoss.format.iso.IsoFormat;
 import de.mossgrabers.convertwithmoss.format.iso.IsoFormatIdentifier;
@@ -22,7 +21,7 @@ import de.mossgrabers.convertwithmoss.format.iso.IsoFormatIdentifier;
  *
  * @author Jürgen Moßgraber
  */
-public class AkaiS1000Detector extends AbstractIsoDetector<MetadataSettingsUI>
+public class AkaiS1000Detector extends AbstractIsoDetector<AkaiS1000DetectorUI>
 {
     /**
      * Constructor.
@@ -31,7 +30,7 @@ public class AkaiS1000Detector extends AbstractIsoDetector<MetadataSettingsUI>
      */
     public AkaiS1000Detector (final INotifier notifier)
     {
-        super ("Akai S1000/S3000", "S1000", notifier, new MetadataSettingsUI ("S1000"), ".iso", ".img");
+        super ("Akai S1000/S3000", "S1000", notifier, new AkaiS1000DetectorUI ("S1000"), ".iso", ".img");
     }
 
 

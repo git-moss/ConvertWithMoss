@@ -40,6 +40,10 @@ public class MV8000Smt
     public static final int      KEY_FOLLOW_NORMAL  = 40;
     /** Pitch key-follow value for 0% (fixed pitch). */
     public static final int      KEY_FOLLOW_OFF     = 32;
+    /** The highest lower bound of a velocity range, the upper bound is always at least 1 above. */
+    public static final int      MAX_VELOCITY_LOW   = 126;
+    /** The widest velocity fade the firmware accepts. */
+    public static final int      MAX_VELOCITY_FADE  = 125;
 
     private final MV8000BitArray bits;
     private final int            baseOffset;
@@ -209,7 +213,7 @@ public class MV8000Smt
     /**
      * Set the lower bound of the velocity range.
      *
-     * @param velocityLow The lower bound in the range of 1..127
+     * @param velocityLow The lower bound in the range of 1..126
      */
     public void setVelocityLow (final int velocityLow)
     {
@@ -231,7 +235,7 @@ public class MV8000Smt
     /**
      * Set the velocity fade width below the lower bound.
      *
-     * @param fadeLow The fade width in the range of 0..127
+     * @param fadeLow The fade width in the range of 0..125
      */
     public void setVelocityFadeLow (final int fadeLow)
     {
@@ -253,7 +257,7 @@ public class MV8000Smt
     /**
      * Set the upper bound of the velocity range.
      *
-     * @param velocityHigh The upper bound in the range of 1..127
+     * @param velocityHigh The upper bound in the range of 2..127, above the lower bound
      */
     public void setVelocityHigh (final int velocityHigh)
     {
@@ -275,7 +279,7 @@ public class MV8000Smt
     /**
      * Set the velocity fade width above the upper bound.
      *
-     * @param fadeHigh The fade width in the range of 0..127
+     * @param fadeHigh The fade width in the range of 0..125
      */
     public void setVelocityFadeHigh (final int fadeHigh)
     {

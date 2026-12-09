@@ -39,8 +39,8 @@ import de.mossgrabers.convertwithmoss.format.wav.WavFileSampleData;
  */
 public class AkaiS1000ProgramConverter
 {
-    /** The number of voices of an Akai S1000/S3000. */
-    private static final int    MAX_POLYPHONY               = 16;
+    /** The number of voices of an Akai S3000 (the S1000 has 16). */
+    private static final int    MAX_POLYPHONY               = 32;
 
     /**
      * The sampler scales every parameter which it displays in the range of [0..99] - and every
@@ -161,7 +161,7 @@ public class AkaiS1000ProgramConverter
      * upper third, while the middle of the range - where sample libraries place their evolving
      * layers - sits between 300 Hz and 1 kHz.
      */
-    private static final int [] FILTER_CUTOFF               =
+    static final int []         FILTER_CUTOFF               =
     {
         13,
         14,
@@ -269,10 +269,10 @@ public class AkaiS1000ProgramConverter
      * One step of the scaled parameter range on the loudness scale of the sound hardware, which
      * spans 60.5 dB over its 255 steps.
      */
-    private static final double DECIBEL_PER_STEP            = 0.2372;
+    static final double         DECIBEL_PER_STEP            = 0.2372;
 
     /** The scaled value which the loudness of the sound hardware plays at its full level. */
-    private static final int    FULL_LEVEL                  = 255;
+    static final int            FULL_LEVEL                  = 255;
 
     /**
      * The semi-tones of a pitch modulation amount (0, 4, 9, 13, ... 50) at the full output of the
@@ -300,9 +300,9 @@ public class AkaiS1000ProgramConverter
     // are the same as for the S5000/S6000 (AKP)
 
     /** The LFO rate of the default setting 50 in Hertz, which gives a common vibrato. */
-    private static final double LFO_RATE_CENTER_HZ          = 5.0;
+    static final double         LFO_RATE_CENTER_HZ          = 5.0;
     /** The factor by which the LFO rate changes over half of the range (49 steps). */
-    private static final double LFO_RATE_FACTOR             = 5.0;
+    static final double         LFO_RATE_FACTOR             = 5.0;
     /** The cutoff modulation of the maximum LFO output and amount in cents (4 octaves). */
     private static final double LFO_CUTOFF_FULL_DEPTH_CENTS = 4800;
     /** The loudness modulation of the maximum LFO output and amount in dB. */
@@ -380,8 +380,8 @@ public class AkaiS1000ProgramConverter
      */
     public static void applyVoiceSettings (final IMultisampleSource multisampleSource, final List<AkaiS1000Program> programs)
     {
-        // Each program limits itself to 1-16 of the 16 voices of the sampler. A note occupies a
-        // voice in every layered program, therefore the smallest limit wins
+        // Each program limits itself to 1-16 resp. 1-32 of the voices of the sampler. A note
+        // occupies a voice in every layered program, therefore the smallest limit wins
         int polyphony = 0;
         for (final AkaiS1000Program program: programs)
         {
@@ -694,7 +694,7 @@ public class AkaiS1000ProgramConverter
      * @param amount The amount in the range of [-50..50]
      * @return The semi-tones in the range of [-12..12]
      */
-    private static double pitchAmountToSemitones (final int amount)
+    static double pitchAmountToSemitones (final int amount)
     {
         final int value = Math.clamp (Math.abs (amount), 0, 50);
         int semitones = 0;
@@ -766,7 +766,7 @@ public class AkaiS1000ProgramConverter
      *            for an offset
      * @return The loudness in decibel, relative to the full level for an absolute value
      */
-    private static double scaledLoudnessToDecibel (final int loudness)
+    static double scaledLoudnessToDecibel (final int loudness)
     {
         final int magnitude = PARAMETER_SCALE[Math.clamp (Math.abs (loudness), 0, 99)];
         return (loudness < 0 ? -magnitude : magnitude) * DECIBEL_PER_STEP;
@@ -786,7 +786,7 @@ public class AkaiS1000ProgramConverter
      * @param sustain The sustain in the range of [0..99]
      * @return The level in the range of [0..1]
      */
-    private static double scaledSustainToLevel (final int sustain)
+    static double scaledSustainToLevel (final int sustain)
     {
         final int scaledSustain = PARAMETER_SCALE[Math.clamp (sustain, 0, 99)];
         if (scaledSustain <= 0)

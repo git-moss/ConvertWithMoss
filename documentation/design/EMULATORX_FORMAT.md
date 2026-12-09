@@ -62,7 +62,7 @@ size from the chunk header instead of assuming it. The observed generations are:
 | `LIST FuGL`          | absent                      | 1279 bytes, three function generators |
 | Sample header        | version 1, audio at 184     | version 2, audio at 188, `EXLZ` trailer |
 
-Fields were appended rather than inserted: the chorus float at offset 27 of `E5Oc` sits at the same
+Fields were appended rather than inserted: the chorus width at offset 27 of `E5Oc` sits at the same
 place in both the 40 and the 50 byte version, and the sample index and original key of `Zhdr` are at
 the same offsets in both of its versions.
 
@@ -178,7 +178,7 @@ The payload is a sequence of chunks:
 | `Phdr`      | 154  | Preset header                                                     |
 | `E5IC`      | 20   | Initial controller values, `-1` for 'unset'                       |
 | `E5CL`      | 516  | Preset wide modulation cords, unused in the factory banks         |
-| `E5MP`      | 12   | MIDI parameters                                                   |
+| `E5MP`      | 12   | The rates of the two lag processors (see the voice)               |
 | `EXPs`      | 12   | Preset settings, byte 5 is the preset volume (100)                |
 | `LIST AEL ` | 44   | Arpeggiator, two `E5E1` chunks                                    |
 | `LIST RmpL` | 48   | Ramp generators, two `ERmp` chunks                                |
@@ -210,9 +210,9 @@ zone per voice, so a voice is effectively one sample zone; a keyboard map is bui
 
 | Tag         | Size | Content                                                           |
 |-------------|------|-------------------------------------------------------------------|
-| `Vhdr`      | 16   | Voice header                                                      |
+| `Vhdr`      | 16   | Voice header, incl. the pitch bend range                          |
 | `E5Vs`      | 14   | Voice settings, byte 5 and byte 13 are 100                        |
-| `E5MP`      | 12   | MIDI parameters                                                   |
+| `E5MP`      | 12   | The rates of the two lag processors                               |
 | `LIST TWL ` | 52   | Three `ETW ` windows: key, velocity and real-time                 |
 | `LIST CCWL` | 94   | Five `ECCw` continuous controller windows                         |
 | `E5Oc`      | 50   | Oscillator                                                        |
@@ -241,7 +241,7 @@ in semitones, and the float at offset 16 is the fine tuning in cents. The manual
 tuning is always a multiple of 100/64 cents because the E-mu tunes in 1/64 semitone steps. Transpose
 shifts the keyboard position of the voice while coarse tuning stretches its samples - for a voice
 with a single zone, which is what the factory banks use throughout, both simply offset the playback
-pitch. The float at offset 27 is a chorus parameter.
+pitch. The float at offset 27 is the chorus width.
 
 `E5Am` is `version(4) volume(float, 4) pan(1) reserved(3)`. The volume is the value in decibels, the
 range the manual gives is -96 dB to +10 dB with a default of 0 dB. Across all 18670 voices no value
@@ -254,9 +254,9 @@ The pan is a signed byte, which the manual confirms as -64 for hard left to +63 
 E-mu banks stay inside that range but banks written by third party converters use up to ±127, so a
 reader has to clamp.
 
-`E5Fl` is `version(4) type(1) cutoff(float, 4) reserved(53)`, always version 1 and 62 bytes long.
-The cutoff is normalized to 0..1; the resonance is zero in every voice of the corpus and its
-position in the chunk is unknown.
+`E5Fl` is `version(4) type(1) cutoff(float, 4) gain(float, 4) reserved(49)`, always version 1 and
+62 bytes long. The cutoff is normalized to 0..1; the gain, which is the resonance, is zero in every
+voice of the corpus.
 
 The filter type is **not** an index into the list of 55 filters the manual prints - the Emulator X3
 inserted the 'Morph Designer' filter in the middle of that list, which would have renumbered every
@@ -279,6 +279,85 @@ none at 3..7, 10..15 or 19..31.
 | 127        | No Filter                                                          |
 
 Only the low-pass, high-pass and band-pass groups have an equivalent outside the E-mu world.
+
+### Fields of Emulator X
+
+Emulator X contains a table of the names of all 637 voice parameters (e.g.
+`oscillator/bend-up-range`), a dispatcher which maps each of them to a field of the voice objects
+and a writer for each chunk. Together they give the meaning of most fields of the voice chunks. The
+offsets are relative to the payload of the chunk, which starts with the 4 byte version.
+
+`Vhdr`:
+
+| Offset | Size | Content                                                            |
+|--------|------|--------------------------------------------------------------------|
+| 0      | 4    | Version, 1                                                         |
+| 4      | 1    | Number of zones                                                    |
+| 5      | 1    | Unknown, 0                                                         |
+| 6      | 1    | Amplifier 'classic response', 1 in all factory banks               |
+| 7      | 4    | Pitch bend up range in semitones (float), 2.0 in the factory banks |
+| 11     | 4    | Pitch bend down range in semitones (float, positive), 2.0          |
+| 15     | 1    | Zero                                                               |
+
+The bend range is the range of the pitch wheel itself: the 'Vintage Keys' bank has no cord from
+the pitch wheel at all but bends by 2 semitones. Emulator X handles the range in whole semitones.
+
+`E5Oc`:
+
+| Offset | Size | Content                                                            |
+|--------|------|--------------------------------------------------------------------|
+| 4      | 1    | Unknown                                                            |
+| 5      | 1    | Key assign group                                                   |
+| 6      | 2    | Key delay in milliseconds                                          |
+| 8      | 2    | Key delay as a tempo value, used depending on the key delay mode   |
+| 10     | 4    | Sample offset in percent of the sample length (float), 0..100      |
+| 14     | 1    | Transpose in semitones (signed), -36..36                           |
+| 15     | 1    | Coarse tuning in semitones (signed), -72..24                       |
+| 16     | 4    | Fine tuning in cents (float)                                       |
+| 20     | 4    | Glide rate                                                         |
+| 24     | 1    | Fixed Pitch Mode                                                   |
+| 25     | 1    | Key mode, 0..14                                                    |
+| 26     | 1    | Unknown                                                            |
+| 27     | 4    | Chorus width in percent (float)                                    |
+| 31     | 4    | Chorus amount in percent (float)                                   |
+| 35     | 1    | Chorus initial ITD in 1/32 (signed), -32..32                       |
+| 36     | 1    | Key latch                                                          |
+| 37     | 1    | Glide curve                                                        |
+| 38     | 1    | Key delay mode                                                     |
+| 39     | 1    | Unknown                                                            |
+| 40     | 4    | Speed (float)                                                      |
+| 44     | 4    | Loop select in percent (float)                                     |
+| 48     | 2    | Loop start flag                                                    |
+
+`E5Am`: byte 9 is a parameter without a name in the table (0x45), byte 10 the envelope dynamic
+range.
+
+`E5Fl`:
+
+| Offset | Size | Content                                                            |
+|--------|------|--------------------------------------------------------------------|
+| 4      | 1    | Filter type                                                        |
+| 5      | 4    | Cutoff, 0..1 (float)                                               |
+| 9      | 4    | Gain, 0..1 (float), the resonance of the low-, high- and band-pass filters |
+| 13     | 12   | Morph parameters 1 to 8 (signed bytes) and 4 further bytes         |
+| 25     | 36   | The six sections of the Morph Designer filter, 6 bytes each (low gain, low frequency, high gain, high frequency, type) |
+| 61     | 1    | Zero                                                               |
+
+`E5Vs` holds four pairs of a byte and a percentage (bytes 4 to 11) and a percentage as 16 bit value
+(100); their meaning is unknown. `E5MP` holds the rates of the two lag processors (float × 10);
+these are the floats which are mostly 4.0 and 7.0 in other banks.
+
+How the 20 E-mu sound sets (119748 voices) use these fields:
+
+* Bend range: ±2 semitones in 114891 voices, ±12 in 2519, 0 (no bend) in 751, others such as ±5,
+  ±8 or +5/-7 (asymmetric). 1135 voices have a cord from the pitch wheel in addition.
+* Filter gain: set in 6764 voices, 2318 of them with a low-pass filter; 1305 of these also have
+  the cord from controller B into the resonance, which adds to it.
+* Sample offset: set in 2852 voices, most often 0.787% (1/127). The engine starts the sample at
+  this percentage of the range between the start and the end of the sample. 47 voices use 100%
+  without any modulation of the sample start (destination 0x34) - why is unknown.
+* Chorus width 100% in 46701 voices, chorus amount in 8028, key mode in 1395, assign group in
+  9960, glide rate in 1274, key delay in 1700, `E5Am` byte 9 in 11797.
 
 ### The cutoff is often parked at the bottom
 
@@ -353,10 +432,10 @@ extend the cord table:
   octave per octave; the centered source swings over twice the range and therefore tracks twice as
   steeply.
 * **Pitch envelope**: the auxiliary envelope (0x58, 0x59, 0x5A) into the pitch, 127 voices.
-* **Pitch bend**: only 1103 voices route the pitch wheel (0x10) into the pitch, mostly with 6 %
-  (2 semitones on the 32 semitone scale). The bend range of all other voices is not stored in the
-  bank - it is a setting of the application - and the two floats of the `E5MP` chunks (mostly 4.0
-  and 7.0) are not a bend range.
+* **Pitch bend**: the bend range is stored in the voice header (see above). Additionally, 1103
+  voices route the pitch wheel (0x10) into the pitch, mostly with 6 % (2 semitones on the 32
+  semitone scale); whether Emulator X adds this cord to the bend range is not known. The two floats
+  of the `E5MP` chunks (mostly 4.0 and 7.0) are the rates of the lag processors.
 * **Fixed Pitch Mode**: byte 24 of `E5Oc` (0/1, 772 voices, mostly drum kits, effects and drones).
   In Orbit-3 it is set in *sfx:Dirt 1 NTP*, whose name marks it as non-transposing, and the manual
   describes the mode as turning the keyboard transposition of the voice off, e.g. for drones. It is
@@ -365,16 +444,60 @@ extend the cord table:
   is a destructive edit of the sample) and no 'loop in release' option; the loop of a sample always
   plays on. *Cycle Groups* (a round robin of the Emulator X3) are set in the key CC window; no bank
   of the corpus uses them, so their encoding is unknown.
-* **Undecoded flags**, candidates for the remaining voice modes: byte 38 of `E5Oc` (0/1, 533 voices of 39 presets, guitars, strings and keys), byte 9 of
-  `E5Am` (0-3, 1302 voices, many of them drum kits) and the rare bytes 4, 6 and 8 of `E5Oc`.
+* **Formerly undecoded flags** (see the fields taken from Emulator X above): byte 38 of `E5Oc`
+  (0/1, 533 voices of 39 presets, guitars, strings and keys) is the key delay mode, bytes 6 and 8
+  of `E5Oc` are the key delay. Byte 9 of `E5Am` (0-3, 1302 voices, many of them drum kits) and the
+  rare byte 4 of `E5Oc` are still unknown.
 
 An envelope chunk `E5Ev` is `version(4) reserved(6)` followed by six stages of
-`time(float, 4) level(float, 4) curve(1)`. The time is in seconds, the level is a percentage. The
+`time(float, 4) level(float, 4) curve(1)`. The level is a percentage (-100..100). The
 manual describes the stages as attack 1, attack 2, decay 1, decay 2, release 1 and release 2: the
 envelope runs from zero towards the level of each stage in turn, holds at the level of decay 2 until
 the note is released - that level is therefore the sustain level - and then runs through the two
 release stages. Every voice has three of them, the amplitude, the filter and the auxiliary envelope;
 the modulation cords give the latter two no depth in any factory bank.
+
+Byte 8 of the chunk is the envelope mode: 1 = time based, 2 = tempo based ('Factory' in the
+display, which shows the time × 127 as an integer rate). The 20 E-mu sound sets use the tempo based
+mode in 1162 of 359244 envelopes. Byte 9 is probably the repeat flag. The curve byte of the stages
+is 0 in all of them.
+
+The time is not in seconds (the largest time in the 'Vintage Keys' bank is 0.4496) but a position in
+the range of 0..1 on a table of 256 times. The following was taken from the code of Emulator X
+which displays and sets the times in seconds (`EmulatorX.exe` of 2008):
+
+* The position is multiplied by 255 and the time is interpolated linearly between the two
+  neighbouring entries of the table. The first 128 entries are the E-mu envelope times from 0 to
+  163.6 seconds (0, 0.012, 0.024, 0.036, 0.048, 0.054, ... 142.362, 163.6); each of the following
+  128 entries is a semitone ratio (2^(1/12)) longer than the previous one, up to 265931 seconds.
+* The time of the table is the time for the full level range. The time of a stage is that time ×
+  the absolute level change of the stage (the level in the range of -1..1 minus the level of the
+  previous stage, 0 in front of attack 1); release 1 and a stage without a level change use the
+  full time. E.g. a decay 2 from 100% to a sustain of 75% at the position 0.2832 (index 72.2 of the
+  table, 4.096 seconds) takes 1.024 seconds.
+* Chunks of version 1 store the positions twice as large, Emulator X halves them when it reads
+  them.
+* Emulator X sets the default release 1 time to 20/127 (0.6606 seconds).
+* The sound engine does not use this table but one of 256 speeds (the time per block divided by
+  the time of the table) and interpolates between the speeds; the result differs from the
+  interpolated times by far less than 1%. A stage runs with this speed through its level change,
+  which gives the same time as above.
+
+In the tempo based mode, the time is the rate divided by 127. The engine looks it up in a table of
+128 speeds, interpolates between them and multiplies the result with the level change of the stage
+and with the tempo, which makes the duration of a stage a number of beats independent of its level
+change:
+
+* Rate 0 is instant.
+* Rates 1 to 6 last 2/3, 0.7, 0.75, 0.8, 5/6 and 0.9 sixteenths of a beat.
+* From rate 7 on, the duration is 1/16 beat × 2^(octave) × the ratio of the step inside the
+  octave (12 steps: 1, 25/24, 9/8, 6/5, 5/4, 4/3, 7/5, 3/2, 8/5, 5/3, 9/5, 15/8). Rate 7 is a 1/16
+  beat, rate 19 a 1/8 beat, rate 127 64 beats (32 seconds at 120 BPM). In the 20 E-mu sound sets
+  2051 tempo based stages use rate 127.
+* The tempo is the one of Emulator X, 120 BPM by default and at most 240 BPM.
+
+The table and the tempo based rates are in `EmulatorXEnvelopeTime`; tempo based envelopes are read
+at 120 BPM.
 
 ## LFO chunk (`E5LF`)
 
@@ -388,9 +511,10 @@ The `LIST LFOL` holds two `E5LF` chunks of 22 bytes, LFO 1 and LFO 2:
 | 12     | 1    | Note division if the rate follows the tempo, 1 in an unused LFO    |
 | 13     | 1    | Wave shape, numbered like the EOS samplers (see E4B_FORMAT.md)     |
 | 14     | 4    | Variation (float)                                                  |
-| 18     | 1    | Key sync, 1 = the LFO restarts with each note (assumed polarity)   |
+| 18     | 1    | Key sync, 1 = the LFO restarts with each note                      |
 | 19     | 1    | 1 = the rate follows the tempo (BPM), the rate field then is 4.082 |
-| 20     | 2    | Unknown, mostly 0                                                  |
+| 20     | 1    | A further LFO parameter, mostly 0                                  |
+| 21     | 1    | Zero                                                               |
 
 An unused LFO has the rate 8.176 Hz, division 1 and shape 1 (sine).
 

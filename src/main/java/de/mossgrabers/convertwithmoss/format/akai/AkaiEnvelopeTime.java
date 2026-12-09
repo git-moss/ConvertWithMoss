@@ -161,6 +161,35 @@ public class AkaiEnvelopeTime
 
 
     /**
+     * Convert the time of an envelope stage into the setting of the S1000/S3000 which comes closest
+     * to it.
+     *
+     * @param seconds The time in seconds
+     * @return The setting in the range of [0..99], 0 being the fastest
+     */
+    public static int fromSeconds (final double seconds)
+    {
+        if (seconds <= 0)
+            return 0;
+
+        // The times grow exponentially, therefore compare on a logarithmic scale
+        final double logSeconds = Math.log (seconds);
+        int bestValue = 0;
+        double bestDistance = Double.MAX_VALUE;
+        for (int value = 0; value <= 99; value++)
+        {
+            final double distance = Math.abs (Math.log (toSeconds (value)) - logSeconds);
+            if (distance < bestDistance)
+            {
+                bestDistance = distance;
+                bestValue = value;
+            }
+        }
+        return bestValue;
+    }
+
+
+    /**
      * Convert a setting of an envelope stage of the S5000/S6000 into the time which that stage
      * takes. The range of [0..100] is mapped onto the one of the S1000/S3000.
      *

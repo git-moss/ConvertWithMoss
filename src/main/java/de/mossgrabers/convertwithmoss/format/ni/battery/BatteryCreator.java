@@ -69,7 +69,7 @@ public class BatteryCreator extends AbstractWavCreator<BatteryCreatorUI>
      */
     public BatteryCreator (final INotifier notifier)
     {
-        super ("NI Battery", TAG_BATTERY, notifier, new BatteryCreatorUI ("Battery"));
+        super ("NI Battery", TAG_BATTERY, notifier, new BatteryCreatorUI (TAG_BATTERY));
     }
 
 

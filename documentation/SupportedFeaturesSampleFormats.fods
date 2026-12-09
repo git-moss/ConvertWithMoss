@@ -6070,7 +6070,9 @@
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>ETW velocity fades</text:p>
      </table:table-cell>
-     <table:table-cell table:style-name="ce19" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
+      <text:p>E5Oc sample offset (% of the sample)</text:p>
+     </table:table-cell>
      <table:table-cell table:style-name="ce19" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>E5Oc transpose, coarse, fine</text:p>
@@ -6126,8 +6128,8 @@
      </table:table-cell>
      <table:table-cell table:style-name="ce24"/>
      <table:table-cell table:style-name="ce15" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
-     <table:table-cell table:number-columns-repeated="2" table:style-name="ce44" office:value-type="string" calcext:value-type="string">
-      <text:p>TODO Implement (Cords): bend range is global, only 1% of the voices have a pitch wheel cord</text:p>
+     <table:table-cell table:number-columns-repeated="2" table:style-name="ce14" office:value-type="string" calcext:value-type="string">
+      <text:p>Vhdr bend range (whole semitones)</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>Aux. envelope -&gt; pitch cord</text:p>
@@ -6146,7 +6148,7 @@
       <text:p>E5Fl cutoff</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
-      <text:p>Controller B -&gt; resonance cords with initial value</text:p>
+      <text:p>E5Fl gain + Controller B -&gt; resonance cords with initial value</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string"><text:p>6-stage envelope +</text:p><text:p>cord depth</text:p>
      </table:table-cell>
@@ -6260,8 +6262,8 @@
      </table:table-cell>
      <table:table-cell table:style-name="ce24"/>
      <table:covered-table-cell table:style-name="ce15"/>
-     <table:table-cell table:number-columns-repeated="2" table:style-name="ce44" office:value-type="string" calcext:value-type="string">
-      <text:p>TODO Implement (Cords): bend range is global, only 1% of the voices have a pitch wheel cord</text:p>
+     <table:table-cell table:number-columns-repeated="2" table:style-name="ce14" office:value-type="string" calcext:value-type="string">
+      <text:p>Vhdr bend range (whole semitones)</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>Aux. envelope -&gt; pitch cord</text:p>

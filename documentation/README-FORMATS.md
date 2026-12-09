@@ -62,7 +62,7 @@ The following multi-sample formats are supported:
 * [Akai MPC500/MPC1000/MPC2500](#akai-mpc500mpc1000mpc2500) - read only
 * [Akai MPC2000/MPC2000XL/MPC3000](#akai-mpc2000mpc2000xlmpc3000) - read only
 * [Akai S900/S950 image](#akai-s900s950-series-disk-image) - read only
-* [Akai S1000/S3000 image](#akai-s1000s3000-series-disk-image) - read only
+* [Akai S1000/S3000 image](#akai-s1000s3000-series-disk-image)
 * [Arturia Synclavier V](#arturia-synclavier-v)
 * [Audiomodern Soundbox format](#audiomodern-soundbox)
 * [Bitwig Multisample](#bitwig-multisample)
@@ -102,7 +102,7 @@ The following multi-sample formats are supported:
 * [Roland MV-8000/MV-8800](#roland-mv-8000mv-8800)
 * [Roland S-10 Series](#roland-s-10-series) - read only
 * [Roland S-50 Series](#roland-s-50-series) - read only
-* [Roland S-770 Series](#roland-s-770-series) - read only
+* [Roland S-770 Series](#roland-s-770-series)
 * [Roland SP-404MK2](#roland-sp-404mk2)
 * [Roland ZEN-Core](#roland-zen-core)
 * [Sample files (AIFF, CAF, FLAC, NCW, OGG, WAV)](#sample-files-aiff-caf-flac-ncw-ogg-wav)
@@ -213,9 +213,30 @@ The Akai S900 is a 12-bit sampler, with a variable sample rate from 7.5 kHz thro
 
 The Akai S1000 and S3000 series are landmark professional digital samplers first introduced by Akai in the late 1980s and early 1990s. The S1000 became widely adopted in studios and electronic music production for its 16-bit PCM sampling, extensive on-board editing, and reliable MIDI integration. The S3000 series built on that legacy with expanded memory, improved filtering, and more advanced modulation and layering capabilities, offering deeper sound design flexibility.
 
-The CD format used with the S1000/S3000 series was a proprietary Akai CD-ROM structure built on standard ISO-9660 physical media but organized according to Akai’s own disk architecture. Data was stored as 16-bit linear PCM sample files along with separate program and keygroup parameter data, arranged in volumes that the sampler’s operating system could index via SCSI. Unlike generic audio CDs (Red Book), these discs were data CDs containing structured directories and allocation tables specific to Akai’s file system, enabling direct loading of samples, programs, and partitions into memory. While ConvertWithMoss cannot directly read the CDs, it can read images created from them with other tools (normally named *.iso). There is no write support.
+The CD format used with the S1000/S3000 series was a proprietary Akai CD-ROM structure built on standard ISO-9660 physical media but organized according to Akai’s own disk architecture. Data was stored as 16-bit linear PCM sample files along with separate program and keygroup parameter data, arranged in volumes that the sampler’s operating system could index via SCSI. Unlike generic audio CDs (Red Book), these discs were data CDs containing structured directories and allocation tables specific to Akai’s file system, enabling direct loading of samples, programs, and partitions into memory. While ConvertWithMoss cannot directly read the CDs, it can read images created from them with other tools (normally named *.iso) and it can write such images, which can be burned on a CD-ROM or used with a SCSI emulator (e.g. ZuluSCSI, BlueSCSI or SCSI2SD).
 
 Programs of a volume which share their MIDI program number (on the same MIDI channel) are combined into one multi-sample with one group per program: selecting that program number on the sampler activates all of them, so they always sound layered. Many CD-ROMs build their final patches this way from 2 or 3 component programs, e.g. 'DIGIJAZZ A' + 'DIGIJAZZ B' become the multi-sample 'DIGIJAZZ'. Zones with an upper velocity of 0 are skipped: a velocity of 0 is a note-off and can never trigger them - they are used to mute the layers which belong to the partner program and to carry copyright information.
+
+### Source Options
+
+* Combine layered programs (same MIDI program number) into one multi-sample: If enabled (the default), the programs which play layered are combined into one multi-sample with one group per program as described above. If disabled, each program becomes a multi-sample of its own. On the command line use the parameter `S1000CombineLayeredPrograms` with the value `1` or `0` (`ISOCombineLayeredPrograms` for the ISO/IMG detector).
+
+### Writing
+
+Each converted multi-sample is written into its own volume, which is named after it and contains its programs and samples. All volumes of a conversion are written into one image (*.iso*); if a library name is set the image is named after it otherwise one image is created for each multi-sample. The volumes are distributed over as many partitions of up to 60MB as required (at most 9). If the image is full, the remaining multi-samples are not written and listed in the log.
+
+* All groups of a multi-sample are combined into one program. If the option *Write each group as a separate program* is enabled, each group becomes a program of its own instead. All programs of a volume share the MIDI program number 1 and therefore play layered.
+* The zones of a program which have the same key range are combined into one key-group, which plays up to 4 samples (velocity layers). Stereo samples are split into a left and a right mono sample (named with the suffixes -L and -R) which are panned hard left and right and occupy 2 of the 4 samples. If a key range requires more than 4 samples or a program more than 99 key-groups, additional programs are created which are layered on top.
+* The lowest key of a key-group is C0 (24). If a program contains lower keys, the program is transposed with its octave shift if possible. Otherwise, the key ranges are clipped to start at C0 and zones which lie completely below it are removed.
+* The samples are converted to 16-bit. Samples with a sample rate above 44.1kHz are down-sampled to 44.1kHz, samples below 22.05kHz are up-sampled to 22.05kHz.
+* Names are converted to the 12 characters of the Akai character set (upper case letters, digits, space and the characters # + - .).
+* A volume can contain at most 125 (S1000) resp. 509 (S3000) programs and samples. Zones which do not fit are dropped. The samplers can be expanded to at most 32MB of sample memory; a note is logged if a volume requires more.
+* Written are the key and velocity ranges, the root key, the tuning, the key tracking, the volume and panning, the first loop (forwards only) and one-shot zones, the amplitude envelope, the low-pass filter with its envelope (envelope 2), the pitch envelope (if the filter does not use envelope 2), the velocity to volume and to filter cutoff, the pitch-bend range, the polyphony and the vibrato (LFO 1 to pitch).
+
+### Destination Options
+
+* Target Sampler: *S1000/S1100* writes S1000 volumes, programs and samples, which can be loaded by all samplers of the S1000 and S3000 series and the Z4/Z8. *S3000/S3200/S2000/S2800/CD3000* writes the S3000 format, which additionally stores the waveform of the vibrato LFO, the filter resonance and the pitch-bend down range. On the command line use the parameter `S1000TargetFormat` with the value `s1000` or `s3000`.
+* Write each group as a separate program: Disabled by default, which combines all groups of a multi-sample into one program (plus additional layered programs if the limits of a program are exceeded). If enabled, each group is written as a program of its own, which keeps the names of the groups and their program settings (e.g. the vibrato and the pitch-bend range) but requires more programs. On the command line use the parameter `S1000WriteGroupsAsPrograms` with the value `1` or `0`.
 
 ## Akai MESA
 
@@ -697,7 +718,7 @@ The kit file format was reverse-engineered from the official S2400 Kit Builder w
 Searches for files ending with *.ISO, *.IMG or *.HDA. Currently, the following formats can be handled:
 
 * [Akai MPC2000/MPC2000XL](#akai-mpc2000mpc2000xlmpc3000)
-* [Akai S1000/3000](#akai-s1000s3000-series-disk-image)
+* [Akai S1000/3000](#akai-s1000s3000-series-disk-image) (see there for the option to combine layered programs)
 * [E-mu Emulator](#e-mu-emulator) (only *.IMG)
 * [E-mu Emulator II](#e-mu-emulator-ii) (only *.IMG)
 * [E-mu Emulator III](#e-mu-emulator-iiiiiixesi)
@@ -966,7 +987,19 @@ There was a specific CD-ROM drive for the S-550 (CD-5). This format can be read 
 
 The Roland S-770 series comprises a family of digital PCM samplers introduced between 1989 and 1995, including the S-750, S-770, S-760, DJ-70, DJ-70 MkII, and SP-700. These instruments share a common sampling architecture based on high-resolution PCM playback, digital resonant Time Variant Filters (TVFs), and sophisticated modulation and envelope generators. The flagship S-770 expanded the platform with advanced multisampling capabilities, internal digital signal processing, and video-based graphical editing, while the later S-760 provided similar functionality in a more compact and cost-effective form. The DJ-70 and SP-700 adapted the technology for performance-oriented and phrase-sampling applications.
 
-Only reading is supported. But it supports both HD/CD-Rom and diskette image files. Also files that span multiple diskettes are supported (all disk files need to be in the same folder).
+Reading supports both HD/CD-Rom and diskette image files. Also files that span multiple diskettes are supported (all disk files need to be in the same folder).
+
+Writing creates a CD-ROM image (*.iso*) in the layout of a disk formatted by an S-760. Copy the image to the SD card of a SCSI emulator (e.g. a ZuluSCSI in CD-ROM mode) or burn it on a CD-ROM and load the performances on the sampler from the CD-ROM drive. The image contains no operating system, the S-760 and SP-700 start from their internal ROM. An image holds up to 512 performances, 1024 patches, 4096 partials and 8192 samples with about 600MB of audio data. A library is written into one image. The layout was taken from S-760 CD-ROM images which are known to work on the hardware, the written images are not yet tested on the hardware. The following mapping is applied:
+
+* Each multi-sample becomes a patch. Since the sampler lists the performances of a disk for loading, a performance is added for each patch which plays it on MIDI channel 1. A performance source is written as a performance with up to 32 parts (patch, MIDI channel, level, panning and key range of each instrument).
+* The keyboard of a patch (A0-C8, zones outside of this range are skipped) is split into partials: each key range with a different set of zones becomes a partial. The 4 sample slots of a partial hold the velocity layers incl. their velocity fades. A stereo zone uses 2 slots, its left and right channel are stored as 2 mono samples which are panned hard left and right. If more than 4 slots are required, the stereo samples of the key range are mixed down to mono, if there are more than 4 velocity layers, the lowest layers are removed.
+* Samples are stored with 48, 44.1, 24 or 22.05kHz. Samples with a higher sample rate are down-sampled to 48kHz. If any other sample rate is used in a multi-sample, all of its samples are converted to 48kHz.
+* All names consist of a group of 3 characters, a colon and up to 12 characters, e.g. *STR:Violins*, since the sampler always displays the 4th character as the separator. The group of a patch is its category (e.g. *STR*, *PNO*) or *---* if the category is unknown, partials and samples use the group of their patch and performances which are converted from a performance use *MLT*.
+* The amplitude envelope, the filter (low-, band- and high-pass) incl. its envelope, the pitch envelope (shares the envelope of the filter), the LFO (from the first active pitch, cutoff or amplitude LFO) and the modulation wheel depths, the tuning, level, panning, key tracking and the pitch bend range are converted.
+
+### Destination Options
+
+* Shorten the name for the device display: Keeps only the last separated part of the name (after " - ", " / ", " : " or " | "). The name fields of this format hold only 16 characters. CLI: `S7xxShortenName=1`.
 
 The LFO of a partial is converted to the pitch, cutoff and amplitude LFOs, the LFO depths of the modulation wheel are added as modulation wheel depths. The LFO rates and the pitch depth were measured on an XV-5080 (a depth of 63 modulates the pitch by ±1.5 octaves), the scaling of the TVF and TVA depths is estimated. The delay key follow, the detune and the modulation of the LFO rate are not converted, the bend wave forms (B.UP, B.DW) are converted to saw-tooth waves.
 

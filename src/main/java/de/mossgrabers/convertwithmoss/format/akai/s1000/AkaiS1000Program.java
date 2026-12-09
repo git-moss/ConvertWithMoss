@@ -37,7 +37,7 @@ public class AkaiS1000Program
     private byte                 midiProgramNumber;
     // 0..15, 255=OMNI
     private byte                 midiChannel;
-    // 1..16
+    // 0..15 (S1000) resp. 0..31 (S3000) for 1..16 resp. 1..32 voices
     private byte                 polyphony;
     // 0=LOW 1=NORM 2=HIGH 3=HOLD
     @SuppressWarnings("unused")
@@ -370,13 +370,14 @@ public class AkaiS1000Program
 
     /**
      * Get the polyphony of the program, which is the maximum number of voices the program may
-     * allocate.
+     * allocate. It is stored 0-based: the factory programs contain 15 on the S1000 (16 voices) and
+     * 31 on the S3000 (32 voices).
      *
-     * @return The polyphony in the range of [1..16]
+     * @return The polyphony in the range of [1..32]
      */
     public int getPolyphony ()
     {
-        return this.polyphony & 0xFF;
+        return (this.polyphony & 0xFF) + 1;
     }
 
 

@@ -13,8 +13,8 @@ import java.util.List;
 import de.mossgrabers.convertwithmoss.core.IMultisampleSource;
 import de.mossgrabers.convertwithmoss.core.INotifier;
 import de.mossgrabers.convertwithmoss.core.IPerformanceSource;
-import de.mossgrabers.convertwithmoss.core.settings.MetadataSettingsUI;
 import de.mossgrabers.convertwithmoss.format.akai.mpc2000.AkaiMPC2000Detector;
+import de.mossgrabers.convertwithmoss.format.akai.s1000.AkaiS1000DetectorUI;
 import de.mossgrabers.convertwithmoss.format.emu.emulator3.Emulator3Detector;
 import de.mossgrabers.convertwithmoss.format.emu.emulator4.Emu3DiskImage;
 import de.mossgrabers.convertwithmoss.format.emu.emulator4.Emulator4Detector;
@@ -29,7 +29,7 @@ import de.mossgrabers.convertwithmoss.format.roland.s7xx.S770Detector;
  *
  * @author Jürgen Moßgraber
  */
-public class IsoDetector extends AbstractIsoDetector<MetadataSettingsUI>
+public class IsoDetector extends AbstractIsoDetector<AkaiS1000DetectorUI>
 {
     private static final String         IDS_ISO_PROCESSING_FORMAT = "IDS_ISO_PROCESSING_FORMAT";
 
@@ -47,7 +47,7 @@ public class IsoDetector extends AbstractIsoDetector<MetadataSettingsUI>
      */
     public IsoDetector (final INotifier notifier)
     {
-        super ("ISO/IMG file", "ISO", notifier, new MetadataSettingsUI ("ISO"), ".iso", ".img", ".out", ".sdk", ".hda");
+        super ("ISO/IMG file", "ISO", notifier, new AkaiS1000DetectorUI ("ISO"), ".iso", ".img", ".out", ".sdk", ".hda");
 
         this.emulator3Detector = new Emulator3Detector (notifier);
         this.emulator4Detector = new Emulator4Detector (notifier);

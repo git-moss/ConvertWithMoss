@@ -67,9 +67,10 @@ public class AkaiS1000Sample
      *
      * @param disk The disk to read from
      * @param dataPosition The position where the data starts
+     * @param isS3000 If it is an S3000 sample, which has a longer header (192 instead of 150 bytes)
      * @throws IOException Could not read the sample
      */
-    public AkaiS1000Sample (final AkaiDiskImage disk, final int dataPosition) throws IOException
+    public AkaiS1000Sample (final AkaiDiskImage disk, final int dataPosition, final boolean isS3000) throws IOException
     {
         disk.setPosition (dataPosition, AkaiStreamWhence.START);
 
@@ -117,7 +118,7 @@ public class AkaiS1000Sample
         // Only valid on S3000 series
         this.loopTuneOffset = disk.readInt8 ();
 
-        this.imageOffset = dataPosition + 150;
+        this.imageOffset = dataPosition + (isS3000 ? 192 : 150);
 
         disk.setPosition (this.imageOffset, AkaiStreamWhence.START);
         this.samples = new short [this.numberOfSamples];

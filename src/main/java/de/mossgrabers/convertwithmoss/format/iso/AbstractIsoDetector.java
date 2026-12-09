@@ -16,11 +16,11 @@ import de.mossgrabers.convertwithmoss.core.IMultisampleSource;
 import de.mossgrabers.convertwithmoss.core.INotifier;
 import de.mossgrabers.convertwithmoss.core.detector.AbstractDetector;
 import de.mossgrabers.convertwithmoss.core.model.IGroup;
-import de.mossgrabers.convertwithmoss.core.settings.MetadataSettingsUI;
 import de.mossgrabers.convertwithmoss.file.AudioFileUtils;
 import de.mossgrabers.convertwithmoss.format.akai.diskformat.AkaiDiskImage;
 import de.mossgrabers.convertwithmoss.format.akai.diskformat.AkaiPartition;
 import de.mossgrabers.convertwithmoss.format.akai.diskformat.IAkaiVolume;
+import de.mossgrabers.convertwithmoss.format.akai.s1000.AkaiS1000DetectorUI;
 import de.mossgrabers.convertwithmoss.format.akai.s1000.AkaiS1000Program;
 import de.mossgrabers.convertwithmoss.format.akai.s1000.AkaiS1000ProgramConverter;
 import de.mossgrabers.convertwithmoss.format.akai.s1000.AkaiS1000Sample;
@@ -34,7 +34,7 @@ import de.mossgrabers.convertwithmoss.format.akai.s1000.AkaiS1000Volume;
  *
  * @author Jürgen Moßgraber
  */
-public abstract class AbstractIsoDetector<T extends MetadataSettingsUI> extends AbstractDetector<T>
+public abstract class AbstractIsoDetector<T extends AkaiS1000DetectorUI> extends AbstractDetector<T>
 {
     /**
      * Constructor.
@@ -88,7 +88,7 @@ public abstract class AbstractIsoDetector<T extends MetadataSettingsUI> extends 
 
                         final List<AkaiS1000Sample> samples = s1000Volume.getSamples ();
                         final String volumeName = s1000Volume.getName ();
-                        for (final List<AkaiS1000Program> layeredPrograms: groupLayeredPrograms (s1000Volume.getPrograms ()))
+                        for (final List<AkaiS1000Program> layeredPrograms: groupLayeredPrograms (s1000Volume.getPrograms (), this.settingsConfiguration.isCombineLayeredPrograms ()))
                         {
                             // The combination is documented by the multi-sample itself - it is
                             // named after the programs it combines and every one of them becomes a
@@ -135,14 +135,16 @@ public abstract class AbstractIsoDetector<T extends MetadataSettingsUI> extends 
      * final patches from 2 or 3 component programs.
      *
      * @param programs The programs of a volume
+     * @param combineLayeredPrograms If false, each program is put into its own stack
      * @return The programs grouped into the stacks which play together, in the order of the volume
      */
-    private static Collection<List<AkaiS1000Program>> groupLayeredPrograms (final List<AkaiS1000Program> programs)
+    private static Collection<List<AkaiS1000Program>> groupLayeredPrograms (final List<AkaiS1000Program> programs, final boolean combineLayeredPrograms)
     {
         final Map<String, List<AkaiS1000Program>> layeredPrograms = new LinkedHashMap<> ();
-        for (final AkaiS1000Program program: programs)
+        for (int i = 0; i < programs.size (); i++)
         {
-            final String selectionKey = program.getMidiProgramNumber () + ":" + (program.getMidiChannel () & 0xFF);
+            final AkaiS1000Program program = programs.get (i);
+            final String selectionKey = combineLayeredPrograms ? program.getMidiProgramNumber () + ":" + (program.getMidiChannel () & 0xFF) : Integer.toString (i);
             layeredPrograms.computeIfAbsent (selectionKey, _ -> new ArrayList<> ()).add (program);
         }
         return layeredPrograms.values ();

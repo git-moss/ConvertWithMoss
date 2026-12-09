@@ -161,7 +161,7 @@ public class EmulatorXCreator extends AbstractCreator<EmptySettingsUI>
                     final Sample sample = this.addSample (zone, samples, samplesByContent);
                     if (sample == null)
                         continue;
-                    voices.add (createVoice (zone, sample.index));
+                    voices.add (createVoice (zone, sample.index, sample.file.getNumFrames ()));
                     hasResonance |= getResonance (zone) > 0;
                 }
 
@@ -412,17 +412,19 @@ public class EmulatorXCreator extends AbstractCreator<EmptySettingsUI>
      *
      * @param zone The zone
      * @param sampleIndex The 1-based index of the sample of the zone
+     * @param numFrames The number of frames of the sample of the zone
      * @return The complete voice chunk
      * @throws IOException Could not assemble the voice
      */
-    private static byte [] createVoice (final ISampleZone zone, final int sampleIndex) throws IOException
+    private static byte [] createVoice (final ISampleZone zone, final int sampleIndex, final int numFrames) throws IOException
     {
         final byte [] voiceHeader = new byte [EmulatorXConstants.VOICE_HEADER_SIZE];
         EmulatorXConstants.putU32BE (voiceHeader, 0, EmulatorXConstants.VERSION_1);
         voiceHeader[4] = 1;
         voiceHeader[6] = 1;
-        voiceHeader[7] = 0x40;
-        voiceHeader[11] = 0x40;
+        // Emulator X sets the bend range in whole semitones, the down range as a positive number
+        EmulatorXConstants.putFloatBE (voiceHeader, EmulatorXConstants.VOICE_HEADER_BEND_UP, Math.round (Math.abs (zone.getBendUp ()) / 100.0f));
+        EmulatorXConstants.putFloatBE (voiceHeader, EmulatorXConstants.VOICE_HEADER_BEND_DOWN, Math.round (Math.abs (zone.getBendDown ()) / 100.0f));
 
         final byte [] voiceSettings = new byte [14];
         EmulatorXConstants.putU32BE (voiceSettings, 0, EmulatorXConstants.VERSION_2);
@@ -436,7 +438,7 @@ public class EmulatorXCreator extends AbstractCreator<EmptySettingsUI>
         // The key and velocity ranges are put into the voice, the zone below leaves them open
         out.write (EmulatorXChunk.createList (EmulatorXConstants.WINDOW_LIST_TYPE, List.of (createWindow (zone.getKeyLow (), zone.getNoteCrossfadeLow (), zone.getNoteCrossfadeHigh (), zone.getKeyHigh ()), createWindow (zone.getVelocityLow (), zone.getVelocityCrossfadeLow (), zone.getVelocityCrossfadeHigh (), zone.getVelocityHigh ()), createWindow (0, 0, 0, 127))));
         out.write (EmulatorXChunk.createList ("CCWL", createControllerWindows ()));
-        out.write (EmulatorXChunk.create (EmulatorXConstants.OSCILLATOR_TAG, createOscillator (zone)));
+        out.write (EmulatorXChunk.create (EmulatorXConstants.OSCILLATOR_TAG, createOscillator (zone, numFrames)));
         out.write (EmulatorXChunk.create (EmulatorXConstants.AMPLIFIER_TAG, createAmplifier (zone)));
         out.write (EmulatorXChunk.create (EmulatorXConstants.FILTER_TAG, createFilter (zone)));
         final IEnvelopeModulator pitchModulator = zone.getPitchEnvelopeModulator ();
@@ -453,12 +455,13 @@ public class EmulatorXCreator extends AbstractCreator<EmptySettingsUI>
 
 
     /**
-     * Create the oscillator chunk which carries the tuning of a zone.
+     * Create the oscillator chunk which carries the tuning and the sample start of a zone.
      *
      * @param zone The zone
+     * @param numFrames The number of frames of the sample of the zone
      * @return The payload of the chunk
      */
-    private static byte [] createOscillator (final ISampleZone zone)
+    private static byte [] createOscillator (final ISampleZone zone, final int numFrames)
     {
         final byte [] data = createVersionedChunk (EmulatorXConstants.OSCILLATOR_SIZE, EmulatorXConstants.VERSION_OSCILLATOR);
         // The coarse tuning is limited to the range of a signed byte, the rest goes into the fine
@@ -469,6 +472,9 @@ public class EmulatorXCreator extends AbstractCreator<EmptySettingsUI>
         EmulatorXConstants.putFloatBE (data, EmulatorXConstants.OSCILLATOR_FINE_TUNE, EmulatorXConstants.quantizeFineTune ((tuning - semitones) * 100.0));
         if (zone.getKeyTracking () == 0)
             data[EmulatorXConstants.OSCILLATOR_FIXED_PITCH] = 1;
+        // The complete sample is written, the start of the zone becomes the sample offset
+        if (zone.getStart () > 0 && numFrames > 0)
+            EmulatorXConstants.putFloatBE (data, EmulatorXConstants.OSCILLATOR_SAMPLE_START, (float) Math.clamp (zone.getStart () * 100.0 / numFrames, 0, 100));
         return data;
     }
 
@@ -542,7 +548,8 @@ public class EmulatorXCreator extends AbstractCreator<EmptySettingsUI>
     /**
      * Create one envelope chunk. The six stages of the E-mu envelope are attack 1, attack 2, decay
      * 1, decay 2, release 1 and release 2; the attack of the model becomes attack 2, its hold decay
-     * 1, its decay and sustain decay 2 and its release becomes release 1.
+     * 1, its decay and sustain decay 2 and its release becomes release 1. The times are stored as
+     * positions on the time table of Emulator X.
      *
      * @param envelope The envelope or null to write an empty one, which is what the factory banks
      *            use for the filter and the auxiliary envelope; those two have no effect because
@@ -584,7 +591,7 @@ public class EmulatorXCreator extends AbstractCreator<EmptySettingsUI>
         for (int stage = 0; stage < EmulatorXConstants.ENVELOPE_NUM_STAGES; stage++)
         {
             final int offset = EmulatorXConstants.ENVELOPE_STAGES + stage * EmulatorXConstants.ENVELOPE_STAGE_SIZE;
-            EmulatorXConstants.putFloatBE (data, offset, (float) times[stage]);
+            EmulatorXConstants.putFloatBE (data, offset, (float) EmulatorXEnvelopeTime.toValue (times[stage], EmulatorXEnvelopeTime.getLevelChange (levels, stage)));
             EmulatorXConstants.putFloatBE (data, offset + 4, (float) (levels[stage] * EmulatorXConstants.FULL_LEVEL));
         }
         return EmulatorXChunk.create (EmulatorXConstants.ENVELOPE_TAG, data);
