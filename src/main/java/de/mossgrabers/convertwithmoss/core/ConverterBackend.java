@@ -55,6 +55,7 @@ import de.mossgrabers.convertwithmoss.format.akai.mpc2000.AkaiMPC2000Detector;
 import de.mossgrabers.convertwithmoss.format.akai.mpc60.AkaiMPC60Detector;
 import de.mossgrabers.convertwithmoss.format.akai.s1000.AkaiS1000Creator;
 import de.mossgrabers.convertwithmoss.format.akai.s1000.AkaiS1000Detector;
+import de.mossgrabers.convertwithmoss.format.akai.s700.AkaiS700Detector;
 import de.mossgrabers.convertwithmoss.format.akai.s900.AkaiS900Detector;
 import de.mossgrabers.convertwithmoss.format.bitwig.BitwigMultisampleCreator;
 import de.mossgrabers.convertwithmoss.format.bitwig.BitwigMultisampleDetector;
@@ -239,6 +240,7 @@ public class ConverterBackend
         this.detectors.add (new AkaiMPC1000Detector (notifier));
         this.detectors.add (new AkaiMPC2000Detector (notifier));
         this.detectors.add (new MPCModernDetector (notifier));
+        this.detectors.add (new AkaiS700Detector (notifier));
         this.detectors.add (new AkaiS900Detector (notifier));
         this.detectors.add (new AkaiS1000Detector (notifier));
         this.detectors.add (new SynclavierVDetector (notifier));

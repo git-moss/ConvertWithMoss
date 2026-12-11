@@ -302,7 +302,6 @@ public class S770Creator extends AbstractCreator<ShortNameSettingsUI>
             return;
 
         if (performanceSources == null)
-        {
             // Each patch is offered as a performance which plays the patch on MIDI channel 1
             for (final IMultisampleSource multisampleSource: multisampleSources)
             {
@@ -318,7 +317,6 @@ public class S770Creator extends AbstractCreator<ShortNameSettingsUI>
                     break;
                 }
             }
-        }
         else
             for (final IPerformanceSource performanceSource: performanceSources)
                 if (image.addPerformance (createPerformance (performanceSource, patchIndices)) < 0)
@@ -435,12 +433,10 @@ public class S770Creator extends AbstractCreator<ShortNameSettingsUI>
         int numZonesOutOfRange = 0;
         for (final IGroup group: multisampleSource.getNonEmptyGroups (true))
             for (final ISampleZone zone: group.getSampleZones ())
-            {
                 if (zone.getKeyHigh () < LOWEST_KEY || zone.getKeyLow () > HIGHEST_KEY)
                     numZonesOutOfRange++;
                 else
                     zones.add (zone);
-            }
 
         // Each key range with a different set of zones becomes a partial
         final Patch patch = new Patch ();
@@ -674,7 +670,7 @@ public class S770Creator extends AbstractCreator<ShortNameSettingsUI>
 
         final int sampleIndex = image.addSample (sample);
         if (sampleIndex >= 0)
-                sampleIndicesByContent.put (contentKey, Integer.valueOf (sampleIndex));
+            sampleIndicesByContent.put (contentKey, Integer.valueOf (sampleIndex));
         return sampleIndex;
     }
 
@@ -698,13 +694,12 @@ public class S770Creator extends AbstractCreator<ShortNameSettingsUI>
                 sample.loopStart = loopStart;
                 sample.loopEnd = loopEnd;
                 // 0 = Forward, 1 = Forward + Release, 4 = Alternate, 6 = Reverse
-                final LoopType type = loop.getType ();
-                if (type == LoopType.ALTERNATING)
-                    sample.loopMode = 4;
-                else if (type == LoopType.BACKWARDS)
-                    sample.loopMode = 6;
-                else
-                    sample.loopMode = loop.isLoopUntilRelease () ? 1 : 0;
+                sample.loopMode = switch (loop.getType ())
+                {
+                    case LoopType.ALTERNATING -> 4;
+                    case LoopType.BACKWARDS -> 6;
+                    default -> loop.isLoopUntilRelease () ? 1 : 0;
+                };
                 return;
             }
         }
@@ -784,9 +779,9 @@ public class S770Creator extends AbstractCreator<ShortNameSettingsUI>
 
 
     /**
-     * Fill an envelope of a partial. The start level is followed by the attack (time 1) to level
-     * 1, the hold (time 2) to level 2, the decay (time 3) to the sustain level and the release
-     * (time 4).
+     * Fill an envelope of a partial. The start level is followed by the attack (time 1) to level 1,
+     * the hold (time 2) to level 2, the decay (time 3) to the sustain level and the release (time
+     * 4).
      *
      * @param destination The envelope to fill
      * @param source The source envelope
@@ -871,7 +866,8 @@ public class S770Creator extends AbstractCreator<ShortNameSettingsUI>
 
 
     /**
-     * Convert an LFO rate in Hertz to the rate value. Inverse of the measured table of the detector.
+     * Convert an LFO rate in Hertz to the rate value. Inverse of the measured table of the
+     * detector.
      *
      * @param hertz The rate in Hertz
      * @return The rate value in the range of 0..127
@@ -1021,8 +1017,7 @@ public class S770Creator extends AbstractCreator<ShortNameSettingsUI>
 
 
     /**
-     * Create a unique sample name with at most 16 characters, starting with the group of the
-     * patch.
+     * Create a unique sample name with at most 16 characters, starting with the group of the patch.
      *
      * @param group The group of the patch
      * @param zoneName The name of the zone

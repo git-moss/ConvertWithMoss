@@ -477,8 +477,8 @@ public class S770Partial
 
 
         /**
-         * Get the cutoff velocity sensitivity ('Vel-C.sens'), which sets how much the velocity
-         * (via the velocity curve) changes the cutoff.
+         * Get the cutoff velocity sensitivity ('Vel-C.sens'), which sets how much the velocity (via
+         * the velocity curve) changes the cutoff.
          *
          * @return The velocity sensitivity in the range of -63..63
          */

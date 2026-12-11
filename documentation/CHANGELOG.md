@@ -2,6 +2,7 @@
 
 ## 22.1.0 (work-in-progress)
 
+* New: Added support for Akai S612, S700 and X7000 QuickDisk images (*.qd, HxC/FlashFloppy format), read only. Each disk becomes a multi-sample. S700/X7000: the sample's loop, sample rate, root key, key range (first program in which it is used), loudness, filter, release and vibrato. S612: start, end, loop (forward or alternating), transposition, fine tuning, filter, decay and vibrato.
 * Akai S1000/S3000
   * New: Disk images (*.iso) can be written, which can be burned on a CD-ROM or used with a SCSI emulator. Each multi-sample becomes a volume with its programs and samples, the volumes are distributed over partitions of up to 60MB. The option "Target Sampler" selects the S1000 format (loaded by all S1000 and S3000 models) or the S3000 format. All groups of a multi-sample are combined into one program, the option "Write each group as a separate program" writes a program for each group instead.
   * New: Source option "Combine layered programs (same MIDI program number) into one multi-sample" (enabled by default). If disabled, each program becomes a multi-sample of its own. Also available in the ISO/IMG detector.

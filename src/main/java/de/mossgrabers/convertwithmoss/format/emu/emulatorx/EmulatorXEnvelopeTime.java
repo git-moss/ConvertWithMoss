@@ -5,13 +5,13 @@
 package de.mossgrabers.convertwithmoss.format.emu.emulatorx;
 
 /**
- * Converts the times of the envelope stages of the E-mu Emulator X. A stage does not store its
- * time in seconds but a position in the range of 0..1 on a table of 256 times. The time found
- * there is the time which the stage needs to run across the full range of 0 to 100%. Therefore,
- * the time of a stage depends on its level change, e.g. a decay from 100% to a sustain of 75%
- * takes only a quarter of the time of the table. The first 128 times are the E-mu envelope times
- * up to 163.6 seconds, each of the following ones is a semitone ratio longer than the previous
- * one. Taken from the code of Emulator X which displays and sets the times in seconds.
+ * Converts the times of the envelope stages of the E-mu Emulator X. A stage does not store its time
+ * in seconds but a position in the range of 0..1 on a table of 256 times. The time found there is
+ * the time which the stage needs to run across the full range of 0 to 100%. Therefore, the time of
+ * a stage depends on its level change, e.g. a decay from 100% to a sustain of 75% takes only a
+ * quarter of the time of the table. The first 128 times are the E-mu envelope times up to 163.6
+ * seconds, each of the following ones is a semitone ratio longer than the previous one. Taken from
+ * the code of Emulator X which displays and sets the times in seconds.
  *
  * Envelopes in the tempo based mode store a rate of 0..127 instead (divided by 127), whose duration
  * is a number of beats, independent of the level change. It doubles every 12 rates: rate 7 is a
@@ -303,7 +303,7 @@ public class EmulatorXEnvelopeTime
         if (rate < FIRST_RATE)
             return LOW_RATES[rate - 1] / 16.0;
         final int steps = rate - FIRST_RATE;
-        return RATE_RATIOS[steps % RATE_RATIOS.length] * Math.pow (2, steps / RATE_RATIOS.length) / 16.0;
+        return RATE_RATIOS[steps % RATE_RATIOS.length] * Math.pow (2, steps / (double) RATE_RATIOS.length) / 16.0;
     }
 
 
@@ -317,6 +317,6 @@ public class EmulatorXEnvelopeTime
     {
         if (index <= LAST_STORED)
             return TIMES[index];
-        return TIMES[LAST_STORED] * Math.pow (SEMITONE, index - LAST_STORED);
+        return TIMES[LAST_STORED] * Math.pow (SEMITONE, index - (double) LAST_STORED);
     }
 }

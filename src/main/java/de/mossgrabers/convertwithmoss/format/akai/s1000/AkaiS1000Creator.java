@@ -169,7 +169,7 @@ public class AkaiS1000Creator extends AbstractCreator<AkaiS1000CreatorUI>
 
     /**
      * One key-group of a program.
-     * 
+     *
      * @param keyRange The key-ranges covered by the key-group
      * @param samples The samples of the key-group
      */
@@ -510,8 +510,8 @@ public class AkaiS1000Creator extends AbstractCreator<AkaiS1000CreatorUI>
             samplesByContent.put (newContentKeys.get (i), newSamples.get (i));
         samples.addAll (newSamples);
 
-        final int lowKey = Math.clamp (zone.getKeyLow () + 12 * octaveShift, LOWEST_KEY, HIGHEST_KEY);
-        final int highKey = Math.clamp (zone.getKeyHigh () + 12 * octaveShift, lowKey, HIGHEST_KEY);
+        final int lowKey = Math.clamp (zone.getKeyLow () + 12L * octaveShift, LOWEST_KEY, HIGHEST_KEY);
+        final int highKey = Math.clamp (zone.getKeyHigh () + 12L * octaveShift, lowKey, HIGHEST_KEY);
         KeyRange keyRange = null;
         for (final KeyRange range: keyRanges)
             if (range.lowKey == lowKey && range.highKey == highKey)
@@ -535,7 +535,7 @@ public class AkaiS1000Creator extends AbstractCreator<AkaiS1000CreatorUI>
             final double tuning = zone.getTuning () + sample.rootKey - Math.clamp (zone.getKeyRoot (), 0, 127) - 12 * octaveShift;
             int pan = zonePan;
             if (zoneSamples.size () == 2)
-                pan = Math.clamp (zonePan + (channel == 0 ? -50 : 50), -50, 50);
+                pan = Math.clamp (zonePan + (channel == 0 ? -50L : 50L), -50, 50);
             keyRange.samples.add (new KeygroupSample (zone, sample, pan, tuning, loopMode));
         }
     }

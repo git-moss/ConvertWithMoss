@@ -263,6 +263,7 @@ public class TagDetector
             "Barafon",
             "Talkdr",
             "Mallet",
+            "Vibes",
             "Xylo"
         });
         CATEGORIES.put (CATEGORY_CLAP, new String []
@@ -308,6 +309,7 @@ public class TagDetector
         CATEGORIES.put (CATEGORY_FX, new String []
         {
             CATEGORY_FX,
+            "Armageddon",
             "Helicopter",
             "Telephone",
             "Experiment",
@@ -318,6 +320,7 @@ public class TagDetector
             "Applause",
             "Surround",
             "Starship",
+            "Haunting",
             "Scratch",
             "Stadium",
             "Cricket",
@@ -416,6 +419,7 @@ public class TagDetector
         {
             CATEGORY_KEYBOARD,
             "Clavinet",
+            "Cembalo",
             "Harpsi",
             "Keys",
             "KEY"
@@ -440,7 +444,8 @@ public class TagDetector
             CATEGORY_MONOSYNTH,
             "Mono Synth",
             "Monophon",
-            "Acid"
+            "Acid",
+            "EMS"
         });
         CATEGORIES.put (CATEGORY_ORCHESTRAL, new String []
         {
@@ -491,6 +496,7 @@ public class TagDetector
             "Gamelan",
             "Timbale",
             "Timpani",
+            "Tympani",
             "Maracas",
             "Cabasa",
             "Djembe",
@@ -521,7 +527,6 @@ public class TagDetector
             CATEGORY_PIANO,
             "Electric Piano",
             "Digital Piano",
-            "Harpsichord",
             "Honky-Tonk",
             "GrandPiano",
             "UpperGrand",

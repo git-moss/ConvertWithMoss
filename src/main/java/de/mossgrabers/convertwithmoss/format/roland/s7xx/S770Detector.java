@@ -590,7 +590,8 @@ public class S770Detector extends AbstractDetector<MetadataSettingsUI>
             cutoffEnvelopeModulator.setSource (envelope);
             cutoffEnvelopeModulator.setDepth (tvf.getEnvTvfDepth () / 63.0);
 
-            // The velocity sensitivity of the envelope depth (tvf.getEnvelopeVelocitySens ()) has no
+            // The velocity sensitivity of the envelope depth (tvf.getEnvelopeVelocitySens ()) has
+            // no
             // counterpart in the model
             filter.getCutoffVelocityModulator ().setDepth (tvf.getVelocityCurveType () == 0 ? 0 : tvf.getCutoffVelocitySens () / 63.0);
             filter.setCutoffKeyTracking (Math.clamp (tvf.getCutoffKf () / 63.0, -1, 1));
@@ -720,7 +721,8 @@ public class S770Detector extends AbstractDetector<MetadataSettingsUI>
         final IEnvelope envelope = new DefaultEnvelope ();
 
         // The first level is the start level (it is 0 for the TVA of all factory partials), time 1
-        // is the attack to level 2, time 2 goes to level 3, time 3 is the decay to the sustain level
+        // is the attack to level 2, time 2 goes to level 3, time 3 is the decay to the sustain
+        // level
         // (level 4) and time 4 the release to 0
         envelope.setStartLevel (levels[0] / 127.0);
         envelope.setAttackTime (calculateEnvelopeTime (times[0]));

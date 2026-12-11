@@ -61,6 +61,7 @@ The following multi-sample formats are supported:
 * [Akai MPC60](#akai-mpc60) - read only
 * [Akai MPC500/MPC1000/MPC2500](#akai-mpc500mpc1000mpc2500) - read only
 * [Akai MPC2000/MPC2000XL/MPC3000](#akai-mpc2000mpc2000xlmpc3000) - read only
+* [Akai S612/S700/X7000 QuickDisk image](#akai-s612s700x7000-quickdisk-image) - read only
 * [Akai S900/S950 image](#akai-s900s950-series-disk-image) - read only
 * [Akai S1000/S3000 image](#akai-s1000s3000-series-disk-image)
 * [Arturia Synclavier V](#arturia-synclavier-v)
@@ -200,6 +201,15 @@ Each written program is stored in its own folder together with its samples (16-b
 * Only 99 key-groups are allowed. An error is displayed in this case and the remaining key-groups are dropped.
 * The lowest note of a key-group is 21 (A0). Zones below are limited to it.
 * The envelopes, the filter and the modulation amounts are set per key-group, the velocity sensitivity, the pitch-bend range and the LFOs per program. They are taken from the first zone of the key-group respectively the program. The pitch LFO is mapped to LFO 1, the filter and volume LFOs to LFO 2 (the volume LFO is dropped if it differs from the filter LFO).
+
+## Akai S612/S700/X7000 QuickDisk image
+
+The Akai S612 (1985) and its successors S700 (rack) and X7000 (keyboard, 1986) are 12-bit samplers which store their sounds on 2.8" QuickDisks. The S700 and the X7000 are the same sampler and write the same disks; they also load the disks of the S612. These samplers are not related to the Roland S-7xx series. A QuickDisk side holds a single sample. The disks get onto a computer as images of the HxC floppy emulator or FlashFloppy (Gotek) in the QuickDisk format (*.qd*), which hold the raw MFM track of a disk side. The format is described in *documentation/design/AKAI_S700_X7000_FORMAT.md* and *AKAI_S612_FORMAT.md*.
+
+When reading, one disk becomes one multi-sample with one zone:
+
+* S700/X7000 disk: the sample with its start, end and loop (forward, alternating or a drum trigger which plays to its end), its sample rate (one of the 41 rates of the sampler from 3.9 to 39.6 kHz), root key and fine tuning, and its key range, transposition and constant pitch from the first of the 32 programs in which the sample is used. The sound settings are converted as measured on an X7000: the loudness (0.345 dB per step) and its velocity sensitivity, the 6-pole low-pass filter (306 Hz to 16.2 kHz) and its velocity sensitivity, the release time and the vibrato (speed, depth, delay and the modulation wheel). A disk holds the key ranges of its sample only, the programs of a bank which spans several disks are not combined. Many sounds decay within the sample memory and keep the loop which the sampler sets by default over the last 17 samples, which only repeats the silence after the sound; such a loop (more than 34 dB below the peak of the sample) is left out.
+* S612 disk: the sample at 31,250 Hz on the keys 36-96, with its start, end and loop (forward or alternating), its transposition and fine tuning (1/8 semi-tone steps); the S612 plays the sample with its recorded pitch on key 72 minus the transposition. Its filter, decay and LFO are converted in the same way as the X7000 does when it loads a disk of the S612.
 
 ## Akai S900/S950 series disk image
 
