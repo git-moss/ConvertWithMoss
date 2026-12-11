@@ -67,18 +67,18 @@ import de.mossgrabers.tools.StringUtils;
 public class S770Detector extends AbstractDetector<MetadataSettingsUI>
 {
     // The highest key
-    private static final int                      TOP_KEY              = 108;
+    private static final int                      TOP_KEY               = 108;
 
-    private static final int []                   SAMPLING_FREQUENCIES = new int [6];
-    private static final LoopType []              LOOP_MODES           = new LoopType [7];
-    private static final Map<Integer, FilterType> FILTER_TYPES         = new HashMap<> ();
-    private static final Map<String, String>      CATEGORIES           = new HashMap<> ();
+    private static final int []                   SAMPLING_FREQUENCIES  = new int [6];
+    private static final LoopType []              LOOP_MODES            = new LoopType [7];
+    private static final Map<Integer, FilterType> FILTER_TYPES          = new HashMap<> ();
+    private static final Map<String, String>      CATEGORIES            = new HashMap<> ();
 
     /**
      * The LFO wave forms in the order of the S-7xx: Sin, Tri, SwUP, SwDW, Squ, Rnd, B.UP, B.DW. The
      * bend shapes have no counterpart and are mapped to the saw-tooth with the same direction.
      */
-    private static final LfoWaveform []           LFO_WAVEFORMS        =
+    private static final LfoWaveform []           LFO_WAVEFORMS         =
     {
         LfoWaveform.SINE,
         LfoWaveform.TRIANGLE,
@@ -95,7 +95,7 @@ public class S770Detector extends AbstractDetector<MetadataSettingsUI>
      * which loaded an S-7xx patch. The values below 30 are extrapolated with the slope between 30
      * and 100 (the rate roughly doubles every 12 steps).
      */
-    private static final int []                   LFO_RATE_VALUES      =
+    private static final int []                   LFO_RATE_VALUES       =
     {
         0,
         30,
@@ -109,7 +109,7 @@ public class S770Detector extends AbstractDetector<MetadataSettingsUI>
         110,
         127
     };
-    private static final double []                LFO_RATE_HERTZ       =
+    private static final double []                LFO_RATE_HERTZ        =
     {
         0.0137,
         0.076,
@@ -128,9 +128,20 @@ public class S770Detector extends AbstractDetector<MetadataSettingsUI>
      * The pitch modulation of the LFO at a depth of 63 in cents. Measured: a square LFO with a
      * depth of 63 switches the pitch between 1.5 octaves above and below the note.
      */
-    private static final double                   LFO_PITCH_RANGE      = 1800.0;
+    private static final double                   LFO_PITCH_RANGE       = 1800.0;
+    /**
+     * The pitch modulation of the modulation wheel at a depth of 63 in cents. Measured: a depth of
+     * 30 matches a vibrato of 57 cents (on an SP-700 and XV-5080). The SP-700 displays a third of
+     * the value, e.g. +10 for 30, which is also the usual vibrato depth on the Roland CD-ROMs.
+     */
+    private static final double                   MOD_WHEEL_PITCH_RANGE = 120.0;
+    /**
+     * The envelopes run twice as long as the time table. Measured: a release of 88 (2.1s in the
+     * table) lasts about 4 seconds on an SP-700 and XV-5080.
+     */
+    private static final double                   ENVELOPE_TIME_FACTOR  = 2.0;
     /** The smallest amplitude factor of a tremolo to avoid an infinite dB value. */
-    private static final double                   MIN_AMPLITUDE_FACTOR = 0.001;
+    private static final double                   MIN_AMPLITUDE_FACTOR  = 0.001;
 
     static
     {
@@ -611,7 +622,8 @@ public class S770Detector extends AbstractDetector<MetadataSettingsUI>
     private static void applyLfos (final ISampleZone sampleZone, final LfoSection lfoSection, final LfoModulationSection modulation)
     {
         final double pitchFactor = LFO_PITCH_RANGE / IEnvelope.MAX_ENVELOPE_DEPTH / 63.0;
-        applyLfo (sampleZone.getPitchLfoModulator (), lfoSection, lfoSection.getPitch () * pitchFactor, modulation.getLfoPitchCtrl () * pitchFactor);
+        final double modWheelPitchFactor = MOD_WHEEL_PITCH_RANGE / IEnvelope.MAX_ENVELOPE_DEPTH / 63.0;
+        applyLfo (sampleZone.getPitchLfoModulator (), lfoSection, lfoSection.getPitch () * pitchFactor, modulation.getLfoPitchCtrl () * modWheelPitchFactor);
 
         final Optional<IFilter> filter = sampleZone.getFilter ();
         if (filter.isPresent ())
@@ -711,21 +723,21 @@ public class S770Detector extends AbstractDetector<MetadataSettingsUI>
         // is the attack to level 2, time 2 goes to level 3, time 3 is the decay to the sustain level
         // (level 4) and time 4 the release to 0
         envelope.setStartLevel (levels[0] / 127.0);
-        envelope.setAttackTime (calculateTime (times[0]));
+        envelope.setAttackTime (calculateEnvelopeTime (times[0]));
         envelope.setHoldLevel (levels[1] / 127.0);
         if (levels[2] == levels[1])
         {
-            envelope.setHoldTime (times[1] == 0 ? 0 : calculateTime (times[1]));
-            envelope.setDecayTime (calculateTime (times[2]));
+            envelope.setHoldTime (times[1] == 0 ? 0 : calculateEnvelopeTime (times[1]));
+            envelope.setDecayTime (calculateEnvelopeTime (times[2]));
         }
         else
         {
             // There is only one decay stage in the model, combine both
             envelope.setHoldTime (0);
-            envelope.setDecayTime ((times[1] == 0 ? 0 : calculateTime (times[1])) + calculateTime (times[2]));
+            envelope.setDecayTime ((times[1] == 0 ? 0 : calculateEnvelopeTime (times[1])) + calculateEnvelopeTime (times[2]));
         }
         envelope.setSustainLevel (levels[3] / 127.0);
-        envelope.setReleaseTime (calculateTime (times[3]));
+        envelope.setReleaseTime (calculateEnvelopeTime (times[3]));
         envelope.setEndLevel (0);
 
         // Both are stored in the native range of [-63..63] with 0 for no scaling, which maps to the
@@ -735,6 +747,18 @@ public class S770Detector extends AbstractDetector<MetadataSettingsUI>
         envelope.setTimeVelocityTracking (Math.clamp (timeVelocitySensitivity / 63.0, -1, 1));
 
         return envelope;
+    }
+
+
+    /**
+     * Calculate the time of an envelope stage.
+     *
+     * @param value The time value in the range of 0..127
+     * @return The time in seconds
+     */
+    private static double calculateEnvelopeTime (final int value)
+    {
+        return calculateTime (value) * ENVELOPE_TIME_FACTOR;
     }
 
 

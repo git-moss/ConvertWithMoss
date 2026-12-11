@@ -25,7 +25,7 @@ This document describes the CD-ROM / hard-disk image format of the Roland S-750,
 | 0x020  | 32   | ` S-760 System Disk    Ver. 2.24`, 0 |
 | 0x040  | 32   | `       Copyright   Roland      `, 0 |
 | 0x060  | 160  | 0xFF |
-| 0x100  | 16   | Disk name, `ID0:Formatted   ` on both images |
+| 0x100  | 16   | Disk name, `ID0:Formatted   ` on both images. The sampler shows the part after the colon (e.g. *Formatted*) when loading |
 | 0x110  | 4    | Disk capacity in 512 byte sectors: 0x1214D4 = 0x2B5800 / 512 + 65524 segments * 18 sectors, which is the end of FAT index 65525 |
 | 0x114  | 2    | Number of volumes |
 | 0x116  | 2    | Number of performances |
@@ -142,6 +142,10 @@ On the reference images, the parts 1-16 receive on the MIDI channels 1-16 (enabl
 | 0x79   | 7    | 0 |
 
 The TVF velocity sensitivities were identified with the S-760 owner's manual and on an SP-700: on the Roland CD-ROMs the envelope velocity sensitivity (0x51) is only set on partials with an envelope TVF depth (99 of 99 and 241 of 253), the cutoff velocity sensitivity (0x4F) is shown as 'TVF Velo Sens' on the SP-700.
+
+Times: all times are values of the time table of the S-760 firmware (see `RolandTimeTable`). The envelope stages run twice as long as the table: a release of 88 (2.1s in the table) lasts about 4 seconds on an SP-700 and an XV-5080.
+
+Pitch LFO depth: a depth of 63 of the partial LFO modulates the pitch by +/-1800 cents (measured on an XV-5080), a modulation wheel depth of 30 in the patch gives a vibrato of about 57 cents (+/-120 cents at 63, compared on an SP-700 and XV-5080). The SP-700 displays a third of the stored modulation wheel depth, e.g. +10 for 30, which is the usual vibrato depth on the Roland CD-ROMs.
 
 Envelopes: level 1 of the TVA is 0 in all 1165 partials of the reference images, level 2 is nearly always 127 and level 4 is either 0 (decaying sounds) or 127, time 4 is mostly short. This indicates that the first level is the start level, time 1 the attack to level 2, time 2 the transition to level 3, time 3 the decay to the sustain level 4 and time 4 the release.
 

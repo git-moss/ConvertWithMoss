@@ -62,20 +62,20 @@ import de.mossgrabers.convertwithmoss.format.roland.s7xx.S770ImageWriter.SampleS
  */
 public class S770Creator extends AbstractCreator<ShortNameSettingsUI>
 {
-    private static final int                    LOWEST_KEY           = 21;
-    private static final int                    HIGHEST_KEY          = 108;
-    private static final int                    MAX_SAMPLE_RATE      = 48000;
+    private static final int                    LOWEST_KEY            = 21;
+    private static final int                    HIGHEST_KEY           = 108;
+    private static final int                    MAX_SAMPLE_RATE       = 48000;
     /**
      * All names start with a 3 character group followed by a colon (e.g. 'PNO:Piano p/f'). The
      * sampler always displays the 4th character as the separator, therefore it must be written.
      */
-    private static final int                    GROUP_LENGTH         = 3;
-    private static final int                    NAME_PART_LENGTH     = S770ImageWriter.NAME_LENGTH - GROUP_LENGTH - 1;
+    private static final int                    GROUP_LENGTH          = 3;
+    private static final int                    NAME_PART_LENGTH      = S770ImageWriter.NAME_LENGTH - GROUP_LENGTH - 1;
     /** The group of a patch without a known category. */
-    private static final String                 DEFAULT_GROUP        = "---";
+    private static final String                 DEFAULT_GROUP         = "---";
     /** The group of performances, as used for the multi sets on the Roland CD-ROMs. */
-    private static final String                 PERFORMANCE_GROUP    = "MLT";
-    private static final int []                 SAMPLE_RATES         =
+    private static final String                 PERFORMANCE_GROUP     = "MLT";
+    private static final int []                 SAMPLE_RATES          =
     {
         48000,
         44100,
@@ -83,18 +83,18 @@ public class S770Creator extends AbstractCreator<ShortNameSettingsUI>
         22050
     };
 
-    private static final DestinationAudioFormat S7XX_FORMAT          = new DestinationAudioFormat (new int []
+    private static final DestinationAudioFormat S7XX_FORMAT           = new DestinationAudioFormat (new int []
     {
         16
     }, MAX_SAMPLE_RATE, false);
 
     /** The S-7xx keeps a few frames of the release loop behind the end point of the sample. */
-    private static final int                    GUARD_FRAMES         = 8;
+    private static final int                    GUARD_FRAMES          = 8;
     /** Loop mode 'One-shot'. */
-    private static final int                    LOOP_MODE_ONE_SHOT   = 2;
+    private static final int                    LOOP_MODE_ONE_SHOT    = 2;
 
     /** The LFO rates (Hz) measured on an XV-5080, see the detector. */
-    private static final int []                 LFO_RATE_VALUES      =
+    private static final int []                 LFO_RATE_VALUES       =
     {
         0,
         30,
@@ -108,7 +108,7 @@ public class S770Creator extends AbstractCreator<ShortNameSettingsUI>
         110,
         127
     };
-    private static final double []              LFO_RATE_HERTZ       =
+    private static final double []              LFO_RATE_HERTZ        =
     {
         0.0137,
         0.076,
@@ -122,10 +122,23 @@ public class S770Creator extends AbstractCreator<ShortNameSettingsUI>
         8.2,
         12.64
     };
-    private static final double                 LFO_PITCH_RANGE      = 1800.0;
-    private static final double                 MIN_AMPLITUDE_FACTOR = 0.001;
+    private static final double                 LFO_PITCH_RANGE       = 1800.0;
+    /**
+     * The pitch modulation of the modulation wheel at a depth of 63 in cents. Measured: a depth of
+     * 30 matches a vibrato of 57 cents (on an SP-700 and XV-5080). The SP-700 displays a third of
+     * the value, e.g. +10 for 30, which is also the usual vibrato depth on the Roland CD-ROMs.
+     */
+    private static final double                 MOD_WHEEL_PITCH_RANGE = 120.0;
+    /**
+     * The envelopes run twice as long as the time table. Measured: a release of 88 (2.1s in the
+     * table) lasts about 4 seconds on an SP-700 and XV-5080.
+     */
+    private static final double                 ENVELOPE_TIME_FACTOR  = 2.0;
+    /** The group of the disk name, as on disks formatted by an S-760. */
+    private static final String                 DISK_GROUP            = "ID0";
+    private static final double                 MIN_AMPLITUDE_FACTOR  = 0.001;
 
-    private static final Map<String, String>    CATEGORIES           = new HashMap<> ();
+    private static final Map<String, String>    CATEGORIES            = new HashMap<> ();
     static
     {
         CATEGORIES.put (TagDetector.CATEGORY_BRASS, "BRS");
@@ -243,6 +256,7 @@ public class S770Creator extends AbstractCreator<ShortNameSettingsUI>
     private void writeImage (final File destinationFolder, final List<IMultisampleSource> multisampleSources, final String name, final List<IPerformanceSource> performanceSources) throws IOException
     {
         final S770ImageWriter image = new S770ImageWriter ();
+        image.setDiskName (createName (DISK_GROUP, name));
         final Map<Object, Integer> sampleIndicesByContent = new HashMap<> ();
         final Set<String> usedSampleNames = new HashSet<> ();
         final Map<IMultisampleSource, Integer> patchIndices = new IdentityHashMap<> ();
@@ -475,7 +489,7 @@ public class S770Creator extends AbstractCreator<ShortNameSettingsUI>
         final ISampleZone firstZone = zones.get (0);
         patch.bendUp = Math.round (Math.abs (firstZone.getBendUp ()) / 100.0f);
         patch.bendDown = Math.round (Math.abs (firstZone.getBendDown ()) / 100.0f);
-        patch.modWheelPitchDepth = toPitchLfoDepth (firstZone.getPitchLfoModulator ().getDepthModWheelModulator ().getDepth ());
+        patch.modWheelPitchDepth = toPitchDepth (firstZone.getPitchLfoModulator ().getDepthModWheelModulator ().getDepth (), MOD_WHEEL_PITCH_RANGE);
         patch.modWheelAmplitudeDepth = toTremoloDepth (firstZone.getAmplitudeLfoModulator ().getDepthModWheelModulator ().getDepth ());
         final Optional<IFilter> filter = firstZone.getFilter ();
         if (filter.isPresent ())
@@ -789,10 +803,10 @@ public class S770Creator extends AbstractCreator<ShortNameSettingsUI>
         destination.levels[2] = level1;
         destination.levels[3] = sustainLevel < 0 ? 127 : toLevel (sustainLevel);
 
-        destination.times[0] = toTime (source.getAttackTime ());
-        destination.times[1] = toTime (source.getHoldTime ());
-        destination.times[2] = toTime (source.getDecayTime ());
-        destination.times[3] = toTime (source.getReleaseTime ());
+        destination.times[0] = toTime (source.getAttackTime () / ENVELOPE_TIME_FACTOR);
+        destination.times[1] = toTime (source.getHoldTime () / ENVELOPE_TIME_FACTOR);
+        destination.times[2] = toTime (source.getDecayTime () / ENVELOPE_TIME_FACTOR);
+        destination.times[3] = toTime (source.getReleaseTime () / ENVELOPE_TIME_FACTOR);
 
         destination.timeKeyFollow = toDepth (source.getTimeKeyTracking ());
         destination.timeVelocitySensitivity = toDepth (source.getTimeVelocityTracking ());
@@ -827,7 +841,7 @@ public class S770Creator extends AbstractCreator<ShortNameSettingsUI>
         partial.lfoRate = hertzToLfoRate (lfo.getRate ());
         partial.lfoKeySync = lfo.isKeySync ();
         partial.lfoDelay = lfo.getDelay () <= 0 ? 0 : toTime (lfo.getDelay ());
-        partial.lfoPitchDepth = toPitchLfoDepth (pitchModulator.getDepth ());
+        partial.lfoPitchDepth = toPitchDepth (pitchModulator.getDepth (), LFO_PITCH_RANGE);
         if (filterModulator != null)
             partial.lfoFilterDepth = toDepth (filterModulator.getDepth ());
         partial.lfoAmplitudeDepth = toTremoloDepth (amplitudeModulator.getDepth ());
@@ -877,15 +891,15 @@ public class S770Creator extends AbstractCreator<ShortNameSettingsUI>
 
 
     /**
-     * Convert a pitch LFO depth of the model to the value range of the S-7xx (a depth of 63
-     * modulates the pitch by +/-1.5 octaves).
+     * Convert a pitch LFO depth of the model to the value range of the S-7xx.
      *
      * @param depth The depth in the range of [-1..1]
+     * @param range The pitch modulation in cents at a value of 63
      * @return The value in the range of [-63..63]
      */
-    private static int toPitchLfoDepth (final double depth)
+    private static int toPitchDepth (final double depth, final double range)
     {
-        final double pitchFactor = LFO_PITCH_RANGE / IEnvelope.MAX_ENVELOPE_DEPTH / 63.0;
+        final double pitchFactor = range / IEnvelope.MAX_ENVELOPE_DEPTH / 63.0;
         return (int) Math.round (Math.clamp (depth / pitchFactor, -63, 63));
     }
 

@@ -18,6 +18,8 @@
   * New: CD-ROM images (*.iso) can be written for the S-760/SP-700 (SCSI emulator or CD-ROM). Each multi-sample becomes a patch with a performance, performances with up to 32 parts are supported. Velocity layers use the 4 sample slots of the partials, stereo samples are written as 2 panned mono samples.
   * Fixed: The envelopes were read shifted by one stage: the attack time was read as a delay, the hold level as the start of the decay and the sustain level as the end level, e.g. a TVA envelope with an attack of 0.1s and a sustain level of 50% started after a delay of 0.1s and sustained at full level.
   * Fixed: The velocity sensitivity of the filter cutoff was read from the velocity sensitivity of the TVF envelope depth, e.g. the cutoff of a partial with 'TVF Velo Sens' 50 did not change with the velocity.
+  * Fixed: The envelope times were read only half as long as on the hardware, e.g. a release of 4 seconds was read as 2 seconds.
+  * Fixed: The modulation wheel depth of the pitch LFO was read far too strong, e.g. the usual depth of 30 (shown as +10 on the SP-700) became a vibrato of more than 8 semitones instead of about half a semitone.
 
 
 ## 22.0.0

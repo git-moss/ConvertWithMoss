@@ -84,7 +84,6 @@ public class S770ImageWriter
     private static final String     ID_STRING             = "S770 MR25A";
     private static final String     SYSTEM_STRING         = " S-760 System Disk    Ver. 2.24";
     private static final String     COPYRIGHT_STRING      = "       Copyright   Roland      ";
-    private static final String     DISK_NAME             = "ID0:Formatted";
 
     /** An unused sample slot of a partial. */
     private static final byte []    EMPTY_SAMPLE_SLOT     =
@@ -128,6 +127,7 @@ public class S770ImageWriter
     private final List<Patch>       patches               = new ArrayList<> ();
     private final List<Performance> performances          = new ArrayList<> ();
     private int                     numSegments           = 0;
+    private String                  diskName              = "ID0:Formatted";
     private boolean                 isFull                = false;
 
 
@@ -349,6 +349,18 @@ public class S770ImageWriter
             for (int i = 0; i < NUM_PARTS; i++)
                 this.midiChannels[i] = i < 16 ? i : -1;
         }
+    }
+
+
+    /**
+     * Set the name of the disk, which the sampler shows when loading from it. Like all names it
+     * should consist of a group, a colon and the name, e.g. 'ID0:My Library'.
+     *
+     * @param diskName The name, cut off after 16 characters
+     */
+    public void setDiskName (final String diskName)
+    {
+        this.diskName = diskName;
     }
 
 
@@ -583,7 +595,7 @@ public class S770ImageWriter
         putText (buffer, 0x10, "", 15, (byte) ' ');
         putText (buffer, 0x20, SYSTEM_STRING, 31, (byte) ' ');
         putText (buffer, 0x40, COPYRIGHT_STRING, 31, (byte) ' ');
-        putText (buffer, 0x100, DISK_NAME, NAME_LENGTH, (byte) ' ');
+        putText (buffer, 0x100, this.diskName, NAME_LENGTH, (byte) ' ');
         buffer.putInt (0x110, (int) DISK_CAPACITY);
         // No volume is written, all performances are listed directly
         buffer.putShort (0x114, (short) 0);
