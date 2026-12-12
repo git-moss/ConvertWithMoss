@@ -1,6 +1,6 @@
 # Changes
 
-## 22.1.0 (work-in-progress)
+## 22.1.0
 
 * New: Added support for Akai S612, S700 and X7000 QuickDisk images (*.qd, HxC/FlashFloppy format), read only. Each disk becomes a multi-sample. S700/X7000: the sample's loop, sample rate, root key, key range (first program in which it is used), loudness, filter, release and vibrato. S612: start, end, loop (forward or alternating), transposition, fine tuning, filter, decay and vibrato.
 * New: Added support for SoundFont 1 files (*.sbk, Creative Sound Blaster AWE32), read only. They are read with the SoundFont 2 code and their parameters are converted into the units of SoundFont 2. Zones which use samples from the ROM of the sound card are skipped since the samples are not contained in the file.
@@ -27,7 +27,6 @@
   * Fixed: The velocity sensitivity of the filter cutoff was read from the velocity sensitivity of the TVF envelope depth, e.g. the cutoff of a partial with 'TVF Velo Sens' 50 did not change with the velocity.
   * Fixed: The envelope times were read only half as long as on the hardware, e.g. a release of 4 seconds was read as 2 seconds.
   * Fixed: The modulation wheel depth of the pitch LFO was read far too strong, e.g. the usual depth of 30 (shown as +10 on the SP-700) became a vibrato of more than 8 semitones instead of about half a semitone.
-
 
 ## 22.0.0
 
