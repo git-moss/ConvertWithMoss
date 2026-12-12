@@ -11,6 +11,7 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.BooleanSupplier;
 
 import de.mossgrabers.tools.ui.Functions;
@@ -31,7 +32,10 @@ public class AkaiDiskImageWriter
     /** The type of a sample file. */
     public static final int      FILE_TYPE_SAMPLE          = 's';
 
-    /** The maximum number of partitions which are read by the detector. */
+    /**
+     * The maximum number of partitions which are written. Since the partitions are up to 60MB in size
+     * only 9 fit into the maximum size of a disk.
+     */
     public static final int      MAX_PARTITIONS            = 9;
     /** The maximum number of volumes in a partition. */
     public static final int      MAX_VOLUMES_PER_PARTITION = 100;
@@ -40,6 +44,13 @@ public class AkaiDiskImageWriter
      * for about 7900 blocks, the S1000 and S3000 create partitions of at most 60MB.
      */
     public static final int      MAX_PARTITION_BLOCKS      = 7680;
+    /**
+     * The maximum size of a disk in blocks (512MB). The samplers cannot access larger disks. All
+     * commercial CD-ROMs keep the sum of their partitions at or below this size, which results in
+     * e.g. 8 partitions of 60MB and a last one of 4095 blocks or 12 partitions of 40MB and a last
+     * one of 4095 blocks.
+     */
+    public static final int      MAX_DISK_BLOCKS           = 65535;
 
     /** The sizes of the partitions are rounded up to multiples of 10MB. */
     private static final int     PARTITION_SIZE_STEP       = 1280;
@@ -49,8 +60,6 @@ public class AkaiDiskImageWriter
     private static final int     VOLUME_ENTRY_SIZE         = 16;
     /** The size of an entry in the directory of a volume. */
     private static final int     FILE_ENTRY_SIZE           = 24;
-    /** The number of file entries which fit into one block of a volume directory. */
-    private static final int     FILE_ENTRIES_PER_BLOCK    = 341;
     /** The offset of the volume table in the partition header. */
     private static final int     VOLUME_TABLE_OFFSET       = 0xCA;
     /** The offset of the checksum in the partition header. */
@@ -254,7 +263,7 @@ public class AkaiDiskImageWriter
 
 
     /**
-     * Check if the given volumes fit into one image, which has at most 9 partitions.
+     * Check if the given volumes fit into one image, which has at most 9 partitions and 512MB.
      *
      * @param volumes The volumes to check
      * @return True if they fit
@@ -262,7 +271,7 @@ public class AkaiDiskImageWriter
      */
     public boolean fitsIntoImage (final List<AkaiVolume> volumes) throws IOException
     {
-        return this.distributeVolumes (volumes).size () <= MAX_PARTITIONS;
+        return this.calculatePartitionSizes (this.distributeVolumes (volumes)).isPresent ();
     }
 
 
@@ -275,17 +284,15 @@ public class AkaiDiskImageWriter
      * @param isCancelled Is checked regularly while writing to cancel it
      * @return True if the image was written completely, false if it was cancelled
      * @throws IOException Could not write the image or the volumes do not fit into the maximum
-     *             number of partitions
+     *             number of partitions or the maximum size of a disk
      */
     public boolean write (final File outputFile, final List<AkaiVolume> volumes, final BooleanSupplier isCancelled) throws IOException
     {
         final List<List<AkaiVolume>> partitions = this.distributeVolumes (volumes);
-        if (partitions.size () > MAX_PARTITIONS)
+        final Optional<int []> partitionSizesOpt = this.calculatePartitionSizes (partitions);
+        if (partitionSizesOpt.isEmpty ())
             throw new IOException (Functions.getMessage ("IDS_S1000_TOO_MANY_PARTITIONS", Integer.toString (MAX_PARTITIONS)));
-
-        final int [] partitionSizes = new int [partitions.size ()];
-        for (int i = 0; i < partitionSizes.length; i++)
-            partitionSizes[i] = this.calculatePartitionSize (partitions.get (i));
+        final int [] partitionSizes = partitionSizesOpt.get ();
 
         boolean isComplete = true;
         try (final OutputStream out = new BufferedOutputStream (Files.newOutputStream (outputFile.toPath ())))
@@ -331,6 +338,33 @@ public class AkaiDiskImageWriter
 
 
     /**
+     * Calculate the sizes of all partitions. Like on the commercial CD-ROMs the last partition only
+     * takes the rest up to the maximum size of a disk, e.g. 4095 blocks after 8 partitions of 60MB.
+     *
+     * @param partitions The volumes of each partition
+     * @return The sizes in blocks, empty if there are too many partitions or they do not fit into
+     *         the maximum size of a disk
+     */
+    private Optional<int []> calculatePartitionSizes (final List<List<AkaiVolume>> partitions)
+    {
+        if (partitions.size () > MAX_PARTITIONS)
+            return Optional.empty ();
+
+        final int [] partitionSizes = new int [partitions.size ()];
+        int remainingBlocks = MAX_DISK_BLOCKS;
+        for (int i = 0; i < partitionSizes.length; i++)
+        {
+            final List<AkaiVolume> volumes = partitions.get (i);
+            partitionSizes[i] = Math.min (this.calculatePartitionSize (volumes), remainingBlocks);
+            if (this.calculateUsedBlocks (volumes) > partitionSizes[i])
+                return Optional.empty ();
+            remainingBlocks -= partitionSizes[i];
+        }
+        return Optional.of (partitionSizes);
+    }
+
+
+    /**
      * Calculate the size of a partition. It is rounded up to the next multiple of 10MB since the
      * samplers create partitions in such sizes.
      *
@@ -339,11 +373,24 @@ public class AkaiDiskImageWriter
      */
     private int calculatePartitionSize (final List<AkaiVolume> volumes)
     {
+        final int blocks = this.calculateUsedBlocks (volumes);
+        final int size = (blocks + PARTITION_SIZE_STEP - 1) / PARTITION_SIZE_STEP * PARTITION_SIZE_STEP;
+        return Math.min (size, MAX_PARTITION_BLOCKS);
+    }
+
+
+    /**
+     * Calculate the number of blocks which are used by the header and the volumes of a partition.
+     *
+     * @param volumes The volumes of the partition
+     * @return The number of blocks
+     */
+    private int calculateUsedBlocks (final List<AkaiVolume> volumes)
+    {
         int blocks = this.getNumberOfHeaderBlocks ();
         for (final AkaiVolume volume: volumes)
             blocks += this.getNumberOfDirectoryBlocks () + calculateDataBlocks (volume);
-        final int size = (blocks + PARTITION_SIZE_STEP - 1) / PARTITION_SIZE_STEP * PARTITION_SIZE_STEP;
-        return Math.min (size, MAX_PARTITION_BLOCKS);
+        return blocks;
     }
 
 
@@ -465,8 +512,9 @@ public class AkaiDiskImageWriter
         for (int i = 0; i < files.size (); i++)
         {
             final AkaiFile file = files.get (i);
-            // The entries which do not fit into the first block continue at the start of the second
-            final int offset = i < FILE_ENTRIES_PER_BLOCK ? i * FILE_ENTRY_SIZE : AkaiDiskImage.AKAI_BLOCK_SIZE + (i - FILE_ENTRIES_PER_BLOCK) * FILE_ENTRY_SIZE;
+            // The entries are stored one after the other across both blocks of the directory, entry
+            // 341 starts in the last 8 bytes of the first block and continues in the second one
+            final int offset = i * FILE_ENTRY_SIZE;
             System.arraycopy (toAkaiText (file.name (), NAME_LENGTH), 0, directory, offset, NAME_LENGTH);
             System.arraycopy (this.isS3000 ? S3000_FILE_ENTRY_PADDING : S1000_FILE_ENTRY_PADDING, 0, directory, offset + 12, 4);
             // S3000 files are marked with the upper bit of the type

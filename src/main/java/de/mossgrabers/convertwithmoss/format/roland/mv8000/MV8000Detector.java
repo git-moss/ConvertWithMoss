@@ -367,13 +367,16 @@ public class MV8000Detector extends AbstractDetector<MetadataSettingsUI>
 
         if (rightSample == null)
         {
-            final byte [] pcmData = new byte [numFrames * 2];
-            for (int i = 0; i < numFrames; i++)
+            // Mono or interleaved stereo wave data, only the byte order needs to be swapped
+            final int numChannels = leftSample.isStereo () ? 2 : 1;
+            final int numValues = numFrames * numChannels;
+            final byte [] pcmData = new byte [numValues * 2];
+            for (int i = 0; i < numValues; i++)
             {
                 pcmData[i * 2] = leftData[i * 2 + 1];
                 pcmData[i * 2 + 1] = leftData[i * 2];
             }
-            return new InMemorySampleData (new DefaultAudioMetadata (1, MV8000Sample.SAMPLE_RATE, 16, numFrames), pcmData);
+            return new InMemorySampleData (new DefaultAudioMetadata (numChannels, MV8000Sample.SAMPLE_RATE, 16, numFrames), pcmData);
         }
 
         final byte [] rightData = rightSample.getWaveData ();

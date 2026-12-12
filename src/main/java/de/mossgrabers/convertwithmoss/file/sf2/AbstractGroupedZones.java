@@ -103,6 +103,17 @@ public abstract class AbstractGroupedZones<T extends AbstractZone>
 
 
     /**
+     * Removes a zone from the grouped zones.
+     *
+     * @param zone The zone to remove
+     */
+    public void removeZone (final T zone)
+    {
+        this.zones.remove (zone);
+    }
+
+
+    /**
      * Get the zone at the given index.
      *
      * @param zoneIndex The index of the zone

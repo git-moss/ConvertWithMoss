@@ -6,6 +6,7 @@ package de.mossgrabers.convertwithmoss.format.akai.diskformat;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -29,6 +30,8 @@ public class AkaiPartition
     private static final int        AKAI_DIR_ENTRY_SIZE    = 16;
     /** The size of a file entry in the directory. */
     private static final int        AKAI_FILE_ENTRY_SIZE   = 24;
+    /** The length of the name in a file entry. */
+    private static final int        AKAI_NAME_LENGTH       = 12;
 
     private final AkaiDiskImage     disk;
     private final int               offset;
@@ -101,27 +104,44 @@ public class AkaiPartition
             return entry;
         }
 
-        if (pos < 341)
-            this.disk.setPosition (this.offset + block * AkaiDiskImage.AKAI_BLOCK_SIZE + pos * AKAI_FILE_ENTRY_SIZE, AkaiStreamWhence.START);
-        else
-        {
-            final int temp = this.readFAT (block);
-            this.disk.setPosition (this.offset + temp * AkaiDiskImage.AKAI_BLOCK_SIZE + (pos - 341) * AKAI_FILE_ENTRY_SIZE, AkaiStreamWhence.START);
-        }
+        final byte [] entryData = this.readFileEntry (block, pos);
 
-        entry.setName (this.disk.readText ());
+        final byte [] nameData = Arrays.copyOf (entryData, AKAI_NAME_LENGTH);
+        IAkaiImage.akaiToAscii (nameData, AKAI_NAME_LENGTH);
+        entry.setName (new String (nameData).trim ());
 
-        this.disk.setPosition (4, AkaiStreamWhence.CURRENT_POSITION);
-        final byte t1 = this.disk.readInt8 ();
-        entry.setType (t1 & 0xFF);
-
-        final byte t2 = this.disk.readInt8 ();
-        final byte t3 = this.disk.readInt8 ();
-        final byte t4 = this.disk.readInt8 ();
-        entry.setSize (t2 & 0xFF | (t3 & 0xFF) << 8 | (t4 & 0xFF) << 16);
-
-        entry.setStart (this.disk.readInt16 ());
+        entry.setType (entryData[16] & 0xFF);
+        entry.setSize (entryData[17] & 0xFF | (entryData[18] & 0xFF) << 8 | (entryData[19] & 0xFF) << 16);
+        entry.setStart (entryData[20] & 0xFF | (entryData[21] & 0xFF) << 8);
         return entry;
+    }
+
+
+    /**
+     * Read the raw data of a file entry of a volume directory. The entries are stored one after the
+     * other in the blocks of the directory (S1000: 1 block, S3000: 2 blocks which are chained in the
+     * FAT). Since the size of a block is not a multiple of the size of an entry, entry 341 starts in
+     * the last 8 bytes of the first block and continues at the start of the second one.
+     *
+     * @param block The first block of the directory
+     * @param pos The index of the entry
+     * @return The data of the entry
+     * @throws IOException Could not read the entry
+     */
+    private byte [] readFileEntry (final int block, final int pos) throws IOException
+    {
+        final byte [] entryData = new byte [AKAI_FILE_ENTRY_SIZE];
+        for (int i = 0; i < AKAI_FILE_ENTRY_SIZE; i++)
+        {
+            final int position = pos * AKAI_FILE_ENTRY_SIZE + i;
+            if (i == 0 || position == AkaiDiskImage.AKAI_BLOCK_SIZE)
+            {
+                final int entryBlock = position < AkaiDiskImage.AKAI_BLOCK_SIZE ? block : this.readFAT (block);
+                this.disk.setPosition (this.offset + entryBlock * AkaiDiskImage.AKAI_BLOCK_SIZE + position % AkaiDiskImage.AKAI_BLOCK_SIZE, AkaiStreamWhence.START);
+            }
+            entryData[i] = this.disk.readInt8 ();
+        }
+        return entryData;
     }
 
 

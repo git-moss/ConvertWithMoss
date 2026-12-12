@@ -13,9 +13,10 @@ import de.mossgrabers.convertwithmoss.file.StreamUtils;
 
 /**
  * A sample of a Roland MV-8000 patch file: the 38 byte parameter block of the sample 'PRM ' chunk
- * plus the raw wave data of the 'WAVE' chunk. Wave data is head-less 16-bit big-endian signed mono
- * PCM at a fixed rate of 44.1 kHz. Stereo samples are stored as 2 mono samples with consecutive
- * IDs; their names end with 0x7F followed by 'L' or 'R'.
+ * plus the raw wave data of the 'WAVE' chunk without its 4 byte header. Wave data is 16-bit
+ * big-endian signed mono PCM at a fixed rate of 44.1 kHz. Stereo samples are stored as 2 mono
+ * samples with consecutive IDs; their names end with 0x7F followed by 'L' or 'R'. Later patches
+ * (e.g. the kits for the MV-8800) can also contain samples with interleaved stereo wave data.
  *
  * @author Jürgen Moßgraber
  */
@@ -27,6 +28,8 @@ public class MV8000Sample
     private static final int TYPE_TAG         = 2;
     private static final int STRUCTURE_TAG    = 0x27;
     private static final int DEFAULT_BPM      = 12000;
+    private static final int STEREO_FLAG      = 0x01000000;
+    private static final int BPM_MASK         = 0x00FFFFFF;
 
     private static final int STEREO_SEPARATOR = 0x7F;
 
@@ -36,7 +39,9 @@ public class MV8000Sample
     private int              loopStart;
     private int              endPoint;
     private int              rootKey;
+    private int              structureTag     = STRUCTURE_TAG;
     private int              bpm              = DEFAULT_BPM;
+    private boolean          isStereo;
     private byte []          waveData;
 
 
@@ -54,9 +59,14 @@ public class MV8000Sample
         this.startPoint = (int) StreamUtils.readUnsigned32 (input, true);
         this.loopStart = (int) StreamUtils.readUnsigned32 (input, true);
         this.endPoint = (int) StreamUtils.readUnsigned32 (input, true);
-        StreamUtils.readUnsigned8 (input);
+        // The factory patches contain 0x27, later Roland patches 0x00 or 0x25, keep it as it is
+        this.structureTag = StreamUtils.readUnsigned8 (input);
         this.rootKey = StreamUtils.readUnsigned8 (input);
-        this.bpm = (int) StreamUtils.readUnsigned32 (input, true);
+
+        // Interleaved stereo wave data is flagged in the upper byte of the BPM field
+        final int bpmField = (int) StreamUtils.readUnsigned32 (input, true);
+        this.isStereo = (bpmField & STEREO_FLAG) != 0;
+        this.bpm = bpmField & BPM_MASK;
     }
 
 
@@ -95,9 +105,9 @@ public class MV8000Sample
         StreamUtils.writeUnsigned32 (output, this.startPoint, true);
         StreamUtils.writeUnsigned32 (output, this.loopStart, true);
         StreamUtils.writeUnsigned32 (output, this.endPoint, true);
-        output.write (STRUCTURE_TAG);
+        output.write (this.structureTag);
         output.write (this.rootKey);
-        StreamUtils.writeUnsigned32 (output, this.bpm, true);
+        StreamUtils.writeUnsigned32 (output, (this.isStereo ? STEREO_FLAG : 0) | this.bpm & BPM_MASK, true);
     }
 
 
@@ -155,6 +165,18 @@ public class MV8000Sample
     public boolean isStereoRightOf (final MV8000Sample leftSample)
     {
         return this.name.length () == 12 && this.name.charAt (10) == STEREO_SEPARATOR && this.name.charAt (11) == 'R' && this.name.substring (0, 10).equals (leftSample.name.substring (0, 10));
+    }
+
+
+    /**
+     * Does the sample contain interleaved stereo wave data (instead of being one half of a stereo
+     * pair of 2 mono samples)?
+     *
+     * @return True if the wave data is interleaved stereo
+     */
+    public boolean isStereo ()
+    {
+        return this.isStereo;
     }
 
 
@@ -276,6 +298,6 @@ public class MV8000Sample
      */
     public int getFrameCount ()
     {
-        return this.waveData == null ? 0 : this.waveData.length / 2;
+        return this.waveData == null ? 0 : this.waveData.length / (this.isStereo ? 4 : 2);
     }
 }

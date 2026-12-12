@@ -32,6 +32,8 @@ public enum Sf2RiffChunkId implements RiffChunkId
     SMPL_ID("Sample", "smpl"),
     /** ID for Sample Data 24bit chunk. */
     SM24_ID("Sample Data 24bit", "sm24"),
+    /** ID for the sample names chunk of a SoundFont 1. */
+    SNAM_ID("Sample Names", "snam"),
 
     /** ID for list chunk containing the Preset, Instrument, and Sample Header data. */
     PDTA_ID("The Preset, Instrument, and Sample Header data list", "pdta"),

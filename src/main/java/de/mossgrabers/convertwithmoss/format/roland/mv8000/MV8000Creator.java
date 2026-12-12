@@ -50,12 +50,6 @@ public class MV8000Creator extends AbstractCreator<ShortNameSettingsUI>
         16
     }, MV8000Sample.SAMPLE_RATE, true);
 
-    /**
-     * The device keeps at least this number of frames of wave data behind the end point of a sample
-     * (no sample of the factory patches ends closer to the end of its data).
-     */
-    private static final int                    GUARD_FRAMES              = 2;
-
     private static final Map<String, Integer>   CATEGORY_MAP              = new HashMap<> ();
     static
     {
@@ -233,10 +227,6 @@ public class MV8000Creator extends AbstractCreator<ShortNameSettingsUI>
             if (!isOneShot && loop.getEnd () > loopStart)
                 endPoint = Math.min (loop.getEnd (), numFrames);
         }
-        // Pad the wave data with silence to keep the distance behind the end point which the
-        // device keeps for its own samples
-        final int paddedFrames = Math.max (numFrames, endPoint + GUARD_FRAMES);
-
         // Split the tuning into the coarse and fine tune fields
         final double tuning = zone.getTuning ();
         final int semitones = Math.clamp ((int) Math.round (tuning), -48, 48);
@@ -258,7 +248,7 @@ public class MV8000Creator extends AbstractCreator<ShortNameSettingsUI>
         int nextSampleId = sampleId;
         for (int channel = 0; channel < numSlots; channel++)
         {
-            final byte [] waveData = extractChannelBigEndian (pcmData, numChannels, channel, paddedFrames);
+            final byte [] waveData = extractChannelBigEndian (pcmData, numChannels, channel, numFrames);
 
             // Re-use an already written sample with identical content and parameters, e.g. when
             // the same sample is mapped to several key ranges. The root key does not matter for

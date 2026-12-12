@@ -72,6 +72,7 @@ The following multi-sample formats are supported:
 * [DecentSampler](#decentsampler)
 * [discoDSP Bliss](#discodsp-bliss)
 * [Downloadable Sounds (DLS)](#downloadable-sounds-dls) - read only
+* [Dream SAM9407 Sound Bank](#dream-sam9407-sound-bank) - read only
 * [Elektron Tonverk Multisample & Preset](#elektron-tonverk)
 * [E-mu Emulator](#e-mu-emulator)
 * [E-mu Emulator II](#e-mu-emulator-ii)
@@ -109,6 +110,7 @@ The following multi-sample formats are supported:
 * [Sample files (AIFF, CAF, FLAC, NCW, OGG, WAV)](#sample-files-aiff-caf-flac-ncw-ogg-wav)
 * [Sequential Prophet X](#sequential-prophet-x)
 * [SFZ](#sfz)
+* [SoundFont 1](#soundfont-1) - read only
 * [SoundFont 2](#soundfont-2)
 * [Spectrasonics Omnisphere 3](#spectrasonics-omnisphere-3)
 * [Synclavier Regen](#synclavier-regen)
@@ -233,7 +235,7 @@ Programs of a volume which share their MIDI program number (on the same MIDI cha
 
 ### Writing
 
-Each converted multi-sample is written into its own volume, which is named after it and contains its programs and samples. All volumes of a conversion are written into one image (*.iso*); if a library name is set the image is named after it otherwise one image is created for each multi-sample. The volumes are distributed over as many partitions of up to 60MB as required (at most 9). If the image is full, the remaining multi-samples are not written and listed in the log.
+Each converted multi-sample is written into its own volume, which is named after it and contains its programs and samples. All volumes of a conversion are written into one image (*.iso*); if a library name is set the image is named after it otherwise one image is created for each multi-sample. The volumes are distributed over as many partitions of up to 60MB as required (at most 9, the image is at most 512MB like the commercial CD-ROMs). If the image is full, the remaining multi-samples are not written and listed in the log.
 
 * All groups of a multi-sample are combined into one program. If the option *Write each group as a separate program* is enabled, each group becomes a program of its own instead. All programs of a volume share the MIDI program number 1 and therefore play layered.
 * The zones of a program which have the same key range are combined into one key-group, which plays up to 4 samples (velocity layers). Stereo samples are split into a left and a right mono sample (named with the suffixes -L and -R) which are panned hard left and right and occupy 2 of the 4 samples. If a key range requires more than 4 samples or a program more than 99 key-groups, additional programs are created which are layered on top.
@@ -421,6 +423,13 @@ The DLS format (*.dls) is a standardized file format developed for storing and d
 There is no write support.
 
 The amplitude and pitch envelopes, the sample loops and a pitch LFO (vibrato) are read. The vibrato's depth, its frequency (converted from absolute pitch cents to Hertz) and its start delay are carried over to the pitch LFO. Only a connection which is not modulated by a controller is read as the vibrato; the format normally contains a second one controlled by the modulation wheel, which is the amount the wheel can dial in and would sound permanently if it were converted. A volume LFO (tremolo) is read from an uncontrolled connection of the oscillator to the gain under the same rule; it shares the frequency and delay of the vibrato since the format has only one modulation oscillator.
+
+## Dream SAM9407 Sound Bank
+
+The sound banks (*.94b*) of the Dream SAM9407 synthesizer chip and its compatibles, which were used on sound cards like the Guillemot Maxi Studio ISIS / Maxi Sound 64 Home Studio, the Terratec EWS64 and the Hoontech SoundTrack. A bank contains instruments (programs) and drum sets with their samples (16 bit, 44.1kHz). Each instrument and drum set becomes a multi-sample, named after the bank with the bank (variation) and program number.
+
+The format is not documented, it was reverse-engineered (see *documentation/design/DREAM_SAM9407_94B_FORMAT.md*). The samples, key and velocity ranges, layers, loops and the tuning are converted, the envelopes, filter and other sound parameters are not (they are not decoded). Instruments which use FM synthesis or samples in the ROM of the sound card cannot be converted, these zones are skipped.
+There is no write support.
 
 ## Elektron Tonverk
 
@@ -1119,6 +1128,16 @@ The intensity of the velocity to volume modulation is read and written via the `
 ### Destination Options
 
 * [Sample File Format](#sample-file-format): WAV, AIFF or FLAC. AIFF is part of the SFZ 2 specification; FLAC is not required by the specification, make sure that your player supports it. The parameter *SFZConvertToFlac* of older versions is still supported on the command line.
+
+## SoundFont 1
+
+SoundFont 1 (*.sbk*) is the original SoundFont format of the Creative Sound Blaster AWE32 (1994). Its structure is nearly identical to the one of [SoundFont 2](#soundfont-2), therefore it is read with the same code and has the same source options, but most of its parameters are stored in the register units of the EMU8000 chip of the sound card, which are converted. All samples are mono with 16 bit at 44.1kHz. The root key and tuning of a sample are calculated from its pitch which is stored in the instrument zone.
+
+A SoundFont 1 can use the samples in the ROM of the sound card (e.g. the 1MB General MIDI set of the AWE32), which are not contained in the file. The zones which use these samples are skipped and their number is logged; presets which only use samples from the ROM are skipped completely.
+
+### Source Options
+
+The same as for [SoundFont 2](#soundfont-2).
 
 ## SoundFont 2
 

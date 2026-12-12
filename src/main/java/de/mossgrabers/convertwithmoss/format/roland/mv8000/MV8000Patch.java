@@ -96,6 +96,8 @@ public class MV8000Patch
     private static final int         OFFSET_PARTIALS   = 148;
     private static final int         OFFSET_TAIL       = 15796;
     private static final int         NAME_LENGTH       = 12;
+    /** Each 'WAVE' chunk starts with a 4 byte header which is always 0, the PCM data follows. */
+    private static final int         WAVE_HEADER_SIZE  = 4;
 
     /** Patch common defaults (bits 155-416) from the factory patches, name/category zeroed. */
     private static final byte []     COMMON_TEMPLATE   = HexFormat.of ().parseHex ("00000000000000000000001fe02204000000408102040100104fa04081020409d02040970204081020408100");
@@ -214,8 +216,9 @@ public class MV8000Patch
                 }
             else if (CHUNK_WAVE.equals (chunkID) && sample != null)
             {
-                final byte [] waveData = new byte [size];
-                System.arraycopy (samplesData, offset, waveData, 0, size);
+                final int waveSize = Math.max (0, size - WAVE_HEADER_SIZE);
+                final byte [] waveData = new byte [waveSize];
+                System.arraycopy (samplesData, offset + size - waveSize, waveData, 0, waveSize);
                 sample.setWaveData (waveData);
                 this.samples.add (sample);
                 sample = null;
@@ -247,7 +250,13 @@ public class MV8000Patch
             final ByteArrayOutputStream samplePrm = new ByteArrayOutputStream ();
             sample.write (samplePrm);
             writeChunk (sampleChunks, CHUNK_PARAMETERS, samplePrm.toByteArray ());
-            writeChunk (sampleChunks, CHUNK_WAVE, sample.getWaveData ());
+
+            // The device refuses to load a patch ('Unknown file format') if the header of the wave
+            // data is not 0
+            final byte [] waveData = sample.getWaveData ();
+            final byte [] waveChunk = new byte [WAVE_HEADER_SIZE + waveData.length];
+            System.arraycopy (waveData, 0, waveChunk, WAVE_HEADER_SIZE, waveData.length);
+            writeChunk (sampleChunks, CHUNK_WAVE, waveChunk);
         }
 
         final ByteArrayOutputStream fmtData = new ByteArrayOutputStream ();

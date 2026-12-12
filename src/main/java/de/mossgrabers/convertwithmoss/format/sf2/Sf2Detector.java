@@ -78,7 +78,21 @@ public class Sf2Detector extends AbstractDetector<Sf2DetectorUI>
      */
     public Sf2Detector (final INotifier notifier)
     {
-        super ("SoundFont 2", "Sf2", notifier, new Sf2DetectorUI ("Sf2"), ".sf2");
+        this ("SoundFont 2", "Sf2", notifier, ".sf2");
+    }
+
+
+    /**
+     * Constructor for detectors of variants of the format.
+     *
+     * @param name The name of the format
+     * @param prefix The prefix to use for the metadata properties tags
+     * @param notifier The notifier
+     * @param fileEnding The file ending to search for
+     */
+    protected Sf2Detector (final String name, final String prefix, final INotifier notifier, final String fileEnding)
+    {
+        super (name, prefix, notifier, new Sf2DetectorUI (prefix), fileEnding);
     }
 
 
@@ -89,6 +103,9 @@ public class Sf2Detector extends AbstractDetector<Sf2DetectorUI>
         try
         {
             final Sf2File sf2File = new Sf2File (sourceFile);
+            final int numberOfRomZones = sf2File.getNumberOfRomZones ();
+            if (numberOfRomZones > 0)
+                this.notifier.log ("IDS_NOTIFY_SF1_SKIPPED_ROM_ZONES", Integer.toString (numberOfRomZones));
             final String name = FileUtils.getNameWithoutType (sourceFile);
             final String [] parts = AudioFileUtils.createPathParts (sourceFile.getParentFile (), this.sourceFolder, name);
             return this.parseSF2File (sourceFile, sf2File, parts);

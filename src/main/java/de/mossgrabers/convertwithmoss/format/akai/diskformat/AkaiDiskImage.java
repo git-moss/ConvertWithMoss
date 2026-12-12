@@ -37,6 +37,16 @@ public class AkaiDiskImage extends AbstractAkaiImage
     private static final int          CACHE_WINDOW_SIZE       = 61440;
 
     private static final int          AKAI_PARTITION_END_MARK = 0x8000;
+    /** The offset of the FAT in the header of a partition. */
+    private static final int          AKAI_FAT_OFFSET         = 0x70A;
+    /** The FAT marker of the blocks which are reserved for the header of a partition. */
+    private static final int          AKAI_FAT_SYSTEM         = 0x4000;
+    /**
+     * The maximum number of partitions to read. The S3000 series reads more than 9 partitions, e.g.
+     * the BackBeat CD-ROM by Spectrasonics has 13. This is only a safety net, the partitions end
+     * with the first one which has no valid header.
+     */
+    private static final int          MAX_PARTITIONS          = 26;
 
     private RandomAccessFile          randomAccessFile        = null;
     private int                       position                = 0;
@@ -313,8 +323,13 @@ public class AkaiDiskImage extends AbstractAkaiImage
         short size = 0;
 
         int partitionIndex = 0;
-        while (size != (short) AKAI_PARTITION_END_MARK && size != (short) 0x0fff && size != (short) 0xffff && size < 30720 && this.partitions.size () < 9)
+        while (size != (short) AKAI_PARTITION_END_MARK && size != (short) 0x0fff && size != (short) 0xffff && size < 30720 && partitionIndex < MAX_PARTITIONS && offset < this.imageSize)
         {
+            // Images of CD-ROMs often contain further data after the last partition, which must not
+            // be read as a partition
+            if (partitionIndex > 0 && !this.hasPartitionHeader (offset))
+                break;
+
             final AkaiPartition partition = new AkaiPartition (this, offset, partitionIndex);
 
             if (!partition.getVolumes ().isEmpty ())
@@ -328,5 +343,20 @@ public class AkaiDiskImage extends AbstractAkaiImage
             offset += AKAI_BLOCK_SIZE * (size & 0xFFFF);
             partitionIndex++;
         }
+    }
+
+
+    /**
+     * Check if there is the header of a partition at the given offset. The FAT of a partition marks
+     * the blocks of its header as reserved.
+     *
+     * @param offset The offset of the partition in the image
+     * @return True if there is a partition header
+     * @throws IOException Could not read the header
+     */
+    private boolean hasPartitionHeader (final int offset) throws IOException
+    {
+        this.setPosition (offset + AKAI_FAT_OFFSET, AkaiStreamWhence.START);
+        return (this.readInt16 () & 0xFFFF) == AKAI_FAT_SYSTEM;
     }
 }

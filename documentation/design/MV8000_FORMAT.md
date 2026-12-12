@@ -18,7 +18,7 @@ Chunks in a patch file, in order:
 |--------|-----------|---------|
 | `FMT ` | 12        | u32 0, u32 1 (patch count?), u32 sample count |
 | `PRM ` | 15862     | patch parameters (fixed size, bit-packed, see below) |
-| `SMPL` | variable  | u32 0, then per sample: `PRM ` (38 bytes) + `WAVE` (PCM) |
+| `SMPL` | variable  | u32 0, then per sample: `PRM ` (38 bytes) + `WAVE` (4 byte header + PCM) |
 
 ## Sample sub-chunks inside SMPL
 
@@ -33,17 +33,23 @@ offset  size  content
 20      4     u32 start point (frames)
 24      4     u32 loop start (frames)
 28      4     u32 end point (frames, exclusive; it is the loop end as well)
-32      1     0x27 (constant tag, same value appears in partial records)
+32      1     0x27 in all factory samples, 0x00 or 0x25 in later Roland kits (the
+              MV-8800 loads all of them; meaning unknown)
 33      1     root key (MIDI note; 36 or 60 for unpitched material)
-34      4     u32 BPM × 100 (12000 = 120.00 in all factory samples)
+34      4     u32 BPM × 100 (12000 = 120.00 in all factory samples); the first byte
+              is 1 for an interleaved stereo sample (e.g. 28 of 31 samples of
+              TR-808mk2, 12 of 16 of Dirt & Grime, all of CR-7800), followed by a
+              24-bit BPM × 100. The end point and the wave size count stereo frames
 ```
 
-`WAVE` payload: headerless 16-bit big-endian signed mono PCM. The device sample rate
-is fixed 44.1 kHz (no rate field exists).
+`WAVE` payload: a 4 byte header which is 0 in all Roland samples, followed by 16-bit
+big-endian signed PCM (mono, or interleaved stereo if flagged, see above). The device
+sample rate is fixed 44.1 kHz (no rate field exists). The MV-8800 (OS 1.01) refuses a
+patch with 'Unknown file format' if the header is not 0 (issue #520). The frame
+positions of the playback points count from the first frame after the header.
 
-The wave data always extends past the end point: no factory sample ends closer than
-2 frames to the end of its data (1874 of 1918 samples keep more, 44 keep exactly 2),
-so a writer should keep that distance as well. The end point is exclusive: for a
+The end point may be at the end of the wave data: all samples of the later Roland kits
+(TR-527, Dirt & Grime, CR-7800) end exactly there. The end point is exclusive: for a
 forward loop the frame *at* the end point continues the waveform at the loop start
 (tested on the 172 factory loops with integer loop points - the frame at `end`
 matches the loop start with a median error of 0.1 % of the level, the frames before
