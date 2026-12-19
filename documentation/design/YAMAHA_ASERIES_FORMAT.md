@@ -88,6 +88,8 @@ Sample parameter block (offsets relative to its start; L/R pairs store the value
 | 162, 163, 164 | LFO cutoff, pitch, amplitude depth |
 | 180 | end |
 | 184 | loop end (exclusive) |
+| 214, 215 | output 1 (0 off, 1 stereo out, 2-4 effect 1-3, 5-9 assignable and digital outs, 10-12 effect 4-6), output 1 level |
+| 216, 217 | output 2, output 2 level |
 
 The sound engine plays the pitch word: 1024 per octave,
 `1024 * (key - 1) / 12 + 1024 * log2(44100 / rate) - 1.024 * fine`.

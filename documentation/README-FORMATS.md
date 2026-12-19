@@ -1350,6 +1350,7 @@ The samples are written with 16 bit and their own sample rate, sample rates abov
 #### Destination Options
 
 * Output: a hard disk image (*.hds) with all volumes, which the A4000/A5000 (or an emulator of it) mounts as a SCSI disk, or the folders of the volumes (PROG, SBNK, SMPL, ...), which a disk emulator or an emulator of the sampler turns into a disk. On the command line: `ASeriesOutputFormat=image` or `ASeriesOutputFormat=folder`.
+* Sample output: the samples are sent to the stereo output (no effect) or to effect 1 of the program, so that an effect which is selected on the EfSetupA page (PLAY - F4 EFFECT) is applied right away. On the command line: `ASeriesSampleOutput=stereo` or `ASeriesSampleOutput=effect1`.
 
 ## Yamaha YSFC
 

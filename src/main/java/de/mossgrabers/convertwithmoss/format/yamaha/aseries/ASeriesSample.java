@@ -31,6 +31,11 @@ public class ASeriesSample
     /** Reverse one-shot. */
     public static final int     LOOP_MODE_REVERSE_ONE_SHOT   = 5;
 
+    /** The output 1 value which sends the sample to the stereo output. */
+    public static final int     OUTPUT_STEREO                = 1;
+    /** The output 1 value which sends the sample to effect 1. */
+    public static final int     OUTPUT_EFFECT_1              = 2;
+
     /** The number of frames which the device does not play at the end of a wave. */
     public static final int     END_GUARD                    = 4;
 
@@ -85,6 +90,7 @@ public class ASeriesSample
     private static final int    P_LFO_PITCH_DEPTH            = 163;
     private static final int    P_LFO_AMPLITUDE_DEPTH        = 164;
     private static final int    P_END_2                      = 180;
+    private static final int    P_OUTPUT_1                   = 214;
     private static final int    P_LOOP_END                   = 184;
 
     /** The value of the key high field which means 'the original key'. */
@@ -862,6 +868,30 @@ public class ASeriesSample
         this.set (P_LFO_CUTOFF_DEPTH, values[4]);
         this.set (P_LFO_PITCH_DEPTH, values[5]);
         this.set (P_LFO_AMPLITUDE_DEPTH, values[6]);
+    }
+
+
+    /**
+     * Get the destination of output 1.
+     *
+     * @return 0 = off, 1 = stereo output, 2-4 = effect 1-3, 5-9 = assignable and digital outputs,
+     *         10-12 = effect 4-6
+     */
+    public int getOutput ()
+    {
+        return this.get (P_OUTPUT_1);
+    }
+
+
+    /**
+     * Set the destination of output 1.
+     *
+     * @param output 0 = off, 1 = stereo output, 2-4 = effect 1-3, 5-9 = assignable and digital
+     *            outputs, 10-12 = effect 4-6
+     */
+    public void setOutput (final int output)
+    {
+        this.set (P_OUTPUT_1, output);
     }
 
 

@@ -194,6 +194,7 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
                     continue;
 
                 final ASeriesSample sample = createSample (zone, numFrames, sampleRate);
+                sample.setOutput (this.settingsConfiguration.isSendToEffect () ? ASeriesSample.OUTPUT_EFFECT_1 : ASeriesSample.OUTPUT_STEREO);
                 final String sampleName = createUniqueName (zone.getName (), ASeriesFile.NAME_LENGTH, usedSampleNames);
                 sample.setName (sampleName);
 

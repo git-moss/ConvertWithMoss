@@ -20,7 +20,7 @@ import javafx.scene.layout.Pane;
 
 /**
  * Settings for the Yamaha A4000/A5000 creator: whether to write a hard disk image or the folder of
- * a volume.
+ * a volume and the output to which the samples are sent.
  *
  * @author Jürgen Moßgraber
  */
@@ -29,10 +29,15 @@ public class ASeriesCreatorUI implements ICoreTaskSettings
     private static final String OUTPUT_FORMAT = "OutputFormat";
     private static final String FORMAT_IMAGE  = "image";
     private static final String FORMAT_FOLDER = "folder";
+    private static final String SAMPLE_OUTPUT = "SampleOutput";
+    private static final String OUTPUT_STEREO = "stereo";
+    private static final String OUTPUT_EFFECT = "effect1";
 
     private final String        prefix;
     private ComboBox<String>    outputFormatBox;
+    private ComboBox<String>    sampleOutputBox;
     private boolean             writeFolder   = false;
+    private boolean             sendToEffect  = false;
 
 
     /**
@@ -53,6 +58,8 @@ public class ASeriesCreatorUI implements ICoreTaskSettings
         final BoxPanel panel = new BoxPanel (Orientation.VERTICAL);
         this.outputFormatBox = panel.createComboBox ("@IDS_ASERIES_OUTPUT_FORMAT", List.of (Functions.getMessage ("IDS_ASERIES_OUTPUT_IMAGE"), Functions.getMessage ("IDS_ASERIES_OUTPUT_FOLDER")));
         this.outputFormatBox.setMaxWidth (Double.MAX_VALUE);
+        this.sampleOutputBox = panel.createComboBox ("@IDS_ASERIES_SAMPLE_OUTPUT", List.of (Functions.getMessage ("IDS_ASERIES_SAMPLE_OUTPUT_STEREO"), Functions.getMessage ("IDS_ASERIES_SAMPLE_OUTPUT_EFFECT")));
+        this.sampleOutputBox.setMaxWidth (Double.MAX_VALUE);
         return panel.getPane ();
     }
 
@@ -62,6 +69,7 @@ public class ASeriesCreatorUI implements ICoreTaskSettings
     public void loadSettings (final BasicConfig config)
     {
         this.outputFormatBox.getSelectionModel ().select (config.getBoolean (this.prefix + OUTPUT_FORMAT, false) ? 1 : 0);
+        this.sampleOutputBox.getSelectionModel ().select (config.getBoolean (this.prefix + SAMPLE_OUTPUT, false) ? 1 : 0);
     }
 
 
@@ -70,6 +78,7 @@ public class ASeriesCreatorUI implements ICoreTaskSettings
     public void saveSettings (final BasicConfig config)
     {
         config.setBoolean (this.prefix + OUTPUT_FORMAT, this.outputFormatBox.getSelectionModel ().getSelectedIndex () == 1);
+        config.setBoolean (this.prefix + SAMPLE_OUTPUT, this.sampleOutputBox.getSelectionModel ().getSelectedIndex () == 1);
     }
 
 
@@ -78,6 +87,7 @@ public class ASeriesCreatorUI implements ICoreTaskSettings
     public boolean checkSettingsUI (final INotifier notifier)
     {
         this.writeFolder = this.outputFormatBox.getSelectionModel ().getSelectedIndex () == 1;
+        this.sendToEffect = this.sampleOutputBox.getSelectionModel ().getSelectedIndex () == 1;
         return true;
     }
 
@@ -100,6 +110,21 @@ public class ASeriesCreatorUI implements ICoreTaskSettings
                     notifier.logError ("IDS_ASERIES_UNKNOWN_OUTPUT_FORMAT", format);
                     return false;
             }
+
+        final String output = parameters.remove (this.prefix + SAMPLE_OUTPUT);
+        this.sendToEffect = false;
+        if (output != null)
+            switch (output.trim ().toLowerCase (Locale.US))
+            {
+                case OUTPUT_STEREO:
+                    break;
+                case OUTPUT_EFFECT:
+                    this.sendToEffect = true;
+                    break;
+                default:
+                    notifier.logError ("IDS_ASERIES_UNKNOWN_SAMPLE_OUTPUT", output);
+                    return false;
+            }
         return true;
     }
 
@@ -110,7 +135,8 @@ public class ASeriesCreatorUI implements ICoreTaskSettings
     {
         return new String []
         {
-            this.prefix + OUTPUT_FORMAT
+            this.prefix + OUTPUT_FORMAT,
+            this.prefix + SAMPLE_OUTPUT
         };
     }
 
@@ -123,5 +149,16 @@ public class ASeriesCreatorUI implements ICoreTaskSettings
     public boolean isWriteFolder ()
     {
         return this.writeFolder;
+    }
+
+
+    /**
+     * Should the samples be sent to effect 1 of the program instead of the stereo output?
+     *
+     * @return True to send them to effect 1
+     */
+    public boolean isSendToEffect ()
+    {
+        return this.sendToEffect;
     }
 }
