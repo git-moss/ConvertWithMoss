@@ -118,6 +118,7 @@ The following multi-sample formats are supported:
 * [TAL Sampler](#tal-sampler)
 * [Teenage Engineering OP-XY](#teenage-engineering-op-xy)
 * [Waldorf Quantum MkI, MkII / Iridium / Iridium Core](#waldorf-quantum-mki-mkii--iridium--iridium-core)
+* [Yamaha A4000/A5000](#yamaha-a4000a5000)
 * [Yamaha YSFC](#yamaha-ysfc)
 
 ## 1010music bento
@@ -745,6 +746,7 @@ Searches for files ending with *.ISO, *.IMG or *.HDA. Currently, the following f
 * [Ensoniq EPS/ASR](#ensoniq-epseps16asr-10) (only *.ISO)
 * [Roland S-50 series](#roland-s-50-series)
 * [Roland S-770 series](#roland-s-770-series)
+* [Yamaha A4000/A5000](#yamaha-a4000a5000) (hard disk images)
 
 ## Korg KSC/KMP/KSF
 
@@ -1312,6 +1314,42 @@ Since the device has a field of its own for the bank, a source which carries its
 * Maximum number of layers: A layer holds up to 3 multi-samples, one on each oscillator, and the groups of the source which do not fit into the layers of the option are merged into the last of them. Those groups sound at the same time, but entries which overlap in one sample map alternate on successive notes instead, therefore a warning names the preset, the samples which are merged and the number of layers which keeps them apart. With 2 layers a source with more than 3 groups is written as 2 layers with up to 6 multi-samples, which keeps the groups apart and gives the second set of them its own filter and amplitude envelope; with 3 or 4 layers a source with more than 6 groups is written with up to 9 or 12 multi-samples - 3 leaves the fourth layer of an MK2 free for a sound of your own. Only as many layers as the groups need are used. Two layers are stored the same way by every instrument of the family, so such a preset plays on a Quantum, an Iridium and an Iridium Core as well as on the MK2 generation; a preset with 3 or 4 layers uses the layout of the MK2 generation (format version 15, four stored layers of which the unused ones are switched off), which only the Iridium MK2, the Quantum MK2 and first-generation instruments upgraded with the MK2 hardware can play - the first generation holds two layers. Only groups which sound at the same time are put into a separate layer - the device cannot select a layer by velocity, so a velocity split stays inside the sample maps. The default is 2 layers, which every instrument of the family plays; 1 layer keeps every preset in a single layer, e.g. to stack it with sounds of your own on the device, at the price of the alternating groups. Verified on an Iridium MK2: a written 2-layer preset loads and its second layer carries its own filter and amplitude envelope. The device imports only the samples which the first layer names, so the samples of the later layers are named in the last sample map of the first layer as well, in entries which never play - verified on an Iridium MK2 (OS 4.0.6): a test preset whose second layer brings a sample of its own plays both layers after the import, while the same preset without the entries fails to load that sample. Verified on an Iridium MK2 (OS 4.0.6) as well: a written 4-layer preset with one sample pitch per layer plays all four pitches, and a 3-layer preset with its switched-off fourth layer plays its three.
 * Shorten file names to the displayed preset name: Names the written file after the preset name which the device displays instead of the full name of the source. A preset of a bank otherwise carries its bank in the file name (e.g. *05000-Full Arco String - Arco Strings Lo.qpat*, 45 characters), which is more than the import screen of the device shows - measured on an Iridium MK2, its file list displays about 43 characters and cuts off the rest, exactly the end that tells the presets apart. With this option the example becomes *05000-Arco Strings Lo.qpat*, and the whole file name - including the import number prefix and the file ending - is kept within 40 characters. Disabled by default, since the full name is what tells the presets of different banks apart in a file browser on the computer.
 * Options to write/update [WAV Chunk Information](#wav-chunk-information)
+
+## Yamaha A4000/A5000
+
+The A4000 and A5000 are rack samplers from Yamaha. Both store their data in volumes, which contain the programs (folder PROG), the samples (SBNK, the parameters with which a sample plays its waves), the sample banks (SBAC) and the waves (SMPL, the audio of one channel). The A5000 writes the same files as the A4000. Hard disks have their own file system, which the DISK-Format command of the sampler writes and which is the only kind of disk the sampler saves to.
+
+### Using it as the source format
+
+The following sources are supported:
+
+* Hard disk images (*.hds, *.img) with all their partitions and volumes, e.g. the internal disk of an emulator of the sampler or the image of a SCSI disk. Such images are also read by the [ISO/IMG](#isoimg-files) source.
+* Folders which contain volumes, i.e. a folder with the sub-folders PROG, SBNK and SMPL, e.g. copied from a disk. A single program file (in the PROG folder) can be selected as well.
+
+Each program becomes a multi-sample with a zone for every assigned sample (the samples of a sample bank each get their own zone). A volume without any program becomes one multi-sample with all of its samples. The following parameters are converted:
+
+* The key and velocity range of the sample, limited by the key and velocity limits which the program applies to it.
+* The original key, the coarse and the fine tuning (one step of the fine tuning is 1.2 cent) and the tuning offsets and the key shift of the program. A sample with a fixed pitch is read without key tracking.
+* The level (the amplitude is the square of level / 127) plus the level offset of the program, the panning plus the pan offset of the program and the velocity sensitivity (at its maximum, the level follows the square of the velocity).
+* The start and end of the sample and the loop modes: loop (forward), loop until the key is released and then play to the end, reverse, one-shot and reverse one-shot.
+* The amplitude envelope: the rates are converted with the times measured on the sampler. Every 8 steps of a rate halve the time: the attack reaches the full level in 19.5 x 2^(-rate / 8) seconds, the decay and the release fall by 60dB in 122.4 x 2^(-rate / 8) seconds. The sustain level is an amplitude of (level / 127)^2.
+* The pitch bend range and the alternate group (as an exclusive group).
+* The filter type (2 low-pass, 2 high-pass, band-pass and band-elimination types; the peak and dip types are equalizers and are not converted), cutoff and resonance. 16 steps of the cutoff are one octave, the corner frequency at the cutoff 64 depends on the type (e.g. 820Hz for LowPass1, 620Hz for LowPass2).
+* The pitch envelope: a level of 127 is the range of the envelope in semi-tones, the pitch moves linearly between the levels with a constant speed: a move over 127 levels takes 47.5 x 2^(-rate / 8) seconds with a range of 12 semi-tones and proportionally less with a smaller range.
+* The filter envelope: a level is one step of the cutoff, a move over 127 levels takes 362 x 2^(-rate / 8) seconds.
+* The LFO with its wave (saw, triangle, square, sample and hold), speed (0.0844Hz per step up to 63, 0.675Hz per step counted from 64 for 64-127), delay, key sync and the depth of the pitch (4.72 cent per step), amplitude and cutoff modulation. The amplitude and cutoff modulation of the sampler only lower the level and the cutoff, half of their range is used as the depth.
+
+The envelopes of the sampler have bipolar levels, those of the converted envelopes are unipolar: a level with the opposite sign of the largest one is converted as 0. The level and filter key scaling, the controllers, the outputs and the effects of the program are not converted. Volumes of the A3000 (8.3 file names on floppy disks) and the factory CD-ROMs in ISO 9660 format are not supported as images; the folders of a factory CD-ROM which is mounted on the computer are read with the names from their index files (0000).
+
+### Using it as the destination format
+
+Each multi-sample becomes a volume, named like the multi-sample, with one program (001) which plays one sample for each zone. A library becomes one volume with a program for each multi-sample; since a volume holds up to 128 programs, larger libraries are split into several volumes. Program names have up to 8, volume and sample names up to 16 characters.
+
+The samples are written with 16 bit and their own sample rate, sample rates above 48kHz are reduced to 48kHz. Stereo zones become stereo samples with a left and a right wave. Like the sampler does, the 8 frames which follow the end of a loop are filled with the continuation of the loop and 4 frames are added at the end of each wave, which the sampler does not play.
+
+#### Destination Options
+
+* Output: a hard disk image (*.hds) with all volumes, which the A4000/A5000 (or an emulator of it) mounts as a SCSI disk, or the folders of the volumes (PROG, SBNK, SMPL, ...), which a disk emulator or an emulator of the sampler turns into a disk. On the command line: `ASeriesOutputFormat=image` or `ASeriesOutputFormat=folder`.
 
 ## Yamaha YSFC
 
