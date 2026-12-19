@@ -17,15 +17,18 @@ import java.util.Set;
 
 import de.mossgrabers.convertwithmoss.core.IMultisampleSource;
 import de.mossgrabers.convertwithmoss.core.INotifier;
-import de.mossgrabers.convertwithmoss.core.algorithm.MathUtils;
 import de.mossgrabers.convertwithmoss.core.creator.AbstractCreator;
 import de.mossgrabers.convertwithmoss.core.creator.DestinationAudioFormat;
 import de.mossgrabers.convertwithmoss.core.model.IEnvelope;
+import de.mossgrabers.convertwithmoss.core.model.IEnvelopeModulator;
 import de.mossgrabers.convertwithmoss.core.model.IFilter;
 import de.mossgrabers.convertwithmoss.core.model.IGroup;
+import de.mossgrabers.convertwithmoss.core.model.ILfo;
+import de.mossgrabers.convertwithmoss.core.model.ILfoModulator;
 import de.mossgrabers.convertwithmoss.core.model.ISampleData;
 import de.mossgrabers.convertwithmoss.core.model.ISampleLoop;
 import de.mossgrabers.convertwithmoss.core.model.ISampleZone;
+import de.mossgrabers.convertwithmoss.core.model.enumeration.LfoWaveform;
 import de.mossgrabers.convertwithmoss.file.AudioFileUtils;
 import de.mossgrabers.convertwithmoss.file.wav.WaveFile;
 
@@ -305,20 +308,178 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
 
         final Optional<IFilter> optFilter = zone.getFilter ();
         if (optFilter.isPresent ())
-        {
-            final IFilter filter = optFilter.get ();
-            final int type = switch (filter.getType ())
-            {
-                case LOW_PASS -> 1;
-                case HIGH_PASS -> 4;
-                case BAND_PASS -> 6;
-                case BAND_REJECTION -> 7;
-            };
-            final int cutoff = (int) Math.clamp (Math.round (MathUtils.normalizeCutoff (filter.getCutoff ()) * 127.0), 0, 127);
-            final int resonance = (int) Math.clamp (Math.round (filter.getResonance () * 31.0), 0, 31);
-            sample.setFilter (type, cutoff, resonance);
-        }
+            writeFilter (sample, optFilter.get ());
+        writePitchEnvelope (sample, zone.getPitchEnvelopeModulator ());
+        writeLfo (sample, zone, optFilter.orElse (null));
         return sample;
+    }
+
+
+    /**
+     * Write the filter and its envelope.
+     *
+     * @param sample The sample
+     * @param filter The filter
+     */
+    private static void writeFilter (final ASeriesSample sample, final IFilter filter)
+    {
+        final int type = switch (filter.getType ())
+        {
+            case LOW_PASS -> filter.getPoles () <= 1 ? 1 : 2;
+            case HIGH_PASS -> filter.getPoles () <= 1 ? 3 : 4;
+            case BAND_PASS -> 5;
+            case BAND_REJECTION -> 6;
+        };
+        final int cutoff = ASeriesLaws.frequencyToCutoff (filter.getCutoff (), type);
+        final int resonance = (int) Math.clamp (Math.round (filter.getResonance () * 31.0), 0, 31);
+        sample.setFilter (type, cutoff, resonance);
+
+        // The levels of the filter envelope are steps of the cutoff
+        final IEnvelopeModulator modulator = filter.getCutoffEnvelopeModulator ();
+        final double levels = modulator.getDepth () * IEnvelope.MAX_ENVELOPE_DEPTH / ASeriesLaws.CENTS_PER_CUTOFF_STEP;
+        final int [] values = createEnvelope (modulator.getSource (), levels, ASeriesLaws.FILTER_ENVELOPE_TIME);
+        if (values != null)
+            sample.setFilterEnvelope (values);
+    }
+
+
+    /**
+     * Write the pitch envelope. The range is the depth in semi-tones (rounded up), the levels are
+     * scaled to it.
+     *
+     * @param sample The sample
+     * @param modulator The pitch envelope modulator
+     */
+    private static void writePitchEnvelope (final ASeriesSample sample, final IEnvelopeModulator modulator)
+    {
+        final double cents = modulator.getDepth () * IEnvelope.MAX_ENVELOPE_DEPTH;
+        if (Math.abs (cents) < 1)
+            return;
+        final int range = (int) Math.clamp ((long) Math.ceil (Math.abs (cents) / 100.0), 1, 63);
+        final double levels = Math.clamp (cents / (range * 100.0), -1, 1) * 127.0;
+        // The pitch moves with a constant speed: the time of a move over 127 levels is that of a
+        // range of 12 semi-tones scaled to the range
+        final int [] values = createEnvelope (modulator.getSource (), levels, ASeriesLaws.PITCH_ENVELOPE_TIME * range / 12.0);
+        if (values == null)
+            return;
+        sample.setPitchEnvelopeRange (range);
+        sample.setPitchEnvelope (values);
+    }
+
+
+    /**
+     * Create the rates and levels of a pitch or filter envelope.
+     *
+     * @param envelope The envelope
+     * @param levels The number of levels (with sign) which the envelope level 1 reaches
+     * @param timeAt0 The time of a move over 127 levels at rate 0
+     * @return The attack, decay and release rate, the initial, attack, sustain and release level;
+     *         null if the envelope has no effect
+     */
+    private static int [] createEnvelope (final IEnvelope envelope, final double levels, final double timeAt0)
+    {
+        if (!envelope.isSet () || Math.abs (levels) < 0.5)
+            return null;
+        final int initial = toLevel (envelope.getStartLevel () < 0 ? 0 : envelope.getStartLevel (), levels);
+        final int attack = toLevel (envelope.getHoldLevel () < 0 ? 1 : envelope.getHoldLevel (), levels);
+        final int sustain = toLevel (envelope.getSustainLevel () < 0 ? 1 : envelope.getSustainLevel (), levels);
+        final int release = toLevel (envelope.getEndLevel () < 0 ? 0 : envelope.getEndLevel (), levels);
+        final double attackTime = Math.max (0, envelope.getAttackTime ()) + Math.max (0, envelope.getDelayTime ());
+        final double decayTime = Math.max (0, envelope.getHoldTime ()) + Math.max (0, envelope.getDecayTime ());
+        final double releaseTime = Math.max (0, envelope.getReleaseTime ());
+
+        // Without an attack the envelope starts at its attack level and decays: this is written
+        // as an attack from the attack level to the sustain level, which plays the same
+        if (attackTime < 0.001)
+            return new int []
+            {
+                ASeriesLaws.envelopeTimeToRate (decayTime, sustain - attack, timeAt0),
+                127,
+                ASeriesLaws.envelopeTimeToRate (releaseTime, release - sustain, timeAt0),
+                attack,
+                sustain,
+                sustain,
+                release
+            };
+
+        return new int []
+        {
+            ASeriesLaws.envelopeTimeToRate (attackTime, attack - initial, timeAt0),
+            ASeriesLaws.envelopeTimeToRate (decayTime, sustain - attack, timeAt0),
+            ASeriesLaws.envelopeTimeToRate (releaseTime, release - sustain, timeAt0),
+            initial,
+            attack,
+            sustain,
+            release
+        };
+    }
+
+
+    private static int toLevel (final double level, final double levels)
+    {
+        return (int) Math.clamp (Math.round (Math.clamp (level, 0, 1) * levels), -127, 127);
+    }
+
+
+    /**
+     * Write the LFO. The sample has one LFO which modulates the pitch, the amplitude and the cutoff
+     * with their own depths; its settings are taken from the first of these modulations which is
+     * used.
+     *
+     * @param sample The sample
+     * @param zone The zone
+     * @param filter The filter, null if none
+     */
+    private static void writeLfo (final ASeriesSample sample, final ISampleZone zone, final IFilter filter)
+    {
+        final ILfoModulator pitchModulator = zone.getPitchLfoModulator ();
+        final ILfoModulator amplitudeModulator = zone.getAmplitudeLfoModulator ();
+        final ILfoModulator cutoffModulator = filter == null ? null : filter.getCutoffLfoModulator ();
+
+        final double pitchCents = pitchModulator.getDepth () * IEnvelope.MAX_ENVELOPE_DEPTH;
+        final double amplitudeDb = amplitudeModulator.getDepth () * ILfoModulator.MAX_VOLUME_DEPTH;
+        final double cutoffCents = cutoffModulator == null ? 0 : cutoffModulator.getDepth () * IEnvelope.MAX_ENVELOPE_DEPTH;
+        final int pitchDepth = (int) Math.clamp (Math.round (Math.abs (pitchCents) / ASeriesLaws.LFO_PITCH_CENTS), 0, 127);
+        final int amplitudeDepth = (int) Math.clamp (Math.round (Math.abs (amplitudeDb) * 2.0 / ASeriesLaws.LFO_AMPLITUDE_DB), 0, 127);
+        final int cutoffDepth = (int) Math.clamp (Math.round (Math.abs (cutoffCents) * 2.0 / ASeriesLaws.CENTS_PER_CUTOFF_STEP / ASeriesLaws.LFO_CUTOFF_STEPS), 0, 127);
+
+        final ILfo lfo;
+        if (pitchDepth > 0 && pitchModulator.getSource ().isSet ())
+            lfo = pitchModulator.getSource ();
+        else if (amplitudeDepth > 0 && amplitudeModulator.getSource ().isSet ())
+            lfo = amplitudeModulator.getSource ();
+        else if (cutoffDepth > 0 && cutoffModulator.getSource ().isSet ())
+            lfo = cutoffModulator.getSource ();
+        else
+            return;
+
+        int flags = lfo.isKeySync () ? 1 : 0;
+        if (pitchCents < 0)
+            flags |= 4;
+        if (cutoffCents < 0)
+            flags |= 2;
+        final int wave = switch (lfo.getWaveform ())
+        {
+            case SAWTOOTH_UP, SAWTOOTH_DOWN -> 0;
+            case SQUARE -> 2;
+            case RANDOM -> 3;
+            default -> 1;
+        };
+        // A falling saw is a rising one with an inverted depth
+        if (lfo.getWaveform () == LfoWaveform.SAWTOOTH_DOWN)
+            flags ^= 6;
+        // The device fades in after the delay, a fade-in without delay starts half-way
+        final double delay = lfo.getDelay () > 0 ? lfo.getDelay () : Math.max (0, lfo.getFadeIn ()) / 2.0;
+        sample.setLfo (new int []
+        {
+            wave,
+            ASeriesLaws.lfoRateToSpeed (lfo.getRate ()),
+            ASeriesLaws.lfoTimeToDelay (delay),
+            flags,
+            cutoffDepth,
+            pitchDepth,
+            amplitudeDepth
+        });
     }
 
 

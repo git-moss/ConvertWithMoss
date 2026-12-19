@@ -14939,39 +14939,39 @@
      <table:table-cell table:style-name="ce29" office:value-type="string" calcext:value-type="string">
       <text:p>TODO not converted yet</text:p>
      </table:table-cell>
-     <table:table-cell table:style-name="ce29" office:value-type="string" calcext:value-type="string">
-      <text:p>TODO not converted yet</text:p>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
+      <text:p>LFO amplitude depth (lowers the level)</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce50"/>
-     <table:table-cell table:style-name="ce55"/>
+     <table:table-cell table:style-name="ce14"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>pitch bend range</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>pitch bend range</text:p>
      </table:table-cell>
-     <table:table-cell table:style-name="ce29" office:value-type="string" calcext:value-type="string">
-      <text:p>TODO not converted yet</text:p>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
+      <text:p>PEG rates / levels / range</text:p>
      </table:table-cell>
-     <table:table-cell table:style-name="ce29" office:value-type="string" calcext:value-type="string">
-      <text:p>TODO not converted yet</text:p>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
+      <text:p>LFO pitch depth (wave, speed, delay, key sync)</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce24"/>
-     <table:table-cell table:style-name="ce55"/>
-     <table:table-cell table:style-name="ce55" office:value-type="string" calcext:value-type="string">
-      <text:p>LowPass1-3, HiPass1-2, BandPass, BandElim</text:p>
+     <table:table-cell table:style-name="ce14"/>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
+      <text:p>LowPass1/2, HiPass1/2, BandPass, BandElim</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce55" office:value-type="string" calcext:value-type="string">
-      <text:p>2 (LowPass1), 4</text:p>
+      <text:p>1 / 2 (estimated)</text:p>
      </table:table-cell>
-     <table:table-cell table:style-name="ce55" office:value-type="string" calcext:value-type="string">
-      <text:p>cutoff (scaling estimated)</text:p>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
+      <text:p>cutoff (16 steps per octave)</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce55" office:value-type="string" calcext:value-type="string">
       <text:p>resonance</text:p>
      </table:table-cell>
-     <table:table-cell table:style-name="ce29" office:value-type="string" calcext:value-type="string">
-      <text:p>TODO not converted yet</text:p>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
+      <text:p>FEG rates / levels</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce29" office:value-type="string" calcext:value-type="string">
       <text:p>TODO not converted yet</text:p>
@@ -14979,8 +14979,8 @@
      <table:table-cell table:style-name="ce29" office:value-type="string" calcext:value-type="string">
       <text:p>TODO not converted yet</text:p>
      </table:table-cell>
-     <table:table-cell table:style-name="ce29" office:value-type="string" calcext:value-type="string">
-      <text:p>TODO not converted yet</text:p>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
+      <text:p>LFO cutoff depth (lowers the cutoff)</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
      <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>
@@ -15098,39 +15098,39 @@
      <table:table-cell table:style-name="ce29" office:value-type="string" calcext:value-type="string">
       <text:p>TODO not converted yet</text:p>
      </table:table-cell>
-     <table:table-cell table:style-name="ce29" office:value-type="string" calcext:value-type="string">
-      <text:p>TODO not converted yet</text:p>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
+      <text:p>LFO amplitude depth (lowers the level)</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce50"/>
-     <table:table-cell table:style-name="ce55"/>
+     <table:table-cell table:style-name="ce14"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>pitch bend range</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>pitch bend range</text:p>
      </table:table-cell>
-     <table:table-cell table:style-name="ce29" office:value-type="string" calcext:value-type="string">
-      <text:p>TODO not converted yet</text:p>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
+      <text:p>PEG rates / levels / range</text:p>
      </table:table-cell>
-     <table:table-cell table:style-name="ce29" office:value-type="string" calcext:value-type="string">
-      <text:p>TODO not converted yet</text:p>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
+      <text:p>LFO pitch depth (wave, speed, delay, key sync)</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce24"/>
-     <table:table-cell table:style-name="ce55"/>
-     <table:table-cell table:style-name="ce55" office:value-type="string" calcext:value-type="string">
-      <text:p>LowPass1, HiPass1, BandPass, BandElim</text:p>
+     <table:table-cell table:style-name="ce14"/>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
+      <text:p>LowPass1/2, HiPass1/2, BandPass, BandElim</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce55" office:value-type="string" calcext:value-type="string">
-      <text:p>2</text:p>
+      <text:p>1 / 2 (estimated)</text:p>
      </table:table-cell>
-     <table:table-cell table:style-name="ce55" office:value-type="string" calcext:value-type="string">
-      <text:p>cutoff (scaling estimated)</text:p>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
+      <text:p>cutoff (16 steps per octave)</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce55" office:value-type="string" calcext:value-type="string">
       <text:p>resonance</text:p>
      </table:table-cell>
-     <table:table-cell table:style-name="ce29" office:value-type="string" calcext:value-type="string">
-      <text:p>TODO not converted yet</text:p>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
+      <text:p>FEG rates / levels</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce29" office:value-type="string" calcext:value-type="string">
       <text:p>TODO not converted yet</text:p>
@@ -15138,8 +15138,8 @@
      <table:table-cell table:style-name="ce29" office:value-type="string" calcext:value-type="string">
       <text:p>TODO not converted yet</text:p>
      </table:table-cell>
-     <table:table-cell table:style-name="ce29" office:value-type="string" calcext:value-type="string">
-      <text:p>TODO not converted yet</text:p>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
+      <text:p>LFO cutoff depth (lowers the cutoff)</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-repeated="67"/>
      <table:table-cell table:style-name="ce4" table:number-columns-repeated="16246"/>

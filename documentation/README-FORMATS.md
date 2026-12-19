@@ -1334,9 +1334,12 @@ Each program becomes a multi-sample with a zone for every assigned sample (the s
 * The start and end of the sample and the loop modes: loop (forward), loop until the key is released and then play to the end, reverse, one-shot and reverse one-shot.
 * The amplitude envelope: the rates are converted with the times measured on the sampler. Every 8 steps of a rate halve the time: the attack reaches the full level in 19.5 x 2^(-rate / 8) seconds, the decay and the release fall by 60dB in 122.4 x 2^(-rate / 8) seconds. The sustain level is an amplitude of (level / 127)^2.
 * The pitch bend range and the alternate group (as an exclusive group).
-* The filter type (low-pass, high-pass, band-pass and band-elimination; the peak and dip types are equalizers and are not converted), cutoff and resonance. The scaling of the cutoff is estimated.
+* The filter type (2 low-pass, 2 high-pass, band-pass and band-elimination types; the peak and dip types are equalizers and are not converted), cutoff and resonance. 16 steps of the cutoff are one octave, the corner frequency at the cutoff 64 depends on the type (e.g. 820Hz for LowPass1, 620Hz for LowPass2).
+* The pitch envelope: a level of 127 is the range of the envelope in semi-tones, the pitch moves linearly between the levels with a constant speed: a move over 127 levels takes 47.5 x 2^(-rate / 8) seconds with a range of 12 semi-tones and proportionally less with a smaller range.
+* The filter envelope: a level is one step of the cutoff, a move over 127 levels takes 362 x 2^(-rate / 8) seconds.
+* The LFO with its wave (saw, triangle, square, sample and hold), speed (0.0844Hz per step up to 63, 0.675Hz per step counted from 64 for 64-127), delay, key sync and the depth of the pitch (4.72 cent per step), amplitude and cutoff modulation. The amplitude and cutoff modulation of the sampler only lower the level and the cutoff, half of their range is used as the depth.
 
-The pitch and filter envelopes, the LFO, the level and filter key scaling, the controllers, the outputs and the effects of the program are not converted. Volumes of the A3000 (8.3 file names on floppy disks) and the factory CD-ROMs in ISO 9660 format are not supported as images; the folders of a factory CD-ROM which is mounted on the computer are read with the names from their index files (0000).
+The envelopes of the sampler have bipolar levels, those of the converted envelopes are unipolar: a level with the opposite sign of the largest one is converted as 0. The level and filter key scaling, the controllers, the outputs and the effects of the program are not converted. Volumes of the A3000 (8.3 file names on floppy disks) and the factory CD-ROMs in ISO 9660 format are not supported as images; the folders of a factory CD-ROM which is mounted on the computer are read with the names from their index files (0000).
 
 ### Using it as the destination format
 

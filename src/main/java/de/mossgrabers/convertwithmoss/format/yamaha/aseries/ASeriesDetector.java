@@ -17,16 +17,21 @@ import java.util.Optional;
 
 import de.mossgrabers.convertwithmoss.core.IMultisampleSource;
 import de.mossgrabers.convertwithmoss.core.INotifier;
-import de.mossgrabers.convertwithmoss.core.algorithm.MathUtils;
 import de.mossgrabers.convertwithmoss.core.detector.AbstractDetector;
 import de.mossgrabers.convertwithmoss.core.model.IEnvelope;
+import de.mossgrabers.convertwithmoss.core.model.IEnvelopeModulator;
+import de.mossgrabers.convertwithmoss.core.model.IFilter;
 import de.mossgrabers.convertwithmoss.core.model.IGroup;
+import de.mossgrabers.convertwithmoss.core.model.ILfo;
+import de.mossgrabers.convertwithmoss.core.model.ILfoModulator;
 import de.mossgrabers.convertwithmoss.core.model.ISampleLoop;
 import de.mossgrabers.convertwithmoss.core.model.ISampleZone;
 import de.mossgrabers.convertwithmoss.core.model.enumeration.FilterType;
+import de.mossgrabers.convertwithmoss.core.model.enumeration.LfoWaveform;
 import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultAudioMetadata;
 import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultFilter;
 import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultGroup;
+import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultLfo;
 import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultSampleLoop;
 import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultSampleZone;
 import de.mossgrabers.convertwithmoss.core.model.implementation.InMemorySampleData;
@@ -369,47 +374,181 @@ public class ASeriesDetector extends AbstractDetector<MetadataSettingsUI>
         envelope.setSustainLevel (sustain);
         envelope.setReleaseTime (ASeriesLaws.decayRateToTime (aeg[2]));
 
-        this.createFilter (zone, sample);
+        final IFilter filter = createFilter (zone, sample);
+        createPitchEnvelope (zone, sample);
+        createLfo (zone, sample, filter);
         group.addSampleZone (zone);
     }
 
 
     /**
-     * Create the filter of a zone. The law of the cutoff is not measured, it is mapped to the range
-     * of the cutoff of the model.
+     * Create the filter of a zone with its envelope.
      *
      * @param zone The zone
      * @param sample The sample
+     * @return The filter or null if the type is not supported
      */
-    private void createFilter (final ISampleZone zone, final ASeriesSample sample)
+    private static IFilter createFilter (final ISampleZone zone, final ASeriesSample sample)
     {
         final int type = sample.getFilterType ();
         final FilterType filterType;
         final int poles;
         switch (type)
         {
-            case 1, 2, 3:
+            case 1:
                 filterType = FilterType.LOW_PASS;
-                poles = type == 1 ? 2 : 4;
+                poles = 1;
                 break;
-            case 4, 5:
+            case 2, 7:
+                filterType = FilterType.LOW_PASS;
+                poles = 2;
+                break;
+            case 3:
+                filterType = FilterType.HIGH_PASS;
+                poles = 1;
+                break;
+            case 4:
                 filterType = FilterType.HIGH_PASS;
                 poles = 2;
                 break;
-            case 6:
+            case 5:
                 filterType = FilterType.BAND_PASS;
                 poles = 2;
                 break;
-            case 7:
+            case 6:
                 filterType = FilterType.BAND_REJECTION;
                 poles = 2;
                 break;
             default:
                 // Bypass or a peak/dip filter (equalizer)
-                return;
+                return null;
         }
-        final double cutoff = MathUtils.denormalizeCutoff (sample.getCutoff () / 127.0);
-        zone.setFilter (new DefaultFilter (filterType, poles, cutoff, Math.clamp (sample.getResonance () / 31.0, 0, 1)));
+        final double cutoff = ASeriesLaws.cutoffToFrequency (sample.getCutoff (), type);
+        final IFilter filter = new DefaultFilter (filterType, poles, cutoff, Math.clamp (sample.getResonance () / 31.0, 0, 1));
+
+        // The levels of the filter envelope are steps of the cutoff
+        final int [] feg = sample.getFilterEnvelope ();
+        final IEnvelopeModulator cutoffModulator = filter.getCutoffEnvelopeModulator ();
+        final double depth = createEnvelope (feg, ASeriesLaws.FILTER_ENVELOPE_TIME, cutoffModulator.getSource ());
+        cutoffModulator.setDepth (depth * ASeriesLaws.CENTS_PER_CUTOFF_STEP / IEnvelope.MAX_ENVELOPE_DEPTH);
+
+        zone.setFilter (filter);
+        return filter;
+    }
+
+
+    /**
+     * Create the pitch envelope of a zone. A level of 127 is the range of the envelope.
+     *
+     * @param zone The zone
+     * @param sample The sample
+     */
+    private static void createPitchEnvelope (final ISampleZone zone, final ASeriesSample sample)
+    {
+        final int range = sample.getPitchEnvelopeRange ();
+        if (range == 0)
+            return;
+        final IEnvelopeModulator pitchModulator = zone.getPitchEnvelopeModulator ();
+        // The pitch moves with a constant speed: the time of a move over 127 levels is that of a
+        // range of 12 semi-tones scaled to the range
+        final double depth = createEnvelope (sample.getPitchEnvelope (), ASeriesLaws.PITCH_ENVELOPE_TIME * Math.abs (range) / 12.0, pitchModulator.getSource ());
+        pitchModulator.setDepth (Math.clamp (depth / 127.0 * range * 100.0 / IEnvelope.MAX_ENVELOPE_DEPTH, -1.0, 1.0));
+    }
+
+
+    /**
+     * Fill an envelope from the rates and levels of a pitch or filter envelope. The device moves
+     * from the initial level to the attack level, then to the sustain level and after the key is
+     * released to the release level; the levels are bipolar. The envelope of the model is unipolar,
+     * the levels are therefore scaled by the largest one, levels with the other sign become 0.
+     *
+     * @param values The attack, decay and release rate, the initial, attack, sustain and release
+     *            level
+     * @param timeAt0 The time of a move over 127 levels at rate 0
+     * @param envelope The envelope to fill
+     * @return The largest level with its sign, 0 if all levels are 0
+     */
+    private static double createEnvelope (final int [] values, final double timeAt0, final IEnvelope envelope)
+    {
+        int largest = 0;
+        for (int i = 3; i < 7; i++)
+            if (Math.abs (values[i]) > Math.abs (largest))
+                largest = values[i];
+        if (largest == 0)
+            return 0;
+
+        // An attack which ends at the sustain level is a decay from the initial level, which more
+        // formats can express than an attack which falls
+        if (values[4] == values[5] && Math.abs (values[3]) > Math.abs (values[4]))
+        {
+            envelope.setStartLevel (Math.max (0, values[3] / (double) largest));
+            envelope.setAttackTime (0);
+            envelope.setHoldLevel (Math.max (0, values[3] / (double) largest));
+            envelope.setDecayTime (ASeriesLaws.envelopeRateToTime (values[0], values[4] - values[3], timeAt0));
+        }
+        else
+        {
+            envelope.setStartLevel (Math.max (0, values[3] / (double) largest));
+            envelope.setAttackTime (ASeriesLaws.envelopeRateToTime (values[0], values[4] - values[3], timeAt0));
+            envelope.setHoldLevel (Math.max (0, values[4] / (double) largest));
+            envelope.setDecayTime (ASeriesLaws.envelopeRateToTime (values[1], values[5] - values[4], timeAt0));
+        }
+        envelope.setSustainLevel (Math.max (0, values[5] / (double) largest));
+        envelope.setReleaseTime (ASeriesLaws.envelopeRateToTime (values[2], values[6] - values[5], timeAt0));
+        envelope.setEndLevel (Math.max (0, values[6] / (double) largest));
+        return largest;
+    }
+
+
+    /**
+     * Create the LFO of a zone. The one LFO of the sample modulates the pitch, the amplitude and the
+     * cutoff with their own depths. The amplitude and cutoff modulation only lower the level and the
+     * cutoff, the model modulates up and down, therefore half of the range is used as the depth.
+     *
+     * @param zone The zone
+     * @param sample The sample
+     * @param filter The filter of the zone, null if none
+     */
+    private static void createLfo (final ISampleZone zone, final ASeriesSample sample, final IFilter filter)
+    {
+        final int [] values = sample.getLfo ();
+        final int speed = values[1];
+        if (speed == 0 || speed == 64 || values[4] == 0 && values[5] == 0 && values[6] == 0)
+            return;
+
+        final ILfo lfo = new DefaultLfo ();
+        lfo.setWaveform (switch (values[0])
+        {
+            case 0 -> LfoWaveform.SAWTOOTH_UP;
+            case 2 -> LfoWaveform.SQUARE;
+            case 3 -> LfoWaveform.RANDOM;
+            default -> LfoWaveform.TRIANGLE;
+        });
+        lfo.setRate (ASeriesLaws.lfoSpeedToRate (speed));
+        lfo.setDelay (ASeriesLaws.lfoDelayToTime (values[2]));
+        lfo.setFadeIn (ASeriesLaws.lfoDelayToFadeIn (values[2]));
+        lfo.setKeySync ((values[3] & 1) != 0);
+
+        if (values[5] > 0)
+        {
+            final ILfoModulator pitchModulator = zone.getPitchLfoModulator ();
+            pitchModulator.setSource (lfo);
+            final double cents = values[5] * ASeriesLaws.LFO_PITCH_CENTS * ((values[3] & 4) != 0 ? -1 : 1);
+            pitchModulator.setDepth (cents / IEnvelope.MAX_ENVELOPE_DEPTH);
+        }
+        if (values[6] > 0)
+        {
+            final ILfoModulator amplitudeModulator = zone.getAmplitudeLfoModulator ();
+            amplitudeModulator.setSource (lfo);
+            amplitudeModulator.setDepth (values[6] * ASeriesLaws.LFO_AMPLITUDE_DB / 2.0 / ILfoModulator.MAX_VOLUME_DEPTH);
+        }
+        if (values[4] > 0 && filter != null)
+        {
+            final ILfoModulator cutoffModulator = filter.getCutoffLfoModulator ();
+            cutoffModulator.setSource (lfo);
+            final double cents = values[4] * ASeriesLaws.LFO_CUTOFF_STEPS / 2.0 * ASeriesLaws.CENTS_PER_CUTOFF_STEP * ((values[3] & 2) != 0 ? -1 : 1);
+            cutoffModulator.setDepth (cents / IEnvelope.MAX_ENVELOPE_DEPTH);
+        }
     }
 
 

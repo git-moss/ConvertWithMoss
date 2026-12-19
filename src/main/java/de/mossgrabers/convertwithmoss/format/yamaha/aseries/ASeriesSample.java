@@ -70,10 +70,20 @@ public class ASeriesSample
     private static final int    P_VELOCITY_LOW               = 115;
     private static final int    P_VELOCITY_SENSITIVITY       = 120;
     private static final int    P_ALTERNATE_GROUP            = 121;
+    private static final int    P_FEG                        = 126;
+    private static final int    P_PEG                        = 137;
+    private static final int    P_PEG_RANGE                  = 147;
     private static final int    P_AEG_ATTACK                 = 148;
     private static final int    P_AEG_DECAY                  = 149;
     private static final int    P_AEG_RELEASE                = 150;
     private static final int    P_AEG_SUSTAIN                = 153;
+    private static final int    P_LFO_WAVE                   = 158;
+    private static final int    P_LFO_SPEED                  = 159;
+    private static final int    P_LFO_DELAY                  = 160;
+    private static final int    P_LFO_FLAGS                  = 161;
+    private static final int    P_LFO_CUTOFF_DEPTH           = 162;
+    private static final int    P_LFO_PITCH_DEPTH            = 163;
+    private static final int    P_LFO_AMPLITUDE_DEPTH        = 164;
     private static final int    P_END_2                      = 180;
     private static final int    P_LOOP_END                   = 184;
 
@@ -688,8 +698,8 @@ public class ASeriesSample
     /**
      * Get the filter type.
      *
-     * @return The filter type: 0 = bypass, 1-3 = low pass, 4-5 = high pass, 6 = band pass, 7 =
-     *         band elimination, 8 and above are peak and dip filters
+     * @return The filter type: 0 = bypass, 1, 2 and 7 = low pass, 3 and 4 = high pass, 5 = band
+     *         pass, 6 = band elimination, 8 and above are peak and dip filters
      */
     public int getFilterType ()
     {
@@ -731,6 +741,127 @@ public class ASeriesSample
         this.set (P_FILTER_TYPE, type);
         this.set (P_CUTOFF, cutoff);
         this.set (P_RESONANCE, resonance);
+    }
+
+
+    /**
+     * Get the pitch envelope.
+     *
+     * @return The attack, decay and release rate (0..127), the initial, attack, sustain and release
+     *         level (-127..127)
+     */
+    public int [] getPitchEnvelope ()
+    {
+        return this.getEnvelope (P_PEG);
+    }
+
+
+    /**
+     * Set the pitch envelope.
+     *
+     * @param values The attack, decay and release rate (0..127), the initial, attack, sustain and
+     *            release level (-127..127)
+     */
+    public void setPitchEnvelope (final int [] values)
+    {
+        this.setEnvelope (P_PEG, values);
+    }
+
+
+    /**
+     * Get the range of the pitch envelope.
+     *
+     * @return The pitch in semi-tones at the level 127 (-63..63)
+     */
+    public int getPitchEnvelopeRange ()
+    {
+        return this.getSigned (P_PEG_RANGE);
+    }
+
+
+    /**
+     * Set the range of the pitch envelope.
+     *
+     * @param range The pitch in semi-tones at the level 127 (-63..63)
+     */
+    public void setPitchEnvelopeRange (final int range)
+    {
+        this.set (P_PEG_RANGE, range);
+    }
+
+
+    /**
+     * Get the filter envelope.
+     *
+     * @return The attack, decay and release rate (0..127), the initial, attack, sustain and release
+     *         level (-127..127, in steps of the cutoff)
+     */
+    public int [] getFilterEnvelope ()
+    {
+        return this.getEnvelope (P_FEG);
+    }
+
+
+    /**
+     * Set the filter envelope.
+     *
+     * @param values The attack, decay and release rate (0..127), the initial, attack, sustain and
+     *            release level (-127..127, in steps of the cutoff)
+     */
+    public void setFilterEnvelope (final int [] values)
+    {
+        this.setEnvelope (P_FEG, values);
+    }
+
+
+    private int [] getEnvelope (final int offset)
+    {
+        final int [] values = new int [7];
+        for (int i = 0; i < 7; i++)
+            values[i] = i < 3 ? this.get (offset + i) : this.getSigned (offset + i);
+        return values;
+    }
+
+
+    private void setEnvelope (final int offset, final int [] values)
+    {
+        for (int i = 0; i < 7; i++)
+            this.set (offset + i, values[i]);
+    }
+
+
+    /**
+     * Get the settings of the LFO.
+     *
+     * @return The wave (0 = saw up, 1 = triangle, 2 = square, 3 = sample and hold), speed, delay,
+     *         flags (bit 0: key sync, bit 1: invert the cutoff, bit 2: invert the pitch), the
+     *         depth of the cutoff, pitch and amplitude modulation
+     */
+    public int [] getLfo ()
+    {
+        final int [] values = new int [7];
+        for (int i = 0; i < 7; i++)
+            values[i] = this.get (P_LFO_WAVE + i);
+        return values;
+    }
+
+
+    /**
+     * Set the settings of the LFO.
+     *
+     * @param values The wave (0 = saw up, 1 = triangle, 2 = square, 3 = sample and hold), speed,
+     *            delay, flags (bit 0: key sync, bit 1: invert the cutoff, bit 2: invert the pitch),
+     *            the depth of the cutoff, pitch and amplitude modulation
+     */
+    public void setLfo (final int [] values)
+    {
+        this.set (P_LFO_WAVE, values[0]);
+        this.set (P_LFO_SPEED, values[1]);
+        this.set (P_LFO_DELAY, values[2]);
+        this.set (P_LFO_FLAGS, this.get (P_LFO_FLAGS) & ~7 | values[3] & 7);
+        this.set (P_LFO_CUTOFF_DEPTH, values[4]);
+        this.set (P_LFO_PITCH_DEPTH, values[5]);
+        this.set (P_LFO_AMPLITUDE_DEPTH, values[6]);
     }
 
 

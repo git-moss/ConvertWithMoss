@@ -73,15 +73,19 @@ Sample parameter block (offsets relative to its start; L/R pairs store the value
 | 72, 76 | end L/R (exclusive) |
 | 80, 84 | loop start L/R |
 | 88, 92 | loop length L/R |
-| 97, 98, 99 | filter type, cutoff, resonance |
+| 97, 98, 99 | filter type (0 bypass, 1 and 2 low-pass, 3 and 4 high-pass, 5 band-pass, 6 band-elimination, 7 like 2, 8 and above peak/dip), cutoff, resonance |
 | 110, 111 | level, pan (signed -64..63) |
 | 114, 115 | velocity high, velocity low |
 | 120 | velocity sensitivity (signed) |
 | 121 | alternate group |
-| 126-136 | filter envelope |
-| 137-147 | pitch envelope |
+| 126-128, 129-132 | filter envelope: attack, decay, release rate; initial, attack, sustain, release level (signed) |
+| 137-139, 140-143 | pitch envelope: attack, decay, release rate; initial, attack, sustain, release level (signed) |
+| 147 | pitch envelope range (signed semitones at level 127) |
 | 148, 149, 150, 153 | AEG attack, decay, release rate, sustain level |
-| 158-164 | LFO |
+| 158 | LFO wave: 0 saw up, 1 triangle, 2 square, 3 sample and hold |
+| 159, 160 | LFO speed, delay |
+| 161 | bit 0: LFO key sync, bit 1: invert cutoff, bit 2: invert pitch |
+| 162, 163, 164 | LFO cutoff, pitch, amplitude depth |
 | 180 | end |
 | 184 | loop end (exclusive) |
 
@@ -149,3 +153,13 @@ Measured on the audio output of the A4000:
   122.4 x 2^(-rate / 8) s.
 * Level and sustain level: amplitude = (value / 127)^2.
 * Velocity sensitivity: the level changes by sensitivity / 127 x 40 x log10(velocity / 127) dB.
+* Pitch envelope: pitch = level / 127 x range semitones; the pitch moves linearly with a constant
+  speed: 127 levels take 47.5 x 2^(-rate / 8) s at a range of 12 semitones, the time is
+  proportional to the pitch distance (levels and range).
+* Filter envelope: one level is one cutoff step; 127 levels take 362 x 2^(-rate / 8) s.
+* Cutoff: 16 steps are one octave. Corner frequency at cutoff 64: type 1 820 Hz, types 2 and 7
+  620 Hz, type 3 525 Hz, type 4 1050 Hz, type 5 (centre) 950 Hz, type 6 (notch) 620 Hz.
+* LFO speed: 0.0844 x speed Hz for 0-63, 0.675 x (speed - 64) Hz for 64-127 (0 and 64 stop the
+  LFO). Delay: about 5.15 x 2^((delay - 127) / 18) s, then a fade-in of the same length (at most
+  2.4 s). Pitch depth: 4.72 cent per step up and down. Amplitude depth: lowers the level by up to
+  0.734 dB per step. Cutoff depth: lowers the cutoff by up to 0.57 steps per step.
