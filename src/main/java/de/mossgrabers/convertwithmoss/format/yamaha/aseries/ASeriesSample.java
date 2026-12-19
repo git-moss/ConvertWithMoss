@@ -1,0 +1,753 @@
+// Written by Jürgen Moßgraber - mossgrabers.de
+// (c) 2019-2026
+// Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
+
+package de.mossgrabers.convertwithmoss.format.yamaha.aseries;
+
+import java.io.IOException;
+
+
+/**
+ * A sample file (kind SBNK) of the Yamaha A-series: the parameters which play one wave (mono) or 2
+ * waves (stereo). The file consists of a 56 byte file header, the 56 byte object header (name, the
+ * names of the waves) and the 224 byte sample parameter block at 0xA8, which is the same block as in
+ * the sample bulk dump of the MIDI data format. Parameters of the left and right wave are stored
+ * twice. The file of a sample bank (kind SBAC) contains the same parameter block at 0x78.
+ *
+ * @author Jürgen Moßgraber
+ */
+public class ASeriesSample
+{
+    /** No loop: play to the end. */
+    public static final int     LOOP_MODE_NONE               = 0;
+    /** Loop forever. */
+    public static final int     LOOP_MODE_LOOP               = 1;
+    /** Loop while the key is pressed, then play to the end. */
+    public static final int     LOOP_MODE_LOOP_THEN_END      = 2;
+    /** Play backwards. */
+    public static final int     LOOP_MODE_REVERSE            = 3;
+    /** One-shot. */
+    public static final int     LOOP_MODE_ONE_SHOT           = 4;
+    /** Reverse one-shot. */
+    public static final int     LOOP_MODE_REVERSE_ONE_SHOT   = 5;
+
+    /** The number of frames which the device does not play at the end of a wave. */
+    public static final int     END_GUARD                    = 4;
+
+    /** The offset of the parameter block in a sample file. */
+    public static final int     BLOCK_SAMPLE                 = 0xA8;
+    /** The offset of the parameter block in a sample bank file. */
+    public static final int     BLOCK_SAMPLE_BANK            = 0x78;
+
+    private static final int    FILE_SIZE                    = 392;
+    private static final int    OFFSET_SHORT_NAME            = 0x6C;
+    private static final int    OFFSET_WAVE_LEFT             = 0x78;
+    private static final int    OFFSET_WAVE_RIGHT            = 0x88;
+
+    // Offsets in the parameter block
+    private static final int    P_LINKS                      = 27;
+    private static final int    P_MONO                       = 40;
+    private static final int    P_FLAGS                      = 41;
+    private static final int    P_BEND_RANGE                 = 44;
+    private static final int    P_COARSE                     = 45;
+    private static final int    P_KEY                        = 46;
+    private static final int    P_RATE                       = 48;
+    private static final int    P_FINE                       = 52;
+    private static final int    P_PITCH                      = 54;
+    private static final int    P_KEY_HIGH                   = 58;
+    private static final int    P_KEY_LOW                    = 59;
+    private static final int    P_LOOP_MODE                  = 61;
+    private static final int    P_START                      = 64;
+    private static final int    P_END                        = 72;
+    private static final int    P_LOOP_START                 = 80;
+    private static final int    P_LOOP_LENGTH                = 88;
+    private static final int    P_FILTER_TYPE                = 97;
+    private static final int    P_CUTOFF                     = 98;
+    private static final int    P_RESONANCE                  = 99;
+    private static final int    P_LEVEL                      = 110;
+    private static final int    P_PAN                        = 111;
+    private static final int    P_VELOCITY_HIGH              = 114;
+    private static final int    P_VELOCITY_LOW               = 115;
+    private static final int    P_VELOCITY_SENSITIVITY       = 120;
+    private static final int    P_ALTERNATE_GROUP            = 121;
+    private static final int    P_AEG_ATTACK                 = 148;
+    private static final int    P_AEG_DECAY                  = 149;
+    private static final int    P_AEG_RELEASE                = 150;
+    private static final int    P_AEG_SUSTAIN                = 153;
+    private static final int    P_END_2                      = 180;
+    private static final int    P_LOOP_END                   = 184;
+
+    /** The value of the key high field which means 'the original key'. */
+    private static final int    KEY_HIGH_ORIGINAL            = 128;
+
+    /** The parameters of a sample which the device saved after importing a stereo WAV file. */
+    private static final String TEMPLATE                     = "465346534445563353504c5853424e4b0000000000000004000001340000015800000000000000000000000000000000" + "100c53544552454f2020202020202020202000b8000af67a015400000000000000000000000000000000000000000000" + "000000000000000000000000534d50580000000000000000534d5020303532383730202020202d4c534d502030353238" + "3730202020202d52000000000000000000000000000000004a04012047050120490b01e0480c01e00000000000000000" + "000000000000000000000000000000000000000002003c3c7d007d000000158415847f00300023280000000000000000" + "00003e7c00003e7c000000000000000000003e7c00003e7c00007f04007f0000000000003f00640000007f00007f7f7f" + "00001a400a007f7f7f00000000000000007f7f7f000000000000000c7f7f7e087f7f0000000001270001000000017f00" + "7f00c1e01e3a20003e20e1c600003e7c00003e7c4a04012047050120490b01e0480c01e000000000000000000000017f" + "007f005a5a000000";
+
+    private final byte []       data;
+    private final int           block;
+
+
+    /**
+     * Constructor for a new sample with the default parameters.
+     */
+    public ASeriesSample ()
+    {
+        this.data = ASeriesFile.fromHex (TEMPLATE);
+        this.block = BLOCK_SAMPLE;
+    }
+
+
+    /**
+     * Constructor.
+     *
+     * @param data The content of a sample or sample bank file
+     * @param block The offset of the parameter block
+     */
+    private ASeriesSample (final byte [] data, final int block)
+    {
+        this.data = data;
+        this.block = block;
+    }
+
+
+    /**
+     * Read a sample file.
+     *
+     * @param data The content of the file
+     * @return The sample
+     * @throws IOException The file is not a sample file
+     */
+    public static ASeriesSample read (final byte [] data) throws IOException
+    {
+        if (!ASeriesFile.KIND_SAMPLE.equals (ASeriesFile.getKind (data)) || data.length < BLOCK_SAMPLE + 224)
+            throw new IOException ("Not an A-series sample file.");
+        return new ASeriesSample (data, BLOCK_SAMPLE);
+    }
+
+
+    /**
+     * Wrap the parameter block of a sample bank file.
+     *
+     * @param data The content of the sample bank file
+     * @return The parameters of the bank
+     */
+    public static ASeriesSample wrapBank (final byte [] data)
+    {
+        return new ASeriesSample (data, BLOCK_SAMPLE_BANK);
+    }
+
+
+    /**
+     * Get the content of the file.
+     *
+     * @return The content
+     */
+    public byte [] getData ()
+    {
+        return this.data;
+    }
+
+
+    /**
+     * Get the size of a sample file.
+     *
+     * @return The size in bytes
+     */
+    public static int getFileSize ()
+    {
+        return FILE_SIZE;
+    }
+
+
+    /**
+     * Get the name of the sample.
+     *
+     * @return The name
+     */
+    public String getName ()
+    {
+        return ASeriesFile.readName (this.data, ASeriesFile.OFFSET_NAME, ASeriesFile.NAME_LENGTH);
+    }
+
+
+    /**
+     * Set the name of the sample.
+     *
+     * @param name The name
+     */
+    public void setName (final String name)
+    {
+        ASeriesFile.writeName (this.data, ASeriesFile.OFFSET_NAME, ASeriesFile.NAME_LENGTH, name);
+    }
+
+
+    /**
+     * Get the name of the left (or mono) wave.
+     *
+     * @return The name
+     */
+    public String getLeftWaveName ()
+    {
+        return ASeriesFile.readName (this.data, OFFSET_WAVE_LEFT, ASeriesFile.NAME_LENGTH);
+    }
+
+
+    /**
+     * Get the name of the right wave.
+     *
+     * @return The name, empty for a mono sample
+     */
+    public String getRightWaveName ()
+    {
+        return this.isMono () ? "" : ASeriesFile.readName (this.data, OFFSET_WAVE_RIGHT, ASeriesFile.NAME_LENGTH);
+    }
+
+
+    /**
+     * Set the names of the waves.
+     *
+     * @param left The name of the left (or mono) wave
+     * @param right The name of the right wave or null for a mono sample
+     */
+    public void setWaveNames (final String left, final String right)
+    {
+        ASeriesFile.writeName (this.data, OFFSET_WAVE_LEFT, ASeriesFile.NAME_LENGTH, left);
+        if (right == null)
+            for (int i = 0; i < ASeriesFile.NAME_LENGTH; i++)
+                this.data[OFFSET_WAVE_RIGHT + i] = 0;
+        else
+            ASeriesFile.writeName (this.data, OFFSET_WAVE_RIGHT, ASeriesFile.NAME_LENGTH, right);
+
+        // The device stores the first 3 characters of the wave name followed by 'X'
+        for (int i = 0; i < 3; i++)
+            this.data[OFFSET_SHORT_NAME + i] = this.data[OFFSET_WAVE_LEFT + i];
+        this.data[OFFSET_SHORT_NAME + 3] = 'X';
+
+        final int value = this.data[this.block + P_MONO] & 0xFF;
+        this.data[this.block + P_MONO] = (byte) (right == null ? value | 2 : value & ~2);
+    }
+
+
+    /**
+     * Is this a mono sample?
+     *
+     * @return True if mono
+     */
+    public boolean isMono ()
+    {
+        if ((this.data[this.block + P_MONO] & 2) != 0)
+            return true;
+        return this.block == BLOCK_SAMPLE && this.data[OFFSET_WAVE_RIGHT] == 0;
+    }
+
+
+    /**
+     * Mark the sample as used by a program.
+     */
+    public void setUsed ()
+    {
+        this.data[this.block + P_LINKS] = 1;
+    }
+
+
+    /**
+     * Get the original key.
+     *
+     * @return The MIDI note
+     */
+    public int getOriginalKey ()
+    {
+        return this.get (P_KEY);
+    }
+
+
+    /**
+     * Get the sample rate of the left (or mono) wave.
+     *
+     * @return The sample rate
+     */
+    public int getSampleRate ()
+    {
+        return ASeriesFile.readUnsigned16 (this.data, this.block + P_RATE);
+    }
+
+
+    /**
+     * Get the coarse tuning.
+     *
+     * @return The coarse tuning in semi-tones
+     */
+    public int getCoarseTune ()
+    {
+        return this.getSigned (P_COARSE);
+    }
+
+
+    /**
+     * Get the fine tuning.
+     *
+     * @return The fine tuning (-63..63)
+     */
+    public int getFineTune ()
+    {
+        return this.getSigned (P_FINE);
+    }
+
+
+    /**
+     * Get the pitch word which the sound engine plays from.
+     *
+     * @param isRight True for the right wave
+     * @return The pitch word, 1/1024 octaves
+     */
+    public int getPitchWord (final boolean isRight)
+    {
+        return ASeriesFile.readUnsigned16 (this.data, this.block + P_PITCH + (isRight ? 2 : 0));
+    }
+
+
+    /**
+     * Calculate the pitch word which the firmware stores for an original key, a sample rate and a
+     * fine tuning: 1024 per octave, 1024 x (key - 1) / 12 for a sample of 44.1kHz, raised by an
+     * octave for each halving of the sample rate. A step of the fine tuning lowers it by 1.024.
+     *
+     * @param key The original key
+     * @param sampleRate The sample rate
+     * @param fine The fine tuning
+     * @return The pitch word
+     */
+    public static int calculatePitchWord (final int key, final int sampleRate, final int fine)
+    {
+        final double value = 1024.0 * (key - 1) / 12.0 + 1024.0 * Math.log (44100.0 / sampleRate) / Math.log (2) - fine * 1.024;
+        return Math.clamp (Math.round (value), 0, 0xFFFF);
+    }
+
+
+    /**
+     * Get the tuning which the fine tuning and the pitch word add to the original key. The device
+     * plays the pitch word, therefore it is compared to the one of the original key without tuning.
+     *
+     * @return The tuning in semi-tones
+     */
+    public double getFineTuning ()
+    {
+        final int rate = this.getSampleRate ();
+        if (rate <= 0)
+            return this.getFineTune () * 1.2 / 100.0;
+        final int expected = calculatePitchWord (this.getOriginalKey (), rate, 0);
+        final double tuning = (expected - this.getPitchWord (false)) * 12.0 / 1024.0;
+        // Files which do not carry a matching pitch word (e.g. written by other tools) fall back
+        // to the fine tuning
+        if (Math.abs (tuning) > 1.0)
+            return this.getFineTune () * 1.2 / 100.0;
+        return tuning;
+    }
+
+
+    /**
+     * Set the pitch parameters: original key, sample rate and tuning.
+     *
+     * @param key The original key
+     * @param sampleRate The sample rate
+     * @param coarse The coarse tuning in semi-tones
+     * @param fine The fine tuning (-63..63), one step is 1.2 cent
+     */
+    public void setPitch (final int key, final int sampleRate, final int coarse, final int fine)
+    {
+        this.data[this.block + P_KEY] = (byte) key;
+        this.data[this.block + P_KEY + 1] = (byte) key;
+        ASeriesFile.writeUnsigned16 (this.data, this.block + P_RATE, sampleRate);
+        ASeriesFile.writeUnsigned16 (this.data, this.block + P_RATE + 2, sampleRate);
+        this.data[this.block + P_COARSE] = (byte) coarse;
+        this.data[this.block + P_FINE] = (byte) fine;
+        this.data[this.block + P_FINE + 1] = (byte) fine;
+        final int pitchWord = calculatePitchWord (key, sampleRate, fine);
+        ASeriesFile.writeUnsigned16 (this.data, this.block + P_PITCH, pitchWord);
+        ASeriesFile.writeUnsigned16 (this.data, this.block + P_PITCH + 2, pitchWord);
+    }
+
+
+    /**
+     * Does the sample play with a fixed pitch on all keys?
+     *
+     * @return True if fixed
+     */
+    public boolean isFixedPitch ()
+    {
+        return (this.get (P_FLAGS) & 0x10) != 0;
+    }
+
+
+    /**
+     * Set whether the sample plays with a fixed pitch on all keys.
+     *
+     * @param isFixedPitch True if fixed
+     */
+    public void setFixedPitch (final boolean isFixedPitch)
+    {
+        final int value = this.get (P_FLAGS);
+        this.set (P_FLAGS, isFixedPitch ? value | 0x10 : value & ~0x10);
+    }
+
+
+    /**
+     * Get the lower end of the key range.
+     *
+     * @return The MIDI note
+     */
+    public int getKeyLow ()
+    {
+        final int value = this.getSigned (P_KEY_LOW);
+        return value < 0 ? this.getOriginalKey () : value;
+    }
+
+
+    /**
+     * Get the upper end of the key range.
+     *
+     * @return The MIDI note
+     */
+    public int getKeyHigh ()
+    {
+        final int value = this.get (P_KEY_HIGH);
+        return value >= KEY_HIGH_ORIGINAL ? this.getOriginalKey () : value;
+    }
+
+
+    /**
+     * Set the key range.
+     *
+     * @param low The lowest key
+     * @param high The highest key
+     */
+    public void setKeyRange (final int low, final int high)
+    {
+        this.set (P_KEY_LOW, low);
+        this.set (P_KEY_HIGH, high);
+    }
+
+
+    /**
+     * Get the lower end of the velocity range.
+     *
+     * @return The velocity
+     */
+    public int getVelocityLow ()
+    {
+        return this.get (P_VELOCITY_LOW);
+    }
+
+
+    /**
+     * Get the upper end of the velocity range.
+     *
+     * @return The velocity
+     */
+    public int getVelocityHigh ()
+    {
+        return this.get (P_VELOCITY_HIGH);
+    }
+
+
+    /**
+     * Set the velocity range.
+     *
+     * @param low The lowest velocity
+     * @param high The highest velocity
+     */
+    public void setVelocityRange (final int low, final int high)
+    {
+        this.set (P_VELOCITY_LOW, low);
+        this.set (P_VELOCITY_HIGH, high);
+    }
+
+
+    /**
+     * Get the loop mode.
+     *
+     * @return The loop mode, one of the LOOP_MODE_* constants
+     */
+    public int getLoopMode ()
+    {
+        return this.get (P_LOOP_MODE);
+    }
+
+
+    /**
+     * Get the start of the playback.
+     *
+     * @return The start frame
+     */
+    public int getStart ()
+    {
+        return ASeriesFile.readInt32 (this.data, this.block + P_START);
+    }
+
+
+    /**
+     * Get the end of the playback.
+     *
+     * @return The end frame (exclusive)
+     */
+    public int getEnd ()
+    {
+        return ASeriesFile.readInt32 (this.data, this.block + P_END);
+    }
+
+
+    /**
+     * Get the start of the loop.
+     *
+     * @return The start frame
+     */
+    public int getLoopStart ()
+    {
+        return ASeriesFile.readInt32 (this.data, this.block + P_LOOP_START);
+    }
+
+
+    /**
+     * Get the length of the loop.
+     *
+     * @return The number of frames
+     */
+    public int getLoopLength ()
+    {
+        return ASeriesFile.readInt32 (this.data, this.block + P_LOOP_LENGTH);
+    }
+
+
+    /**
+     * Set the wave positions and the loop.
+     *
+     * @param loopMode The loop mode, one of the LOOP_MODE_* constants
+     * @param start The start of the playback
+     * @param end The end of the playback (exclusive)
+     * @param loopStart The start of the loop
+     * @param loopEnd The end of the loop (exclusive)
+     */
+    public void setPositions (final int loopMode, final int start, final int end, final int loopStart, final int loopEnd)
+    {
+        this.set (P_LOOP_MODE, loopMode);
+        for (int i = 0; i < 2; i++)
+        {
+            ASeriesFile.writeInt32 (this.data, this.block + P_START + 4 * i, start);
+            ASeriesFile.writeInt32 (this.data, this.block + P_END + 4 * i, end);
+            ASeriesFile.writeInt32 (this.data, this.block + P_LOOP_START + 4 * i, loopStart);
+            ASeriesFile.writeInt32 (this.data, this.block + P_LOOP_LENGTH + 4 * i, loopEnd - loopStart);
+        }
+        ASeriesFile.writeInt32 (this.data, this.block + P_END_2, end);
+        ASeriesFile.writeInt32 (this.data, this.block + P_LOOP_END, loopEnd);
+    }
+
+
+    /**
+     * Get the level.
+     *
+     * @return The level 0..127, the amplitude is (level / 127)^2
+     */
+    public int getLevel ()
+    {
+        return this.get (P_LEVEL);
+    }
+
+
+    /**
+     * Set the level.
+     *
+     * @param level The level 0..127
+     */
+    public void setLevel (final int level)
+    {
+        this.set (P_LEVEL, level);
+    }
+
+
+    /**
+     * Get the panning.
+     *
+     * @return The panning -64..63
+     */
+    public int getPan ()
+    {
+        return this.getSigned (P_PAN);
+    }
+
+
+    /**
+     * Set the panning.
+     *
+     * @param pan The panning -64..63
+     */
+    public void setPan (final int pan)
+    {
+        this.set (P_PAN, pan);
+    }
+
+
+    /**
+     * Get the velocity sensitivity.
+     *
+     * @return The sensitivity -127..127
+     */
+    public int getVelocitySensitivity ()
+    {
+        return this.getSigned (P_VELOCITY_SENSITIVITY);
+    }
+
+
+    /**
+     * Set the velocity sensitivity.
+     *
+     * @param sensitivity The sensitivity -127..127
+     */
+    public void setVelocitySensitivity (final int sensitivity)
+    {
+        this.set (P_VELOCITY_SENSITIVITY, sensitivity);
+    }
+
+
+    /**
+     * Get the alternate group.
+     *
+     * @return The group 0 (off) .. 16
+     */
+    public int getAlternateGroup ()
+    {
+        return this.get (P_ALTERNATE_GROUP);
+    }
+
+
+    /**
+     * Set the alternate group.
+     *
+     * @param group The group 0 (off) .. 16
+     */
+    public void setAlternateGroup (final int group)
+    {
+        this.set (P_ALTERNATE_GROUP, group);
+    }
+
+
+    /**
+     * Get the pitch bend range.
+     *
+     * @return The range in semi-tones
+     */
+    public int getBendRange ()
+    {
+        return this.get (P_BEND_RANGE);
+    }
+
+
+    /**
+     * Set the pitch bend range.
+     *
+     * @param range The range in semi-tones
+     */
+    public void setBendRange (final int range)
+    {
+        this.set (P_BEND_RANGE, range);
+    }
+
+
+    /**
+     * Get the rates and the sustain level of the amplitude envelope.
+     *
+     * @return The attack, decay and release rate and the sustain level (0..127)
+     */
+    public int [] getAmplitudeEnvelope ()
+    {
+        return new int []
+        {
+            this.get (P_AEG_ATTACK),
+            this.get (P_AEG_DECAY),
+            this.get (P_AEG_RELEASE),
+            this.get (P_AEG_SUSTAIN)
+        };
+    }
+
+
+    /**
+     * Set the rates and the sustain level of the amplitude envelope.
+     *
+     * @param attack The attack rate 0..127
+     * @param decay The decay rate 0..127
+     * @param sustain The sustain level 0..127
+     * @param release The release rate 0..127
+     */
+    public void setAmplitudeEnvelope (final int attack, final int decay, final int sustain, final int release)
+    {
+        this.set (P_AEG_ATTACK, attack);
+        this.set (P_AEG_DECAY, decay);
+        this.set (P_AEG_SUSTAIN, sustain);
+        this.set (P_AEG_RELEASE, release);
+    }
+
+
+    /**
+     * Get the filter type.
+     *
+     * @return The filter type: 0 = bypass, 1-3 = low pass, 4-5 = high pass, 6 = band pass, 7 =
+     *         band elimination, 8 and above are peak and dip filters
+     */
+    public int getFilterType ()
+    {
+        return this.get (P_FILTER_TYPE);
+    }
+
+
+    /**
+     * Get the filter cutoff.
+     *
+     * @return The cutoff 0..127
+     */
+    public int getCutoff ()
+    {
+        return this.get (P_CUTOFF);
+    }
+
+
+    /**
+     * Get the filter resonance.
+     *
+     * @return The resonance 0..31
+     */
+    public int getResonance ()
+    {
+        return this.get (P_RESONANCE);
+    }
+
+
+    /**
+     * Set the filter.
+     *
+     * @param type The filter type
+     * @param cutoff The cutoff 0..127
+     * @param resonance The resonance 0..31
+     */
+    public void setFilter (final int type, final int cutoff, final int resonance)
+    {
+        this.set (P_FILTER_TYPE, type);
+        this.set (P_CUTOFF, cutoff);
+        this.set (P_RESONANCE, resonance);
+    }
+
+
+    private int get (final int offset)
+    {
+        return this.data[this.block + offset] & 0xFF;
+    }
+
+
+    private int getSigned (final int offset)
+    {
+        return this.data[this.block + offset];
+    }
+
+
+    private void set (final int offset, final int value)
+    {
+        this.data[this.block + offset] = (byte) value;
+    }
+}

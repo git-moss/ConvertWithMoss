@@ -1,0 +1,605 @@
+// Written by Jürgen Moßgraber - mossgrabers.de
+// (c) 2019-2026
+// Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
+
+package de.mossgrabers.convertwithmoss.format.yamaha.aseries;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.RandomAccessFile;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+
+/**
+ * The file system of the hard disks of the Yamaha A4000/A5000 ('SFS'), which the DISK-Format
+ * command writes and which is the only kind of disk the sampler saves to. All numbers are
+ * big-endian.
+ * <ul>
+ * <li>Sector 0 and 1: the disk header ('YAMAHA_dev3', the number of sectors of the disk at 0xA0, the
+ * first sector of the first partition at 0xA8 and its number of sectors at 0xAC).</li>
+ * <li>A partition starts with 2 copies of its header (partition sector +0 and +2: 'YAMAHA_dev3', the
+ * name of the partition at 0x40, its size in 1KB blocks at 0x90, the block of the 2nd bitmap at
+ * 0x9C, the block of the inode table at 0xA4 and its number of sectors at 0x11C). Blocks are 1KB and
+ * counted from the start of the partition.</li>
+ * <li>2 copies of the block bitmap (blocks 2 and 2 + B, B = blocks / 8192 rounded up): bit b, MSB
+ * first, is set if block b is in use.</li>
+ * <li>The inode table: 358 blocks, each with a 2 byte header and 14 inodes of 72 bytes: the number of
+ * blocks, the size, 4 extents (first block, number of blocks, number of bytes), 8 bytes 0xFF, the
+ * mode (0x94 directory, 0x9E file), 'dir' or 0, the link count and a flag. Inode 0 is 'sfserram',
+ * inode 1 the root directory and inode 2 'sfserrlog'.</li>
+ * <li>Directories: 32 byte entries (32, the length of the name + 1, the inode, the name).</li>
+ * </ul>
+ * The root directory contains the volumes, each volume the folders SMPL, SBNK, SBAC, SEQU and PROG
+ * with one file for each object.
+ *
+ * @author Jürgen Moßgraber
+ */
+public class ASeriesDiskImage
+{
+    /** The tag at the start of a disk and of each partition. */
+    public static final String  DISK_TAG             = "YAMAHA_dev3";
+
+    private static final int    SECTOR               = 512;
+    private static final int    BLOCK                = 1024;
+    private static final int    INODE_TABLE_BLOCKS   = 358;
+    private static final int    INODES_PER_BLOCK     = 14;
+    private static final int    INODE_SIZE           = 72;
+    private static final int    MAX_INODES           = INODE_TABLE_BLOCKS * INODES_PER_BLOCK;
+    private static final int    MODE_DIRECTORY       = 0x94;
+    private static final int    MODE_FILE            = 0x9E;
+    private static final int    FIRST_PARTITION      = 3;
+    private static final int    MAX_PARTITIONS       = 16;
+
+    /** The smallest disk which is written, in MB. */
+    private static final int    MIN_DISK_MB          = 64;
+    /** The largest disk which is written, in MB. */
+    public static final int     MAX_DISK_MB          = 2047;
+
+    // The non-zero bytes of the disk and partition headers which the DISK-Format command of the
+    // A4000 wrote onto a 64MB disk (offset, bytes), the size fields are set for the disk to write
+    private static final Object [] [] DISK_HEADER      =
+    {
+        {
+            Integer.valueOf (0),
+            "59414d4148415f64657633"
+        },
+        {
+            Integer.valueOf (129),
+            "01000000320000000001551d8400000000000000010000001d0000000002000002"
+        },
+        {
+            Integer.valueOf (171),
+            "030001fffd"
+        }
+    };
+    private static final Object [] [] PARTITION_HEADER =
+    {
+        {
+            Integer.valueOf (0),
+            "59414d4148415f64657633"
+        },
+        {
+            Integer.valueOf (131),
+            "02000000c8ffffffffffffffff0000fffe00000002000000020000000a000013940000001200000166"
+        },
+        {
+            Integer.valueOf (263),
+            "0300001388000002000000000200000000000000030001fffd00000400000320000017ab4a01529f34001aa5400152a3fc00000002000000c800001388016f5bf0000000000002000001529fa0000000000152a3fc"
+        },
+        {
+            Integer.valueOf (356),
+            "0152a3fc0000000800000400000aa30e01529f78000000030001fffd001aa5400152a3fc00001388000004"
+        },
+        {
+            Integer.valueOf (419),
+            "02"
+        },
+        {
+            Integer.valueOf (437),
+            "0a9f760152a22400170910000001010154d6b3000000240154d6b30019222001529fec01190001000000000018000001529fb400000002000000c8000004"
+        }
+    };
+
+    private static final String [] VOLUME_FOLDERS = ASeriesVolume.FOLDERS;
+
+
+    /**
+     * Private constructor for utility class.
+     */
+    private ASeriesDiskImage ()
+    {
+        // Intentionally empty
+    }
+
+
+    /**
+     * Test if a file is a disk image of the A4000/A5000.
+     *
+     * @param file The file
+     * @return True if it starts with the tag of the disk header
+     */
+    public static boolean isDiskImage (final File file)
+    {
+        try (final RandomAccessFile raf = new RandomAccessFile (file, "r"))
+        {
+            if (raf.length () < 16 * SECTOR)
+                return false;
+            final byte [] tag = new byte [DISK_TAG.length ()];
+            raf.readFully (tag);
+            return DISK_TAG.equals (new String (tag, StandardCharsets.US_ASCII));
+        }
+        catch (final IOException _)
+        {
+            return false;
+        }
+    }
+
+
+    /**
+     * Read the volumes of all partitions of a disk image. The content of the files is read when it
+     * is needed.
+     *
+     * @param file The disk image
+     * @return The volumes
+     * @throws IOException Could not read the image
+     */
+    public static List<ASeriesVolume> readVolumes (final File file) throws IOException
+    {
+        final List<ASeriesVolume> volumes = new ArrayList<> ();
+        try (final RandomAccessFile raf = new RandomAccessFile (file, "r"))
+        {
+            final long numSectors = raf.length () / SECTOR;
+            long partition = readInt (raf, SECTOR + 0xA8L);
+            for (int count = 0; count < MAX_PARTITIONS && partition > 0 && partition + 8 < numSectors; count++)
+            {
+                final byte [] header = read (raf, (partition + 2) * SECTOR, SECTOR);
+                if (!DISK_TAG.equals (new String (header, 0, DISK_TAG.length (), StandardCharsets.US_ASCII)))
+                    break;
+                final Partition p = new Partition (file, partition, ASeriesFile.readInt32 (header, 0x90), ASeriesFile.readInt32 (header, 0xA4));
+                final String partitionName = ASeriesFile.readName (header, 0x40, 16);
+                for (final DirEntry entry: p.list (raf, 1))
+                    if (entry.isDirectory)
+                        volumes.add (p.readVolume (raf, entry, partitionName));
+                final long length = ASeriesFile.readInt32 (header, 0x11C) & 0xFFFFFFFFL;
+                if (length == 0)
+                    break;
+                partition += length;
+            }
+        }
+        return volumes;
+    }
+
+
+    /**
+     * Write volumes into a new disk image with one partition.
+     *
+     * @param file The file to write
+     * @param partitionName The name of the partition
+     * @param volumes The volumes to write
+     * @throws IOException Could not write the image or the content does not fit
+     */
+    public static void writeVolumes (final File file, final String partitionName, final List<ASeriesVolume> volumes) throws IOException
+    {
+        // Calculate the size: 2 blocks at least for each file and directory
+        long neededBlocks = 0;
+        int neededInodes = 3;
+        for (final ASeriesVolume volume: volumes)
+        {
+            neededInodes += 1 + VOLUME_FOLDERS.length;
+            neededBlocks += 2 + VOLUME_FOLDERS.length * 2L;
+            for (final String folder: VOLUME_FOLDERS)
+            {
+                final Map<String, ASeriesVolume.FileContent> files = volume.getFiles (folder);
+                neededInodes += files.size ();
+                neededBlocks += roundToBlocks (files.size () * 32L + 64);
+                for (final ASeriesVolume.FileContent content: files.values ())
+                    neededBlocks += roundToBlocks (content.size ());
+            }
+            neededBlocks += roundToBlocks (VOLUME_FOLDERS.length * 32L + 64);
+        }
+        neededBlocks += roundToBlocks (volumes.size () * 32L + 128);
+        if (neededInodes > MAX_INODES)
+            throw new IOException ("Too many files for one disk: " + neededInodes);
+
+        final long neededMB = (neededBlocks * BLOCK + 8L * 1024 * 1024) / (1024 * 1024) + 1;
+        final int diskMB = (int) Math.max (MIN_DISK_MB, neededMB + neededMB / 16);
+        if (diskMB > MAX_DISK_MB)
+            throw new IOException ("The content does not fit on a disk of " + MAX_DISK_MB + "MB.");
+
+        try (final Builder builder = new Builder (file, diskMB, partitionName))
+        {
+            final int [] volumeInodes = new int [volumes.size ()];
+            final List<String> volumeNames = new ArrayList<> ();
+            for (int i = 0; i < volumes.size (); i++)
+            {
+                final ASeriesVolume volume = volumes.get (i);
+                final List<String> folderNames = new ArrayList<> ();
+                final int [] folderInodes = new int [VOLUME_FOLDERS.length];
+                for (int f = 0; f < VOLUME_FOLDERS.length; f++)
+                {
+                    final Map<String, ASeriesVolume.FileContent> files = volume.getFiles (VOLUME_FOLDERS[f]);
+                    final List<String> names = new ArrayList<> ();
+                    final int [] inodes = new int [files.size ()];
+                    int index = 0;
+                    for (final Map.Entry<String, ASeriesVolume.FileContent> e: files.entrySet ())
+                    {
+                        names.add (padName (e.getKey ()));
+                        inodes[index++] = builder.writeFile (e.getValue ().read ());
+                    }
+                    folderNames.add (VOLUME_FOLDERS[f]);
+                    folderInodes[f] = builder.writeDirectory (names, inodes, 2, false);
+                }
+                volumeNames.add (padName (volume.getName ()));
+                volumeInodes[i] = builder.writeDirectory (folderNames, folderInodes, 2 + VOLUME_FOLDERS.length, false);
+            }
+            builder.writeDirectory (volumeNames, volumeInodes, 2 + volumeNames.size (), true);
+        }
+    }
+
+
+    private static String padName (final String name)
+    {
+        final StringBuilder sb = new StringBuilder (ASeriesFile.toDeviceName (name, ASeriesFile.NAME_LENGTH));
+        while (sb.length () < ASeriesFile.NAME_LENGTH)
+            sb.append (' ');
+        return sb.toString ();
+    }
+
+
+    private static long roundToBlocks (final long size)
+    {
+        return Math.max (2, (size + 2047) / 2048 * 2);
+    }
+
+
+    private static long readInt (final RandomAccessFile raf, final long position) throws IOException
+    {
+        return ASeriesFile.readInt32 (read (raf, position, 4), 0) & 0xFFFFFFFFL;
+    }
+
+
+    private static byte [] read (final RandomAccessFile raf, final long position, final int length) throws IOException
+    {
+        final byte [] data = new byte [length];
+        raf.seek (position);
+        raf.readFully (data);
+        return data;
+    }
+
+
+    /** An entry of a directory. */
+    private record DirEntry (String name, int inode, boolean isDirectory, long size)
+    {
+    }
+
+
+    /** An inode. */
+    private record Inode (long size, long [] [] extents, int mode)
+    {
+    }
+
+
+    /**
+     * A partition of a disk image which is read.
+     */
+    private static class Partition
+    {
+        private final File file;
+        private final long firstSector;
+        private final long numBlocks;
+        private final long inodeTable;
+
+
+        Partition (final File file, final long firstSector, final long numBlocks, final long inodeTable)
+        {
+            this.file = file;
+            this.firstSector = firstSector;
+            this.numBlocks = numBlocks & 0xFFFFFFFFL;
+            this.inodeTable = inodeTable & 0xFFFFFFFFL;
+        }
+
+
+        private long blockPosition (final long block)
+        {
+            return (this.firstSector + 2 * block) * SECTOR;
+        }
+
+
+        Inode readInode (final RandomAccessFile raf, final int number) throws IOException
+        {
+            if (number < 0 || number >= MAX_INODES)
+                throw new IOException ("Inode out of range: " + number);
+            final long position = this.blockPosition (this.inodeTable + number / INODES_PER_BLOCK) + 2 + (long) INODE_SIZE * (number % INODES_PER_BLOCK);
+            final byte [] data = read (raf, position, INODE_SIZE);
+            final long [] [] extents = new long [4] [3];
+            for (int k = 0; k < 4; k++)
+                for (int j = 0; j < 3; j++)
+                    extents[k][j] = ASeriesFile.readInt32 (data, 8 + 12 * k + 4 * j) & 0xFFFFFFFFL;
+            for (int i = 0; i < 8; i++)
+                if (data[0x38 + i] != (byte) 0xFF)
+                    throw new IOException ("Inode " + number + " has more than 4 extents, which are not supported.");
+            return new Inode (ASeriesFile.readInt32 (data, 4) & 0xFFFFFFFFL, extents, data[0x40] & 0xFF);
+        }
+
+
+        byte [] readFile (final RandomAccessFile raf, final int number) throws IOException
+        {
+            final Inode inode = this.readInode (raf, number);
+            if (inode.size > Integer.MAX_VALUE - 16)
+                throw new IOException ("File too large.");
+            final byte [] data = new byte [(int) inode.size];
+            int pos = 0;
+            for (final long [] extent: inode.extents)
+            {
+                if (pos >= data.length)
+                    break;
+                if (extent[1] == 0)
+                    continue;
+                if (extent[0] + extent[1] > this.numBlocks || extent[2] > extent[1] * BLOCK)
+                    throw new IOException ("Extent out of range in inode " + number);
+                final int length = (int) Math.min (extent[2], (long) data.length - pos);
+                raf.seek (this.blockPosition (extent[0]));
+                raf.readFully (data, pos, length);
+                pos += length;
+            }
+            if (pos != data.length)
+                throw new IOException ("The extents of inode " + number + " are shorter than the file.");
+            return data;
+        }
+
+
+        List<DirEntry> list (final RandomAccessFile raf, final int directory) throws IOException
+        {
+            final byte [] data = this.readFile (raf, directory);
+            final List<DirEntry> entries = new ArrayList<> ();
+            for (int offset = 0; offset + 32 <= data.length; offset += 32)
+            {
+                final int nameLength = ASeriesFile.readUnsigned16 (data, offset + 2);
+                if (nameLength < 2 || nameLength > 25)
+                    continue;
+                final String name = new String (data, offset + 8, nameLength - 1, StandardCharsets.ISO_8859_1);
+                if (".".equals (name) || "..".equals (name) || name.startsWith ("sfserr"))
+                    continue;
+                final int inodeNumber = ASeriesFile.readInt32 (data, offset + 4);
+                final Inode inode = this.readInode (raf, inodeNumber);
+                entries.add (new DirEntry (name.stripTrailing (), inodeNumber, inode.mode == MODE_DIRECTORY, inode.size));
+            }
+            return entries;
+        }
+
+
+        ASeriesVolume readVolume (final RandomAccessFile raf, final DirEntry volumeEntry, final String partitionName) throws IOException
+        {
+            final ASeriesVolume volume = new ASeriesVolume (volumeEntry.name, partitionName);
+            for (final DirEntry folder: this.list (raf, volumeEntry.inode))
+                if (folder.isDirectory)
+                    for (final DirEntry entry: this.list (raf, folder.inode))
+                        if (!entry.isDirectory)
+                        {
+                            final int inode = entry.inode;
+                            volume.addFile (folder.name, entry.name, entry.size, () -> {
+                                try (final RandomAccessFile in = new RandomAccessFile (this.file, "r"))
+                                {
+                                    return this.readFile (in, inode);
+                                }
+                            });
+                        }
+            return volume;
+        }
+    }
+
+
+    /**
+     * Builds a disk image with one partition. The audio is written directly into the file, the
+     * bitmaps and the inode table are kept in memory and written at the end.
+     */
+    private static class Builder implements AutoCloseable
+    {
+        private final RandomAccessFile raf;
+        private final int              numBlocks;
+        private final int              bitmapBlocks;
+        private final int              bitmap2;
+        private final int              inodeTable;
+        private final byte []          bitmap;
+        private final byte []          inodes;
+        private final Map<Integer, Long> directoryOffsets = new HashMap<> ();
+        private int                    nextBlock;
+        private int                    nextInode        = 3;
+
+
+        Builder (final File file, final int diskMB, final String partitionName) throws IOException
+        {
+            final int numSectors = diskMB * 2048;
+            this.raf = new RandomAccessFile (file, "rw");
+            this.raf.setLength (0);
+            this.raf.setLength ((long) numSectors * SECTOR);
+
+            final int partitionSectors = numSectors - FIRST_PARTITION;
+            this.numBlocks = partitionSectors / 2;
+            this.bitmapBlocks = (this.numBlocks + 8191) / 8192;
+            this.bitmap2 = 2 + this.bitmapBlocks;
+            this.inodeTable = this.bitmap2 + this.bitmapBlocks;
+            this.bitmap = new byte [this.bitmapBlocks * BLOCK];
+            this.inodes = new byte [INODE_TABLE_BLOCKS * BLOCK];
+
+            final byte [] diskHeader = new byte [SECTOR];
+            writeRuns (diskHeader, DISK_HEADER);
+            ASeriesFile.writeInt32 (diskHeader, 0xA0, numSectors);
+            ASeriesFile.writeInt32 (diskHeader, 0xA8, FIRST_PARTITION);
+            ASeriesFile.writeInt32 (diskHeader, 0xAC, partitionSectors);
+            this.writeAt (0, diskHeader);
+            this.writeAt (SECTOR, diskHeader);
+            this.writeAt (2L * SECTOR, "0931de20".getBytes (StandardCharsets.US_ASCII));
+
+            final byte [] partitionHeader = new byte [SECTOR];
+            writeRuns (partitionHeader, PARTITION_HEADER);
+            ASeriesFile.writeName (partitionHeader, 0x40, 16, partitionName.isBlank () ? "New Partition" : partitionName);
+            ASeriesFile.writeInt32 (partitionHeader, 0x90, this.numBlocks);
+            ASeriesFile.writeInt32 (partitionHeader, 0x9C, this.bitmap2);
+            ASeriesFile.writeInt32 (partitionHeader, 0xA4, this.inodeTable);
+            ASeriesFile.writeInt32 (partitionHeader, 0x11C, partitionSectors);
+            ASeriesFile.writeInt32 (partitionHeader, 0x14C, numSectors);
+            ASeriesFile.writeInt32 (partitionHeader, 0x17C, partitionSectors);
+            this.writeAt ((long) FIRST_PARTITION * SECTOR, partitionHeader);
+            this.writeAt ((long) (FIRST_PARTITION + 2) * SECTOR, partitionHeader);
+
+            // Inode 0 'sfserram' with one block per bitmap block; inode 2 'sfserrlog' is empty, its
+            // flag is set to 1 since the disk contains files (otherwise the A4000 hangs when it
+            // lists the disk); the root (inode 1) is written last when its size is known
+            this.nextBlock = this.inodeTable + INODE_TABLE_BLOCKS;
+            final int ramStart = this.allocate (this.bitmapBlocks);
+            this.writeInode (0, this.bitmapBlocks, this.bitmapBlocks * BLOCK, ramStart, MODE_DIRECTORY, 1);
+            this.writeInode (2, 0, 0, 0, MODE_DIRECTORY, 1);
+        }
+
+
+        private static void writeRuns (final byte [] data, final Object [] [] runs)
+        {
+            for (final Object [] run: runs)
+            {
+                final byte [] bytes = ASeriesFile.fromHex ((String) run[1]);
+                System.arraycopy (bytes, 0, data, ((Integer) run[0]).intValue (), bytes.length);
+            }
+        }
+
+
+        private void writeAt (final long position, final byte [] data) throws IOException
+        {
+            this.raf.seek (position);
+            this.raf.write (data);
+        }
+
+
+        private static long blockPosition (final int block)
+        {
+            return (FIRST_PARTITION + 2L * block) * SECTOR;
+        }
+
+
+        private int allocate (final int blocks) throws IOException
+        {
+            final int start = this.nextBlock;
+            if (start + blocks > this.numBlocks)
+                throw new IOException ("Disk full.");
+            for (int b = start; b < start + blocks; b++)
+                this.bitmap[b / 8] |= (byte) (0x80 >> b % 8);
+            this.nextBlock += blocks;
+            return start;
+        }
+
+
+        private void writeInode (final int number, final int blocks, final int size, final int start, final int mode, final int links)
+        {
+            final int tableOffset = number / INODES_PER_BLOCK * BLOCK;
+            ASeriesFile.writeUnsigned16 (this.inodes, tableOffset, 1);
+            final int offset = tableOffset + 2 + INODE_SIZE * (number % INODES_PER_BLOCK);
+            ASeriesFile.writeInt32 (this.inodes, offset, blocks);
+            ASeriesFile.writeInt32 (this.inodes, offset + 4, size);
+            if (blocks > 0)
+            {
+                ASeriesFile.writeInt32 (this.inodes, offset + 8, start);
+                ASeriesFile.writeInt32 (this.inodes, offset + 12, blocks);
+                ASeriesFile.writeInt32 (this.inodes, offset + 16, size);
+            }
+            for (int i = 0; i < 8; i++)
+                this.inodes[offset + 0x38 + i] = (byte) 0xFF;
+            this.inodes[offset + 0x40] = (byte) mode;
+            if (mode == MODE_DIRECTORY && number != 0 && number != 2)
+            {
+                this.inodes[offset + 0x41] = 'd';
+                this.inodes[offset + 0x42] = 'i';
+                this.inodes[offset + 0x43] = 'r';
+            }
+            this.inodes[offset + 0x45] = (byte) links;
+            this.inodes[offset + 0x47] = 1;
+        }
+
+
+        int writeFile (final byte [] content) throws IOException
+        {
+            final int inode = this.nextInode++;
+            if (inode >= MAX_INODES)
+                throw new IOException ("Too many files for one disk.");
+            final int blocks = (int) roundToBlocks (content.length);
+            final int start = this.allocate (blocks);
+            this.writeAt (blockPosition (start), content);
+            this.writeInode (inode, blocks, content.length, start, MODE_FILE, 1);
+            return inode;
+        }
+
+
+        /**
+         * Write a directory. The inode of the parent is not known yet when the children are
+         * written, therefore the '..' entry of the children is set when the parent is written.
+         *
+         * @param names The names of the entries
+         * @param childInodes The inodes of the entries
+         * @param links The link count
+         * @param isRoot True for the root directory
+         * @return The inode of the directory
+         * @throws IOException Could not write
+         */
+        int writeDirectory (final List<String> names, final int [] childInodes, final int links, final boolean isRoot) throws IOException
+        {
+            final int inode = isRoot ? 1 : this.nextInode++;
+            if (inode >= MAX_INODES)
+                throw new IOException ("Too many files for one disk.");
+            final int numEntries = 2 + names.size () + (isRoot ? 2 : 0);
+            final int size = numEntries * 32;
+            final int blocks = (int) roundToBlocks (size);
+            final int start = this.allocate (blocks);
+            final byte [] data = new byte [size];
+            int index = 0;
+            writeEntry (data, 32 * index++, ".", inode);
+            writeEntry (data, 32 * index++, "..", 1);
+            if (isRoot)
+            {
+                writeEntry (data, 32 * index++, "sfserrlog", 2);
+                writeEntry (data, 32 * index++, "sfserram", 0);
+            }
+            for (int i = 0; i < names.size (); i++)
+            {
+                writeEntry (data, 32 * index++, names.get (i), childInodes[i]);
+                // Set the parent of a sub-directory
+                final Long childOffset = this.directoryOffsets.get (Integer.valueOf (childInodes[i]));
+                if (childOffset != null)
+                {
+                    final byte [] parent = new byte [4];
+                    ASeriesFile.writeInt32 (parent, 0, inode);
+                    this.writeAt (childOffset.longValue () + 32 + 4, parent);
+                }
+            }
+            final long position = blockPosition (start);
+            this.writeAt (position, data);
+            this.directoryOffsets.put (Integer.valueOf (inode), Long.valueOf (position));
+            this.writeInode (inode, blocks, size, start, MODE_DIRECTORY, links);
+            return inode;
+        }
+
+
+        private static void writeEntry (final byte [] data, final int offset, final String name, final int inode)
+        {
+            final byte [] bytes = name.getBytes (StandardCharsets.ISO_8859_1);
+            final int length = Math.min (bytes.length, 23);
+            ASeriesFile.writeUnsigned16 (data, offset, 32);
+            ASeriesFile.writeUnsigned16 (data, offset + 2, length + 1);
+            ASeriesFile.writeInt32 (data, offset + 4, inode);
+            System.arraycopy (bytes, 0, data, offset + 8, length);
+        }
+
+
+        /** {@inheritDoc} */
+        @Override
+        public void close () throws IOException
+        {
+            this.writeAt (blockPosition (2), this.bitmap);
+            this.writeAt (blockPosition (this.bitmap2), this.bitmap);
+            this.writeAt (blockPosition (this.inodeTable), this.inodes);
+            this.raf.close ();
+        }
+    }
+}
