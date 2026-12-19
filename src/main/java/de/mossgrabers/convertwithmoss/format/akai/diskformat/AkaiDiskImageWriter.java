@@ -10,7 +10,9 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 
@@ -33,8 +35,8 @@ public class AkaiDiskImageWriter
     public static final int      FILE_TYPE_SAMPLE          = 's';
 
     /**
-     * The maximum number of partitions which are written. Since the partitions are up to 60MB in size
-     * only 9 fit into the maximum size of a disk.
+     * The maximum number of partitions which are written. Since the partitions are up to 60MB in
+     * size only 9 fit into the maximum size of a disk.
      */
     public static final int      MAX_PARTITIONS            = 9;
     /** The maximum number of volumes in a partition. */
@@ -150,7 +152,34 @@ public class AkaiDiskImageWriter
      */
     public record AkaiFile (String name, int type, byte [] data)
     {
-        // Intentionally empty
+        /** {@inheritDoc} */
+        @Override
+        public boolean equals (final Object obj)
+        {
+            if (this == obj)
+                return true;
+            if (obj == null || this.getClass () != obj.getClass ())
+                return false;
+            final AkaiFile other = (AkaiFile) obj;
+            return this.type == other.type && Objects.equals (this.name, other.name) && Arrays.equals (this.data, other.data);
+        }
+
+
+        /** {@inheritDoc} */
+        @Override
+        public int hashCode ()
+        {
+            final int result = Objects.hash (this.name, Integer.valueOf (this.type));
+            return 31 * result + Arrays.hashCode (this.data);
+        }
+
+
+        /** {@inheritDoc} */
+        @Override
+        public String toString ()
+        {
+            return "AkaiFile [name=" + this.name + ", type=" + this.type + ", data=" + Arrays.toString (this.data) + "]";
+        }
     }
 
 

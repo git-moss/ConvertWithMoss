@@ -261,7 +261,7 @@ public class PathCompletion
         final String name = text.substring (separatorIndex + 1);
         int index = indexOfIgnoreCase (entries, name);
         if (index >= 0)
-            index = Math.max (0, Math.min (entries.size () - 1, index + (next ? 1 : -1)));
+            index = Math.clamp (index + (next ? 1L : -1L), 0, entries.size () - 1);
         else
         {
             final List<String> matches = new ArrayList<> ();

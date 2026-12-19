@@ -119,9 +119,9 @@ public class AkaiPartition
 
     /**
      * Read the raw data of a file entry of a volume directory. The entries are stored one after the
-     * other in the blocks of the directory (S1000: 1 block, S3000: 2 blocks which are chained in the
-     * FAT). Since the size of a block is not a multiple of the size of an entry, entry 341 starts in
-     * the last 8 bytes of the first block and continues at the start of the second one.
+     * other in the blocks of the directory (S1000: 1 block, S3000: 2 blocks which are chained in
+     * the FAT). Since the size of a block is not a multiple of the size of an entry, entry 341
+     * starts in the last 8 bytes of the first block and continues at the start of the second one.
      *
      * @param block The first block of the directory
      * @param pos The index of the entry

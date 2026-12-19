@@ -48,8 +48,8 @@ import de.mossgrabers.tools.FileUtils;
 public class Dream94bDetector extends AbstractDetector<MetadataSettingsUI>
 {
     /**
-     * The root key in cents of a sample with a pitch of 0. Not documented, measured on the pitch
-     * of the samples of several banks.
+     * The root key in cents of a sample with a pitch of 0. Not documented, measured on the pitch of
+     * the samples of several banks.
      */
     private static final double ROOT_CENTS_AT_PITCH_0 = 6480;
     /** Samples which are played once end with a short loop. */

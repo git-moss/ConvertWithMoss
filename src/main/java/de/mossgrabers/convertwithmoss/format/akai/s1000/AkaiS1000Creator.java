@@ -394,8 +394,8 @@ public class AkaiS1000Creator extends AbstractCreator<AkaiS1000CreatorUI>
         int highestKey = 0;
         for (final ISampleZone zone: zones)
         {
-            lowestKey = Math.min (lowestKey, Math.max (0, zone.getKeyLow ()));
-            highestKey = Math.max (highestKey, Math.min (HIGHEST_KEY, zone.getKeyHigh ()));
+            lowestKey = Math.min (lowestKey, Math.clamp (zone.getKeyLow (), 0, HIGHEST_KEY));
+            highestKey = Math.max (highestKey, Math.clamp (zone.getKeyHigh (), 0, HIGHEST_KEY));
         }
 
         int octaveShift = 0;
@@ -611,21 +611,18 @@ public class AkaiS1000Creator extends AbstractCreator<AkaiS1000CreatorUI>
             final List<KeygroupSample> samples = keyRange.samples;
             List<KeygroupSample> current = new ArrayList<> ();
             int layer = 0;
-            for (int i = 0; i < samples.size (); i++)
+            int index = 0;
+            while (index < samples.size ())
             {
-                final KeygroupSample keygroupSample = samples.get (i);
-                final boolean isStereo = i + 1 < samples.size () && samples.get (i + 1).zone () == keygroupSample.zone ();
-                if (current.size () + (isStereo ? 2 : 1) > SAMPLES_PER_KEYGROUP)
+                final boolean isStereo = index + 1 < samples.size () && samples.get (index + 1).zone () == samples.get (index).zone ();
+                final int numChannels = isStereo ? 2 : 1;
+                if (current.size () + numChannels > SAMPLES_PER_KEYGROUP)
                 {
                     addToLayer (layers, layer++, new Keygroup (keyRange, current));
                     current = new ArrayList<> ();
                 }
-                current.add (keygroupSample);
-                if (isStereo)
-                {
-                    i++;
-                    current.add (samples.get (i));
-                }
+                current.addAll (samples.subList (index, index + numChannels));
+                index += numChannels;
             }
             if (!current.isEmpty ())
                 addToLayer (layers, layer, new Keygroup (keyRange, current));

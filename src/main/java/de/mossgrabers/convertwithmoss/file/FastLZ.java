@@ -104,7 +104,6 @@ public class FastLZ
             if (compressionLevel == FASTLZ_LEVEL2 && data[ip] == data[ip - 1] && readU16 (data, ip - 1) == readU16 (data, ip + 1))
             {
                 distance = 1;
-                ip += 3;
                 ref = anchor - 1 + 3;
                 labelMatch = true;
             }
@@ -139,7 +138,6 @@ public class FastLZ
                     if (!mismatch)
                     {
                         mismatch = data[ip] != data[ref];
-                        ip++;
                         ref++;
                     }
 

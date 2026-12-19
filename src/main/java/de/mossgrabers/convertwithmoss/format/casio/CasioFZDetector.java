@@ -255,7 +255,7 @@ public class CasioFZDetector extends AbstractDetector<MetadataSettingsUI>
         // wave start instead.
         final int wavePoolOffset = voicesOffset + voiceBlocks * CasioFZDisk.SECTOR_SIZE;
         final byte [] wavePool = new byte [numberOfWaveBlocks * CasioFZDisk.SECTOR_SIZE];
-        final int availableBytes = Math.max (0, Math.min (wavePool.length, content.length - wavePoolOffset));
+        final int availableBytes = Math.clamp (content.length - (long) wavePoolOffset, 0, wavePool.length);
         System.arraycopy (content, wavePoolOffset, wavePool, 0, availableBytes);
         final int availableWords = availableBytes / 2;
         long waveBase = 0;

@@ -140,14 +140,17 @@ public class AkaiQuickDisk
     {
         final List<Integer> positions = new ArrayList<> ();
         final int last = cells.length - SYNC_CELLS.length;
-        for (int position = 1; position <= last; position++)
-        {
-            if (cells[position] != SYNC_CELLS[0] || !matchesSyncCells (cells, position))
-                continue;
-            // The pattern starts with the data cell of the first bit, the block with its clock cell
-            positions.add (Integer.valueOf (position - 1));
-            position += SYNC_CELLS.length - 1;
-        }
+        int position = 1;
+        while (position <= last)
+            if (matchesSyncCells (cells, position))
+            {
+                // The pattern starts with the data cell of the first bit, the block with its clock
+                // cell
+                positions.add (Integer.valueOf (position - 1));
+                position += SYNC_CELLS.length;
+            }
+            else
+                position++;
         return positions;
     }
 
@@ -178,7 +181,7 @@ public class AkaiQuickDisk
      */
     private static byte [] readBytes (final byte [] cells, final int position, final int maxLength)
     {
-        final int length = Math.max (0, Math.min (maxLength, (cells.length - position) / CELLS_PER_BYTE));
+        final int length = Math.clamp ((cells.length - position) / CELLS_PER_BYTE, 0, maxLength);
         final byte [] data = new byte [length];
         for (int i = 0; i < length; i++)
         {

@@ -563,7 +563,7 @@ public class EmulatorXDetector extends AbstractDetector<MetadataSettingsUI>
             zone.setVelocityCrossfadeHigh (zoneVelocities[2]);
             zone.setKeyRoot (zoneHeader.getByte (EmulatorXConstants.ZONE_ORIGINAL_KEY));
             zone.setSampleData (createSampleData (sampleFile));
-            zone.setStart ((int) Math.min (Math.round (sampleStart * sampleFile.getNumFrames ()), Math.max (0, sampleFile.getNumFrames () - 1)));
+            zone.setStart (Math.clamp (Math.round (sampleStart * sampleFile.getNumFrames ()), 0, Math.max (0, sampleFile.getNumFrames () - 1)));
             zone.setStop (sampleFile.getNumFrames ());
             zone.setTuning (tuning);
             zone.setBendUp (bendUp);

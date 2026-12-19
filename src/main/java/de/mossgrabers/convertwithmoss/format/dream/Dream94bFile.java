@@ -101,7 +101,7 @@ public class Dream94bFile
     private final List<Program>         drumSets    = new ArrayList<> ();
     private int []                      parameters;
     private final Map<Integer, Integer> relocations = new HashMap<> ();
-    private byte []                     sampleMemory;
+    private final byte []               sampleMemory;
     private boolean                     isTruncated = false;
 
 
@@ -224,8 +224,8 @@ public class Dream94bFile
 
 
     /**
-     * Get the zones of a drum set. Each key of the drum set references an instrument whose zones are
-     * limited to the key.
+     * Get the zones of a drum set. Each key of the drum set references an instrument whose zones
+     * are limited to the key.
      *
      * @param offset The offset of the drum set in the parameters
      * @return The zones

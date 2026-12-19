@@ -78,15 +78,19 @@ public class DecentSamplerDetector extends AbstractDetector<DecentSamplerDetecto
     private static final String                  ENDING_DSBUNDLE       = ".dsbundle";
     private static final String                  ENDING_DSLIBRARY      = ".dslibrary";
     private static final String                  ENDING_DSPRESET       = ".dspreset";
+    /** The name of an XML element or attribute. */
+    private static final String                  XML_NAME              = "[A-Za-z_][\\w.:-]*";
+    /** The quoted value of an XML attribute. Needs to be enclosed in a group. */
+    private static final String                  XML_ATTRIBUTE_VALUE   = "\"[^\"]*\"|'[^']*'";
     /**
      * A start tag or an empty-element tag with at least one attribute: name, attributes,
      * white-space, slash.
      */
-    private static final Pattern                 START_TAG_PATTERN     = Pattern.compile ("<([A-Za-z_][\\w.:-]*)((?:\\s+[A-Za-z_][\\w.:-]*\\s*=\\s*(?:\"[^\"]*\"|'[^']*'))+)(\\s*)(/?)>");
+    private static final Pattern                 START_TAG_PATTERN     = Pattern.compile ("<(" + XML_NAME + ")((?:\\s+" + XML_NAME + "\\s*=\\s*(?:" + XML_ATTRIBUTE_VALUE + "))++)(\\s*)(/?)>");
     /**
      * One attribute of a start tag: the white-space in front of it, its name and its quoted value.
      */
-    private static final Pattern                 ATTRIBUTE_PATTERN     = Pattern.compile ("(\\s+)([A-Za-z_][\\w.:-]*)\\s*=\\s*(\"[^\"]*\"|'[^']*')");
+    private static final Pattern                 ATTRIBUTE_PATTERN     = Pattern.compile ("(\\s+)(" + XML_NAME + ")\\s*=\\s*(" + XML_ATTRIBUTE_VALUE + ")");
 
     private static final Map<String, FilterType> FILTER_TYPE_MAP       = new HashMap<> ();
     private static final Map<String, Integer>    FILTER_POLES_MAP      = new HashMap<> ();

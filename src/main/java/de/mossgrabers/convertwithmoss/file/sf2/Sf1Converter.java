@@ -71,8 +71,8 @@ public final class Sf1Converter
 
 
     /**
-     * Converts the generators of all preset and instrument zones of a SoundFont 1 into the units
-     * of a SoundFont 2. The instrument zones which use a sample from the ROM of the sound card are
+     * Converts the generators of all preset and instrument zones of a SoundFont 1 into the units of
+     * a SoundFont 2. The instrument zones which use a sample from the ROM of the sound card are
      * removed since the sample is not contained in the file.
      *
      * @param presets The presets, the last one only signals the end of the list

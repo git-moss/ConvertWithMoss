@@ -931,8 +931,10 @@ class DelugeOscillatorLayout
                     final IEnvelope envelopeB = this.zones.get (j).getAmplitudeEnvelopeModulator ().getSource ();
                     if (Math.abs (Math.max (0, envelopeA.getAttackTime ()) - Math.max (0, envelopeB.getAttackTime ())) <= MAX_ATTACK_GAP)
                         continue;
-                    noteLow = Math.min (noteLow, Math.max (this.keyLow[i], this.keyLow[j]));
-                    noteHigh = Math.max (noteHigh, Math.min (this.keyHigh[i], this.keyHigh[j]));
+                    final int overlapLow = Math.max (this.keyLow[i], this.keyLow[j]);
+                    final int overlapHigh = Math.min (this.keyHigh[i], this.keyHigh[j]);
+                    noteLow = Math.min (noteLow, overlapLow);
+                    noteHigh = Math.max (noteHigh, overlapHigh);
                 }
             if (noteHigh < 0)
                 return false;

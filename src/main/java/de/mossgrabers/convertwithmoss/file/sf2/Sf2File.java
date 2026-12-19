@@ -44,28 +44,30 @@ import de.mossgrabers.tools.ui.Functions;
  */
 public class Sf2File extends AbstractRIFFFile
 {
-    /** The length of the PBAG structure. */
-    private static final int                                      LENGTH_PBAG        = 4;
-    /** The length of the PMOD structure. */
-    private static final int                                      LENGTH_PMOD        = 10;
-    /** The length of the PGEN structure. */
-    private static final int                                      LENGTH_PGEN        = 4;
-    /** The length of the INST structure. */
-    private static final int                                      LENGTH_INST        = 22;
-    /** The length of the IBAG structure. */
-    private static final int                                      LENGTH_IBAG        = 4;
-    /** The length of the IMOD structure. */
-    private static final int                                      LENGTH_IMOD        = 10;
-    /** The length of the IGEN structure. */
-    private static final int                                      LENGTH_IGEN        = 4;
-    /** The length of the SHDR structure. */
-    private static final int                                      LENGTH_SHDR        = 46;
-    /** The length of the SHDR structure of a SoundFont 1. */
-    private static final int                                      LENGTH_SHDR_V1     = 16;
-    /** The length of a sample name in the SNAM chunk of a SoundFont 1. */
-    private static final int                                      LENGTH_SNAM        = 20;
+    private static final String                                   IDS_NOTIFY_ERR_BROKEN_SAMPLE_HEADER = "IDS_NOTIFY_ERR_BROKEN_SAMPLE_HEADER";
 
-    private static final Collection<Class<? extends RiffChunkId>> SF2_RIFF_CHUNK_IDS = new ArrayList<> ();
+    /** The length of the PBAG structure. */
+    private static final int                                      LENGTH_PBAG                         = 4;
+    /** The length of the PMOD structure. */
+    private static final int                                      LENGTH_PMOD                         = 10;
+    /** The length of the PGEN structure. */
+    private static final int                                      LENGTH_PGEN                         = 4;
+    /** The length of the INST structure. */
+    private static final int                                      LENGTH_INST                         = 22;
+    /** The length of the IBAG structure. */
+    private static final int                                      LENGTH_IBAG                         = 4;
+    /** The length of the IMOD structure. */
+    private static final int                                      LENGTH_IMOD                         = 10;
+    /** The length of the IGEN structure. */
+    private static final int                                      LENGTH_IGEN                         = 4;
+    /** The length of the SHDR structure. */
+    private static final int                                      LENGTH_SHDR                         = 46;
+    /** The length of the SHDR structure of a SoundFont 1. */
+    private static final int                                      LENGTH_SHDR_V1                      = 16;
+    /** The length of a sample name in the SNAM chunk of a SoundFont 1. */
+    private static final int                                      LENGTH_SNAM                         = 20;
+
+    private static final Collection<Class<? extends RiffChunkId>> SF2_RIFF_CHUNK_IDS                  = new ArrayList<> ();
     static
     {
         Collections.addAll (SF2_RIFF_CHUNK_IDS, CommonRiffChunkId.class, InfoRiffChunkId.class, Sf2RiffChunkId.class);
@@ -666,7 +668,7 @@ public class Sf2File extends AbstractRIFFFile
         // Check for sound IGEN structure
         final long size = chunk.getSize ();
         if (size % LENGTH_SHDR > 0)
-            throw new ParseException (Functions.getMessage ("IDS_NOTIFY_ERR_BROKEN_SAMPLE_HEADER"));
+            throw new ParseException (Functions.getMessage (IDS_NOTIFY_ERR_BROKEN_SAMPLE_HEADER));
 
         // Read all sample headers
         final List<Sf2SampleDescriptor> samples = new ArrayList<> ();
@@ -697,7 +699,7 @@ public class Sf2File extends AbstractRIFFFile
     {
         final long size = chunk.getSize ();
         if (size % LENGTH_SHDR_V1 > 0)
-            throw new ParseException (Functions.getMessage ("IDS_NOTIFY_ERR_BROKEN_SAMPLE_HEADER"));
+            throw new ParseException (Functions.getMessage (IDS_NOTIFY_ERR_BROKEN_SAMPLE_HEADER));
         final Optional<byte []> sampleData = this.dataChunk.getSampleData ();
         if (sampleData.isEmpty ())
             throw new ParseException (Functions.getMessage ("IDS_NOTIFY_ERR_MISSING_SAMPLE_DATA_CHUNK"));
@@ -761,7 +763,7 @@ public class Sf2File extends AbstractRIFFFile
                 }
                 final int sampleIndex = value.intValue ();
                 if (sampleIndex >= samples.size ())
-                    throw new ParseException (Functions.getMessage ("IDS_NOTIFY_ERR_BROKEN_SAMPLE_HEADER"));
+                    throw new ParseException (Functions.getMessage (IDS_NOTIFY_ERR_BROKEN_SAMPLE_HEADER));
                 final Sf2SampleDescriptor sampleDescriptor = samples.get (sampleIndex);
                 zone.setSample (sampleDescriptor);
             }

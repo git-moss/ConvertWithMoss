@@ -432,7 +432,7 @@ public class BlissCreator extends AbstractCreator<EmptySettingsUI>
         if (pitchModulator.isActive ())
             applyLfo (document, zoneElement, ++lfoIndex, pitchModulator, BlissLfoAmount.DESTINATION_PITCH, 0);
         if (cutoffModulator != null && cutoffModulator.isActive () && lfoIndex < 2)
-            applyLfo (document, zoneElement, ++lfoIndex, cutoffModulator, BlissLfoAmount.DESTINATION_CUTOFF, zone.getFilter ().get ().getCutoff ());
+            applyLfo (document, zoneElement, lfoIndex + 1, cutoffModulator, BlissLfoAmount.DESTINATION_CUTOFF, zone.getFilter ().get ().getCutoff ());
 
         return zoneElement;
     }
