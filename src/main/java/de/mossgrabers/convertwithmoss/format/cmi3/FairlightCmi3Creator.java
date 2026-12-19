@@ -54,7 +54,7 @@ public class FairlightCmi3Creator extends AbstractCreator<FairlightCmi3CreatorUI
     private static final int                    FUNC_BLOCK_BASE            = 768;
     private static final int                    SAMPLE_DATA_OFFSET         = 2304;
     private static final int                    PAGE_SIZE                  = 256;
-    private static final int                    FIRST_SUB_VOICE_PAGE       = 1024;
+    private static final int                    FIRST_SUB_VOICE_PAGE       = 3072;
     /** The sub-voice IDs are stored in signed bytes, therefore only 1-127 are available. */
     private static final int                    MAX_SUB_VOICES             = 127;
 
@@ -440,6 +440,8 @@ public class FairlightCmi3Creator extends AbstractCreator<FairlightCmi3CreatorUI
     {
         out[pos + 1] = 20;
         out[pos + 2] = (byte) function;
+        out[pos + 3] = 1;
+        out[pos + 5] = 2;
         writeBE32 (out, pos + 6, 0);
         writeBE32 (out, pos + 10, preparedZone.numFrames);
         writeBE32 (out, pos + 14, preparedZone.hasLoop ? preparedZone.loopStart : 0);
@@ -461,9 +463,9 @@ public class FairlightCmi3Creator extends AbstractCreator<FairlightCmi3CreatorUI
     {
         out[pos + 1] = 6;
         out[pos + 2] = 9;
+        out[pos + 3] = 1;
         out[pos + 4] = (byte) parameterID;
-        // Negative values are sign extended into the third value byte
-        out[pos + 5] = value >= 0x8000 ? (byte) 0xFF : 0;
+        out[pos + 5] = 1;
         writeBE16 (out, pos + 6, value);
         return pos + 8;
     }
@@ -480,11 +482,12 @@ public class FairlightCmi3Creator extends AbstractCreator<FairlightCmi3CreatorUI
      */
     private static int writeFlag (final byte [] out, final int pos, final int parameterID, final boolean isEnabled)
     {
-        out[pos + 1] = 6;
+        out[pos + 1] = 4;
         out[pos + 2] = 9;
+        out[pos + 3] = 2;
         out[pos + 4] = (byte) parameterID;
         out[pos + 5] = isEnabled ? (byte) 0xFF : 0;
-        return pos + 8;
+        return pos + 6;
     }
 
 
