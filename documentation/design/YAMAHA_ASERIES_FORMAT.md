@@ -136,10 +136,15 @@ the inode table at 2 + 2B: 358 blocks, each a 2 byte header (1 once used) and 14
 | 4 | 4 | size in bytes |
 | 8 | 4 x 12 | extents: first block, blocks, bytes |
 | 38 | 8 | 0xFF |
-| 40 | 1 | 0x94 directory, 0x9E file |
+| 40 | 1 | 0x94 directory, 0x9E file, 0xBE large file (see below) |
 | 41 | 4 | `dir` for a directory |
 | 45 | 1 | link count (directory: 2 + sub-directories) |
 | 47 | 1 | flag |
+
+A large file (mode 0xBE, e.g. a long recording; the A4000 writes extents of at most 200 blocks)
+keeps its extents in a block of their own, which its first extent points to: the number of
+extents (4 bytes), 8 bytes, then the extents (first block, blocks, bytes). The A4000 loads files
+with one long extent as well.
 
 Inode 0 is `sfserram`, 1 the root directory, 2 `sfserrlog`. The flag of `sfserrlog` must be 1 on a
 disk which contains files. Directories are lists of 32 byte entries: 32, the length of the name + 1,

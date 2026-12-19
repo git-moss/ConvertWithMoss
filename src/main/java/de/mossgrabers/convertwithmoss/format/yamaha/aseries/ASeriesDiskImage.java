@@ -29,8 +29,9 @@ import java.util.Map;
  * first, is set if block b is in use.</li>
  * <li>The inode table: 358 blocks, each with a 2 byte header and 14 inodes of 72 bytes: the number of
  * blocks, the size, 4 extents (first block, number of blocks, number of bytes), 8 bytes 0xFF, the
- * mode (0x94 directory, 0x9E file), 'dir' or 0, the link count and a flag. Inode 0 is 'sfserram',
- * inode 1 the root directory and inode 2 'sfserrlog'.</li>
+ * mode (0x94 directory, 0x9E file, 0xBE a large file whose extents are listed in the block which its
+ * first extent points to), 'dir' or 0, the link count and a flag. Inode 0 is 'sfserram', inode 1
+ * the root directory and inode 2 'sfserrlog'.</li>
  * <li>Directories: 32 byte entries (32, the length of the name + 1, the inode, the name).</li>
  * </ul>
  * The root directory contains the volumes, each volume the folders SMPL, SBNK, SBAC, SEQU and PROG
@@ -51,6 +52,8 @@ public class ASeriesDiskImage
     private static final int    MAX_INODES           = INODE_TABLE_BLOCKS * INODES_PER_BLOCK;
     private static final int    MODE_DIRECTORY       = 0x94;
     private static final int    MODE_FILE            = 0x9E;
+    /** The mode bit of a file whose extents are kept in a block of their own. */
+    private static final int    MODE_INDIRECT        = 0x20;
     private static final int    FIRST_PARTITION      = 3;
     private static final int    MAX_PARTITIONS       = 16;
 
@@ -333,7 +336,7 @@ public class ASeriesDiskImage
                 throw new IOException ("File too large.");
             final byte [] data = new byte [(int) inode.size];
             int pos = 0;
-            for (final long [] extent: inode.extents)
+            for (final long [] extent: this.getExtents (raf, inode))
             {
                 if (pos >= data.length)
                     break;
@@ -349,6 +352,35 @@ public class ASeriesDiskImage
             if (pos != data.length)
                 throw new IOException ("The extents of inode " + number + " are shorter than the file.");
             return data;
+        }
+
+
+        /**
+         * Get the extents of a file. A large file (mode bit 0x20, e.g. a long recording) keeps its
+         * extents in a block of their own, which its first extent points to: the number of
+         * extents, 8 bytes, then the extents (first block, number of blocks, number of bytes).
+         *
+         * @param raf The disk image
+         * @param inode The inode of the file
+         * @return The extents
+         * @throws IOException Could not read the block with the extents
+         */
+        private long [] [] getExtents (final RandomAccessFile raf, final Inode inode) throws IOException
+        {
+            if ((inode.mode & MODE_INDIRECT) == 0)
+                return inode.extents;
+            final long block = inode.extents[0][0];
+            if (block <= 0 || block >= this.numBlocks)
+                throw new IOException ("The block with the extents is out of range.");
+            final byte [] data = read (raf, this.blockPosition (block), BLOCK);
+            final int count = ASeriesFile.readInt32 (data, 0);
+            if (count < 0 || 12 + count * 12 > BLOCK)
+                throw new IOException ("Invalid number of extents: " + count);
+            final long [] [] extents = new long [count] [3];
+            for (int k = 0; k < count; k++)
+                for (int j = 0; j < 3; j++)
+                    extents[k][j] = ASeriesFile.readInt32 (data, 12 + 12 * k + 4 * j) & 0xFFFFFFFFL;
+            return extents;
         }
 
 
