@@ -138,6 +138,13 @@ public class MPC3ProjectFile
         for (final JsonNode sampleNode: trackSamplesNode)
             if (this.sampleNames.add (sampleNode.get ("name").asText ()))
                 this.samplesNode.add (sampleNode);
+        // Since program version 6 the program lists the samples which it needs as well
+        if (trackNode.path ("program").get ("samples") instanceof final ArrayNode programSamplesNode)
+        {
+            programSamplesNode.removeAll ();
+            for (final JsonNode sampleNode: trackSamplesNode)
+                programSamplesNode.add (sampleNode.deepCopy ());
+        }
         trackNode.put ("name", trackName);
         trackNode.put ("colour", TRACK_COLOURS[this.tracks.size () % TRACK_COLOURS.length]);
         // Only the first track is armed for recording, as in a new project
