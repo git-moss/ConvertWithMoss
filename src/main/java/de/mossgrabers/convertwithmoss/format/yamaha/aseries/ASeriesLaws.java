@@ -15,9 +15,11 @@ package de.mossgrabers.convertwithmoss.format.yamaha.aseries;
  * / 127) dB, i.e. the full sensitivity applies the square of the velocity.</li>
  * <li>Pitch and filter envelope: the pitch or cutoff moves linearly between the levels, a move over
  * 127 levels takes 47.5 x 2^(-rate / 8) seconds for a pitch envelope with a range of 12 semi-tones
- * (the pitch moves with a constant speed, the time scales with the range) and 362 x 2^(-rate / 8)
+ * (the pitch moves with a constant speed, the time scales with the range) and 47.2 x 2^(-rate / 8)
  * seconds for the filter envelope. A pitch level of 127 is the range of the envelope in semi-tones,
- * a filter level is one step of the cutoff.</li>
+ * a filter level is one step of the cutoff; the cutoff with the filter envelope goes no higher than
+ * 102. After the attack the device moves on to the decay once it has reached the attack level (it
+ * looks every 10ms).</li>
  * <li>Filter cutoff: 16 steps are one octave. The corner frequency at the cutoff 64 depends on the
  * filter type.</li>
  * <li>LFO: the speeds 0-63 run at 0.0844 Hz per step, 64-127 at 0.675 Hz per step above 64. The
@@ -37,7 +39,7 @@ public final class ASeriesLaws
     /** The time of a move over 127 levels of a pitch envelope with a range of 12 at rate 0. */
     public static final double PITCH_ENVELOPE_TIME  = 47.5;
     /** The time of a move over 127 levels of the filter envelope at rate 0. */
-    public static final double FILTER_ENVELOPE_TIME = 362.0;
+    public static final double FILTER_ENVELOPE_TIME = 47.2;
     /** Cents per step of the cutoff and of a filter envelope level. */
     public static final double CENTS_PER_CUTOFF_STEP = 75.0;
     /** Cents per step of the pitch depth of the LFO. */

@@ -390,7 +390,8 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
         final double releaseTime = Math.max (0, envelope.getReleaseTime ());
 
         // Without an attack the envelope starts at its attack level and decays: this is written
-        // as an attack from the attack level to the sustain level, which plays the same
+        // as an attack from the attack level to the sustain level, which plays the same without the
+        // up to 10ms which the device holds the attack level before it starts a decay
         if (attackTime < 0.001)
             return new int []
             {

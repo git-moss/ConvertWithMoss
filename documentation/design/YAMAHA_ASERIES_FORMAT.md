@@ -163,7 +163,13 @@ Measured on the audio output of the A4000:
 * Pitch envelope: pitch = level / 127 x range semitones; the pitch moves linearly with a constant
   speed: 127 levels take 47.5 x 2^(-rate / 8) s at a range of 12 semitones, the time is
   proportional to the pitch distance (levels and range).
-* Filter envelope: one level is one cutoff step; 127 levels take 362 x 2^(-rate / 8) s.
+* Filter envelope: one level is one cutoff step; 127 levels take 47.2 x 2^(-rate / 8) s. The
+  cutoff register is 8 x cutoff + 0x400 (8 units a step); with the envelope it goes no higher than
+  0x730 (cutoff 102).
+* Pitch and filter envelope stages: the device writes the attack at key-on and the decay once the
+  attack level is reached; it looks for that every 10 ms. An envelope without an attack is
+  therefore written as an attack from the attack level to the sustain level, which starts falling
+  at once.
 * Cutoff: 16 steps are one octave. Corner frequency at cutoff 64: type 1 820 Hz, types 2 and 7
   620 Hz, type 3 525 Hz, type 4 1050 Hz, type 5 (centre) 950 Hz, type 6 (notch) 620 Hz.
 * LFO speed: 0.0844 x speed Hz for 0-63, 0.675 x (speed - 64) Hz for 64-127 (0 and 64 stop the
