@@ -27,6 +27,14 @@
   * Fixed: The velocity sensitivity of the filter cutoff was read from the velocity sensitivity of the TVF envelope depth, e.g. the cutoff of a partial with 'TVF Velo Sens' 50 did not change with the velocity.
   * Fixed: The envelope times were read only half as long as on the hardware, e.g. a release of 4 seconds was read as 2 seconds.
   * Fixed: The modulation wheel depth of the pitch LFO was read far too strong, e.g. the usual depth of 30 (shown as +10 on the SP-700) became a vibrato of more than 8 semitones instead of about half a semitone.
+* Synclavier Regen (updated to firmware 1.20)
+  * New: The layers of the patch list (since firmware 1.10) are read and written. Before, all layers of a partial were read as playing together at all velocities. Velocity ranges without cross-fades are now written as the layers of one partial, which leaves the other partials free and allows more than 12 velocity ranges.
+  * New: Round-robin and random zones are written as randomly selected layers, before all of them were played at once. Randomly selected layers are read as random zones.
+  * New: The pitch bend range is read and written, before it was always 2 semitones.
+  * New: The sustain level offset of the note filter envelope is read.
+  * Fixed: Partials with more than 128 zones were written with entries which the Regen ignores. The zones are distributed to several layers or partials.
+  * Fixed: Zones with different velocity ranges in the same group were written with one common velocity range and therefore overlapped.
+  * Fixed: Zones with the velocity range 1-127 were written as velocity limited.
 
 ## 22.0.0
 

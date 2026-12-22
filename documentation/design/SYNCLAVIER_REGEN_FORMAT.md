@@ -80,7 +80,7 @@ Line 4+: one self-contained parameter line each
 The version header fields: `<gen>` is the writer generation (5/6/7), `12` the number of partial slots,
 `24` the maximum number of harmonics, `<mask>` a capability mask of the form `(2^k - 1) & ~32`, `99` the
 maximum timbre-frame index and `<n>` a writer counter. Only `<gen>` is informative for parsing; the
-creator writes a safe modern header `7 12 24 4063 99 14`.
+creator writes the header of the firmware versions 1.18 and 1.20: `7 12 24 16351 99 38`.
 
 ### 3.1 Line grammar
 
@@ -127,7 +127,7 @@ SynclavierPTPatchListEntry <partial> <entry> <lowKey> <highKey> <rootKey> \
 | Field       | Meaning                                                                    |
 |-------------|----------------------------------------------------------------------------|
 | partial     | partial (layer) index                                                      |
-| entry       | entry index within the partial                                             |
+| entry       | `layer * 1024 + index`, see §3.4                                           |
 | lowKey/highKey/rootKey | MIDI key range and the sample's original key                    |
 | volFrac     | volume as a fraction (0.5 neutral): `gain[dB] = 36 * volFrac - 12`          |
 | tuneFrac    | tuning as a fraction (0.5 centered): `tune[cents] = 250 * tuneFrac - 125`   |
@@ -142,7 +142,28 @@ SynclavierPTPatchListEntry <partial> <entry> <lowKey> <highKey> <rootKey> \
 The patch entry itself has no panning; panning is a **per-partial** setting (`PTPIPan`, see §4). Older
 (`gen` 5/6) files write the integer fields as floats. Empty-path placeholder entries occur and are ignored.
 
-## 4. Envelopes, filter and velocity layers
+### 3.4 Patch list layers
+
+Since firmware 1.10 the patch list of a partial has up to **12 layers**, each with its own keyboard map of
+up to 128 entries. The layer is stored in the `entry` field: `entry = layer * 1024 + index` with `layer`
+0..11 and `index` 0..127. Entries with a higher index are dropped by the device.
+
+```
+SynclavierPTPILayerCode <partial> 0 0 <source>
+SynclavierPTPatchListVelocity <partial> <layer> <low> <high>
+```
+
+* `PTPILayerCode` is the *Layer Source*: `0` = velocity (default), `1` = modulation wheel, `2` = random.
+* `PTPatchListVelocity` is the inclusive value range (0..127) of a layer, written in front of the entries of
+  the layer. It is omitted if the layer covers the full range. With the modulation wheel as the source it is
+  the position of the wheel; with random it is not used and all layers have the same probability.
+* Only one layer is played per note. A value which is not covered by any layer plays nothing. The ranges
+  must not overlap (the device shows *Conflicting Layers*), otherwise the last matching layer is played. There
+  is no cross-fade between layers, this requires separate partials (§4).
+* `PTPILayerLoVel`, `PTPILayerHiVel` and `PTPISelLayer` only mirror the layer which is selected in the editor
+  and are ignored like `PTPIFile*`.
+
+## 4. Envelopes, filter, pitch bend and velocity windows
 
 **Amplitude envelope** (per partial): `PTPIVEnvDelay / VEnvAttack / VEnvPeak / VEnvIDecay / VEnvSust /
 VEnvFDecay` — a Synclavier Delay / Attack-to-Peak / Initial-Decay-to-Sustain / Final-Decay (= release)
@@ -183,7 +204,8 @@ starts at the start level, reaches the peak level at the end of the attack, deca
 which *is* the Cut Off parameter, i.e. delta `0` - and after the key release heads to the end level within
 the release time ("a note can start ... an octave lower than the Sustain Level ... by setting the Start
 Level to -1"). `DecayDelta` is the end level: 'decay' is the classic Synclavier name of the final decay,
-the release. Untouched levels are `0`.
+the release. Untouched levels are `0`. An optional
+`TBPINoteFilterSustainDelta` moves the sustain level away from the cutoff in the same way; it is read but not written.
 
 The model envelope is unipolar (levels 0..1 scaled by a signed depth, 10 octaves = full depth), while a
 contour may lie on both sides of the cutoff - the *Starsky's Prodigy* pads start at `+0.4`, peak at `+2.2`
@@ -199,12 +221,19 @@ cutoff moved up by `span · sustain`, and the three deltas are `span · (level -
 Converted as a low-pass, high-pass or band-pass filter (with the matching 2- or 4-pole slope) with its
 cutoff envelope. The filter is set both per zone and as the global filter of the multi-sample.
 
-**Velocity layers**: the Synclavier has no per-zone velocity field. Instead each partial has a crossfade
-window `PTPIXFStart / XFIn / XFOut / XFEnd` along a *dynamic axis* whose source is `TBPIDynEnvSrc` (`10` =
-velocity, `16` = mod-wheel, `7` = …). When the source is velocity, each partial is a velocity layer:
-`velLow = XFStart`, `velHigh = XFEnd`, with `XFIn`/`XFOut` the cross-fade edges. On writing, a source with
-velocity layers sets `TBPIDynEnvSrc 0 0 0 10` and one partial per layer with the window from the layer's
-velocity range. A timbre has 12 partials, hence at most 12 velocity layers.
+**Pitch bend**: the first modulation slot routes the pitch bend to the tuning by default. The range is
+`TBPIBendDepth` in semitones (default `2`, at most `25`). Since firmware 1.20 each modulation slot can have
+its own range, `EMPIBendDepth <slot> 0 0 <semitones>` (up to `48`), which has precedence for the slot. The
+sources and destinations of the slots are compared by their symbolic names. On writing, the bend up range of
+the first zone is stored in `TBPIBendDepth` if it is not 2 semitones; a range above 25 additionally in
+`EMPIBendDepth 0 0 0`.
+
+**Velocity windows of partials**: each partial has a crossfade window `PTPIXFStart / XFIn / XFOut / XFEnd`
+along a *dynamic axis* whose source is `TBPIDynEnvSrc` (`10` = velocity, `16` = mod-wheel, `7` = …). When the
+source is velocity, each partial is limited to `velLow = XFStart`, `velHigh = XFEnd`, with `XFIn`/`XFOut` the
+cross-fade edges. This was the only way to create velocity layers before the patch list had layers (§3.4) and
+is still the only one with cross-fades. Both can be combined, a zone is only played in the intersection of the
+two ranges.
 
 Not converted: the `IEnv*` FM/index envelope, the `PTCarrier`/`ModulatorCoeffs`/`Phases` harmonic data,
 the frame partials and the `EMPISource`/`EMPIDest` modulation matrix (whose numeric destination ids shift
@@ -240,7 +269,7 @@ the exact referenced name (plain user samples), then `<base>.sflc`, `<base>.flac
 ## 7. Mapping to the ConvertWithMoss model
 
 * library folder → a set of multi-samples (each timbre is one `IMultisampleSource`);
-* active partial (§3.2) → `IGroup` (layer); patch entry → `ISampleZone`; muted partials are skipped;
+* active partial (§3.2) → one `IGroup` per patch list layer (§3.4); patch entry → `ISampleZone`; muted partials are skipped;
 * `lowKey`/`highKey`/`rootKey` → zone key range and root key;
 * `volFrac` → zone gain (dB, via the law above); `tuneFrac` → zone tuning (semitones);
 * per-partial `PTPIVolume` (dB) adds to the zone gain; per-partial `PTPITune` (cents) + `PTPITran`
@@ -252,8 +281,18 @@ the exact referenced name (plain user samples), then `<base>.sflc`, `<base>.flac
   (`panning = value / 63`); timbre-global `NoteFilter*` → a low-pass, high-pass or band-pass filter with
   a 2- or 4-pole slope (per zone and as the global filter) with its cutoff envelope, whose contour levels
   are re-based onto the unipolar model envelope (§4);
-* when `TBPIDynEnvSrc == 10`, each partial's `XF*` window → the zones' velocity range (velocity layers);
-  on writing, groups (velocity layers) → partials with `XF*` windows, capped at 12 partials;
+* patch list layers → the zones' velocity range; random layers stay in one group whose zones have the random
+  play logic with the layer as the sequence position; of layers which are selected by the modulation wheel only
+  the one which plays with the wheel at rest is converted;
+* when `TBPIDynEnvSrc == 10`, each partial's `XF*` window → the zones' velocity range and fades;
+* on writing, zones are distributed as follows:
+  * velocity ranges without fades which have the same envelope and panning become the layers of one partial. A
+    zone which covers the ranges of several layers is repeated in each of them;
+  * round-robin and random zones become the layers of a partial with the random source (there is no sequential
+    order on the Regen). Keys with fewer alternatives repeat them, since all layers have the same probability;
+  * zones which play at the same time and velocity ranges with fades get their own partials with an `XF*` window;
+  * if more than 12 partials are necessary, groups which do not overlap are packed together and finally the fades
+    are replaced by hard switches. What still exceeds 12 partials is dropped with a message;
 * `#tags` in the comment ↔ category and keywords: on reading, the first tag becomes the category and
   the remaining tags the keywords; on writing, the category is emitted first as the Regen category tag
   (mapped to the canonical category list of the Regen manual §3.2, e.g. `Bass` → `#bass`,

@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -34,7 +35,6 @@ import de.mossgrabers.convertwithmoss.core.model.IMetadata;
 import de.mossgrabers.convertwithmoss.core.model.ISampleData;
 import de.mossgrabers.convertwithmoss.core.model.ISampleLoop;
 import de.mossgrabers.convertwithmoss.core.model.ISampleZone;
-import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultGroup;
 import de.mossgrabers.convertwithmoss.core.settings.EmptySettingsUI;
 import de.mossgrabers.convertwithmoss.file.AudioFileUtils;
 
@@ -42,8 +42,9 @@ import de.mossgrabers.convertwithmoss.file.AudioFileUtils;
 /**
  * Creator for Synclavier Regen timbres. A timbre is written as a library folder which contains the
  * timbre text file (<i>NN-Entry.txt</i>), the referenced samples as obfuscated FLAC files
- * (<i>.sflc</i>, see {@link SynclavierRegenCodec}) and the two bank index files. A partial (=
- * group) becomes a Synclavier partial, a sample zone becomes a patch list entry.
+ * (<i>.sflc</i>, see {@link SynclavierRegenCodec}) and the two bank index files. The groups are
+ * distributed to the partials and their layers (see {@link SynclavierRegenPartial}), a sample zone
+ * becomes a patch list entry.
  *
  * @author Jürgen Moßgraber
  */
@@ -61,15 +62,23 @@ public class SynclavierRegenCreator extends AbstractCreator<EmptySettingsUI>
     private static final String              PAN_PARAM              = "SynclavierPTPIPan";
     /** The partial pan is stored as an integer in the range [-63..63], 0 is centered. */
     private static final double              PAN_RANGE              = 63.0;
-    private static final String              TIMBRE_VERSION         = "SynclavierVirtualInstrumentTimbreVersion000 7 12 24 4063 99 14";
+    private static final String              TIMBRE_VERSION         = "SynclavierVirtualInstrumentTimbreVersion000 7 12 24 16351 99 38";
     private static final String              SAMPLE_INDEX           = "mFilenameNoExt\tmTitle\tmComment\tmSampleRate\tmFrameLength\tmChannels\tmMIDIKey\tmFileHz\tmPitchTrack\tmMarkStart\tmTotalLen\tmLoopLen\tmLoopXfade\tmLoopBits\tmMedia\tmExtension\tmDLMLSB";
     private static final String              TIMBRE_INDEX           = "bankEntry\ttimbreName\ttimbreInfo\ttimbrePartials\ttimbreDLMLSB";
     /**
      * The Regen addresses the timbres of a library as 8 banks of 8, so a library holds 64 timbres.
      */
     private static final int                 MAX_TIMBRES            = 64;
-    /** A Synclavier timbre has at most 12 partials, so at most 12 velocity layers. */
-    private static final int                 MAX_PARTIALS           = 12;
+    /** The entry index of a patch list entry contains the layer above the lowest 10 bits. */
+    private static final int                 LAYER_FACTOR           = 1024;
+    /** The value of the layer source which selects the layer randomly. */
+    private static final int                 LAYER_SOURCE_RANDOM    = 2;
+    /** The pitch bend range of a timbre in semitones, if it is not stored. */
+    private static final int                 DEFAULT_BEND_RANGE     = 2;
+    /** The highest pitch bend range of the timbre, larger ones are set on the modulation slot. */
+    private static final int                 MAX_TIMBRE_BEND_RANGE  = 25;
+    /** The highest pitch bend range of a modulation slot (since firmware 1.20). */
+    private static final int                 MAX_SLOT_BEND_RANGE    = 48;
     /** The Regen displays at most 220 characters of a library's Description.txt. */
     private static final int                 MAX_DESCRIPTION_LENGTH = 220;
 
@@ -197,22 +206,26 @@ public class SynclavierRegenCreator extends AbstractCreator<EmptySettingsUI>
             timbre.append (TIMBRE_VERSION).append (LINE_FEED);
 
             int partialMask = 0;
-            // A timbre has at most 12 partials (= 12 velocity layers), but a partial holds a
-            // whole keyboard map in its patch list. Groups whose zones do not collide are
-            // therefore packed together first - many sources deliver one group per zone and would
-            // otherwise lose everything beyond the first 12 zones
-            final List<IGroup> allGroups = packGroups (source.getNonEmptyGroups (false));
-            if (allGroups.size () > MAX_PARTIALS)
-                this.notifier.logError ("IDS_SYNCLAVIER_PARTIAL_CAP", source.getName (), Integer.toString (allGroups.size ()));
-            final List<IGroup> groups = allGroups.size () > MAX_PARTIALS ? allGroups.subList (0, MAX_PARTIALS) : allGroups;
-            appendFilter (timbre, source, groups);
-            // Velocity layers are put on separate partials selected by the crossfade (dynamic) axis
-            final boolean velocityLayered = isVelocityLayered (groups);
-            if (velocityLayered)
-                timbre.append ("SynclavierTBPIDynEnvSrc 0 0 0 10").append (LINE_FEED);
-            for (int partial = 0; partial < groups.size (); partial++)
+            // A timbre has at most 12 partials, but a partial holds up to 12 layers with a whole
+            // keyboard map each in its patch list
+            final List<IGroup> groups = source.getNonEmptyGroups (false);
+            List<SynclavierRegenPartial> partials = SynclavierRegenPartial.create (groups);
+            if (partials.size () > SynclavierRegenPartial.MAX_PARTIALS)
             {
-                final List<ISampleZone> zones = groups.get (partial).getSampleZones ();
+                this.notifier.logError ("IDS_SYNCLAVIER_PARTIAL_CAP", source.getName (), Integer.toString (partials.size ()));
+                partials = partials.subList (0, SynclavierRegenPartial.MAX_PARTIALS);
+            }
+            appendFilter (timbre, source, groups);
+            appendBendRange (timbre, groups);
+            // A partial which does not play at all velocities is limited by its window on the
+            // crossfade (dynamic) axis
+            final boolean hasVelocityWindows = hasVelocityWindows (partials);
+            if (hasVelocityWindows)
+                timbre.append ("SynclavierTBPIDynEnvSrc 0 0 0 10").append (LINE_FEED);
+            for (int partial = 0; partial < partials.size (); partial++)
+            {
+                final SynclavierRegenPartial regenPartial = partials.get (partial);
+                final List<ISampleZone> zones = regenPartial.getZones ();
                 // Volume and tuning are split into a shared per-partial part and a per-zone
                 // remainder:
                 // the patch entry gain field only reaches down to -12 dB and the tuning field only
@@ -222,9 +235,9 @@ public class SynclavierRegenCreator extends AbstractCreator<EmptySettingsUI>
                 // entry.
                 final double partialVolume = partialVolume (zones);
                 final int partialTranspose = partialTranspose (zones);
-                for (int entry = 0; entry < zones.size (); entry++)
+                final List<String> sampleNames = new ArrayList<> ();
+                for (final ISampleZone zone: zones)
                 {
-                    final ISampleZone zone = zones.get (entry);
                     final Optional<ISampleData> sampleData = zone.getSampleData ();
                     if (sampleData.isEmpty ())
                         throw new IOException ("Empty sample data in zone: " + zone.getName ());
@@ -239,8 +252,9 @@ public class SynclavierRegenCreator extends AbstractCreator<EmptySettingsUI>
                         sampleIndex.append (sampleRow (sampleName, audioMetadata)).append (LINE_FEED);
                         writtenSamples.put (identity, sampleName);
                     }
-                    timbre.append (patchEntry (partial, entry, zone, audioMetadata, safeLibraryName, sampleName, partialVolume, partialTranspose)).append (LINE_FEED);
+                    sampleNames.add (sampleName);
                 }
+                appendLayers (timbre, partial, regenPartial, zones, sampleNames, safeLibraryName, partialVolume, partialTranspose);
                 // The volume line also marks the partial as active (required for the partial
                 // bit-mask)
                 timbre.append ("SynclavierPTPIVolume ").append (partial).append (DOUBLE_ZERO).append (number (partialVolume)).append (LINE_FEED);
@@ -253,8 +267,8 @@ public class SynclavierRegenCreator extends AbstractCreator<EmptySettingsUI>
                     timbre.append (PAN_PARAM).append (' ').append (partial).append (DOUBLE_ZERO).append (number (pan)).append (LINE_FEED);
                 if (!zones.isEmpty ())
                     appendAmplitudeEnvelope (timbre, partial, zones.get (0));
-                if (velocityLayered)
-                    appendVelocityWindow (timbre, partial, zones);
+                if (hasVelocityWindows)
+                    appendVelocityWindow (timbre, partial, regenPartial.getWindow ());
                 partialMask |= 1 << partial;
             }
 
@@ -394,146 +408,97 @@ public class SynclavierRegenCreator extends AbstractCreator<EmptySettingsUI>
 
 
     /**
-     * Packs groups into as few partials as possible. A partial holds a whole keyboard map in its
-     * patch list but has only one velocity (crossfade) window, so groups are merged when their
-     * zones share the same velocity range and their key ranges do not overlap. Sources which
-     * deliver one group per zone - a common detector layout - collapse to one partial per velocity
-     * layer this way; genuine layers (overlapping keys, e.g. round robins) stay separate.
-     *
-     * @param groups The groups of the source
-     * @return The packed groups (the input when nothing can be merged)
-     */
-    private static List<IGroup> packGroups (final List<IGroup> groups)
-    {
-        if (groups.size () <= MAX_PARTIALS)
-            return groups;
-
-        final List<DefaultGroup> bins = new ArrayList<> ();
-        for (final IGroup group: groups)
-        {
-            DefaultGroup target = null;
-            for (final DefaultGroup bin: bins)
-                if (hasSameVelocityRange (bin, group) && !hasKeyOverlap (bin, group))
-                {
-                    target = bin;
-                    break;
-                }
-            if (target == null)
-            {
-                target = new DefaultGroup (group.getName ());
-                bins.add (target);
-            }
-            for (final ISampleZone zone: group.getSampleZones ())
-                target.addSampleZone (zone);
-        }
-        return new ArrayList<> (bins);
-    }
-
-
-    /**
-     * Checks if the zones of the bin and the group cover the identical velocity range.
-     *
-     * @param bin The bin with the already packed zones
-     * @param group The group to add
-     * @return True if both cover the same velocity range
-     */
-    private static boolean hasSameVelocityRange (final IGroup bin, final IGroup group)
-    {
-        final int [] binRange = velocityRange (bin);
-        final int [] groupRange = velocityRange (group);
-        return binRange[0] == groupRange[0] && binRange[1] == groupRange[1];
-    }
-
-
-    private static int [] velocityRange (final IGroup group)
-    {
-        int low = 128;
-        int high = -1;
-        for (final ISampleZone zone: group.getSampleZones ())
-        {
-            low = Math.clamp (zone.getVelocityLow (), 0, low);
-            high = Math.max (high, zone.getVelocityHigh () < 0 ? 127 : zone.getVelocityHigh ());
-        }
-        return new int []
-        {
-            low,
-            high
-        };
-    }
-
-
-    /**
-     * Checks if a zone of the group overlaps the key range of any zone already in the bin.
-     *
-     * @param bin The bin with the already packed zones
-     * @param group The group to add
-     * @return True if any key ranges overlap
-     */
-    private static boolean hasKeyOverlap (final IGroup bin, final IGroup group)
-    {
-        for (final ISampleZone packed: bin.getSampleZones ())
-        {
-            final int packedLow = Math.max (0, packed.getKeyLow ());
-            final int packedHigh = packed.getKeyHigh () < 0 ? 127 : packed.getKeyHigh ();
-            for (final ISampleZone zone: group.getSampleZones ())
-            {
-                final int low = Math.max (0, zone.getKeyLow ());
-                final int high = zone.getKeyHigh () < 0 ? 127 : zone.getKeyHigh ();
-                if (low <= packedHigh && high >= packedLow)
-                    return true;
-            }
-        }
-        return false;
-    }
-
-
-    /**
-     * Checks whether the groups form velocity layers, i.e. at least one zone is restricted to a
-     * velocity sub-range.
-     *
-     * @param groups The partials (groups)
-     * @return True if a velocity split is present
-     */
-    private static boolean isVelocityLayered (final List<IGroup> groups)
-    {
-        for (final IGroup group: groups)
-            for (final ISampleZone zone: group.getSampleZones ())
-                if (zone.getVelocityLow () > 0 || zone.getVelocityHigh () < 127)
-                    return true;
-        return false;
-    }
-
-
-    /**
-     * Appends the per-partial crossfade window (XFStart/In/Out/End) that selects the partial by
-     * velocity (the dynamic axis source is set to velocity for the whole timbre). The window comes
-     * from the velocity range of the partial's zones, the fade regions from the velocity
-     * cross-fades.
+     * Appends the patch list of a partial: the source which selects the layer, the velocity range of
+     * each layer and the entries of each layer.
      *
      * @param timbre The timbre text to append to
      * @param partial The partial index
+     * @param regenPartial The layout of the partial
      * @param zones The zones of the partial
+     * @param sampleNames The (safe) sample base names of the zones
+     * @param libraryName The (safe) library name
+     * @param partialVolume The shared per-partial volume (dB)
+     * @param partialTranspose The shared per-partial transpose (semitones)
+     * @throws IOException Could not read the audio metadata
      */
-    private static void appendVelocityWindow (final StringBuilder timbre, final int partial, final List<ISampleZone> zones)
+    private static void appendLayers (final StringBuilder timbre, final int partial, final SynclavierRegenPartial regenPartial, final List<ISampleZone> zones, final List<String> sampleNames, final String libraryName, final double partialVolume, final int partialTranspose) throws IOException
     {
-        int low = 127;
-        int high = 0;
-        int fadeIn = 0;
-        int fadeOut = 0;
-        for (final ISampleZone zone: zones)
+        final Map<ISampleZone, String> names = new IdentityHashMap<> ();
+        for (int i = 0; i < zones.size (); i++)
+            names.put (zones.get (i), sampleNames.get (i));
+
+        final List<SynclavierRegenPartial.Layer> layers = regenPartial.getLayers ();
+        final boolean isRandom = regenPartial.isRandom ();
+        if (isRandom)
+            timbre.append ("SynclavierPTPILayerCode ").append (partial).append (DOUBLE_ZERO).append (LAYER_SOURCE_RANDOM).append (LINE_FEED);
+        for (int layerIndex = 0; layerIndex < layers.size (); layerIndex++)
         {
-            low = Math.min (low, zone.getVelocityLow ());
-            high = Math.max (high, zone.getVelocityHigh ());
-            fadeIn = Math.max (fadeIn, zone.getVelocityCrossfadeLow ());
-            fadeOut = Math.max (fadeOut, zone.getVelocityCrossfadeHigh ());
+            final SynclavierRegenPartial.Layer layer = layers.get (layerIndex);
+            // The range of a single layer is already the crossfade window of the partial
+            if (!isRandom && layers.size () > 1)
+                timbre.append ("SynclavierPTPatchListVelocity ").append (partial).append (' ').append (layerIndex).append (' ').append (layer.velocityLow ()).append (' ').append (layer.velocityHigh ()).append (LINE_FEED);
+            int entry = layerIndex * LAYER_FACTOR;
+            for (final SynclavierRegenPartial.Entry layerEntry: layer.entries ())
+            {
+                final ISampleZone zone = layerEntry.zone ();
+                final IAudioMetadata audioMetadata = zone.getSampleData ().orElseThrow (IOException::new).getAudioMetadata ();
+                timbre.append (patchEntry (partial, entry, layerEntry, audioMetadata, libraryName, names.get (zone), partialVolume, partialTranspose)).append (LINE_FEED);
+                entry++;
+            }
         }
-        if (low > high)
-        {
-            low = 0;
-            high = 127;
-        }
-        final int xfIn = Math.min (high, low + fadeIn);
-        final int xfOut = Math.max (xfIn, high - fadeOut);
+    }
+
+
+    /**
+     * Appends the pitch bend range of the timbre, if it is not the default of 2 semitones. There is
+     * only one range for all zones and both directions, the bend up range of the first zone is used.
+     *
+     * @param timbre The timbre text to append to
+     * @param groups The groups of the source
+     */
+    private static void appendBendRange (final StringBuilder timbre, final List<IGroup> groups)
+    {
+        if (groups.isEmpty ())
+            return;
+        final double range = Math.clamp (Math.abs (groups.get (0).getSampleZones ().get (0).getBendUp ()) / 100.0, 0, MAX_SLOT_BEND_RANGE);
+        if (range == DEFAULT_BEND_RANGE)
+            return;
+        timbre.append ("SynclavierTBPIBendDepth 0 0 0 ").append (number (Math.min (range, MAX_TIMBRE_BEND_RANGE))).append (LINE_FEED);
+        // The first modulation slot routes the pitch bend to the tuning, its range has precedence
+        if (range > MAX_TIMBRE_BEND_RANGE)
+            timbre.append ("SynclavierEMPIBendDepth 0 0 0 ").append (Math.round (range)).append (LINE_FEED);
+    }
+
+
+    /**
+     * Checks if at least one of the partials is restricted to a velocity sub-range.
+     *
+     * @param partials The partials
+     * @return True if there is one
+     */
+    private static boolean hasVelocityWindows (final List<SynclavierRegenPartial> partials)
+    {
+        for (final SynclavierRegenPartial partial: partials)
+            if (!partial.getWindow ().isFull ())
+                return true;
+        return false;
+    }
+
+
+    /**
+     * Appends the per-partial crossfade window (XFStart/In/Out/End) that limits the partial to a
+     * velocity range (the dynamic axis source is set to velocity for the whole timbre).
+     *
+     * @param timbre The timbre text to append to
+     * @param partial The partial index
+     * @param window The velocity window of the partial
+     */
+    private static void appendVelocityWindow (final StringBuilder timbre, final int partial, final SynclavierRegenPartial.Window window)
+    {
+        final int low = window.low ();
+        final int high = window.high ();
+        final int xfIn = Math.min (high, low + window.fadeIn ());
+        final int xfOut = Math.max (xfIn, high - window.fadeOut ());
         timbre.append ("SynclavierPTPIXFStart ").append (partial).append (DOUBLE_ZERO).append (low).append (LINE_FEED);
         timbre.append ("SynclavierPTPIXFIn ").append (partial).append (DOUBLE_ZERO).append (xfIn).append (LINE_FEED);
         timbre.append ("SynclavierPTPIXFOut ").append (partial).append (DOUBLE_ZERO).append (xfOut).append (LINE_FEED);
@@ -665,8 +630,8 @@ public class SynclavierRegenCreator extends AbstractCreator<EmptySettingsUI>
      * Builds a patch list entry line for a zone.
      *
      * @param partial The partial (group) index
-     * @param entry The entry index within the partial
-     * @param zone The sample zone
+     * @param entry The entry index within the partial (including the layer)
+     * @param partialEntry The sample zone and its key range
      * @param audioMetadata The audio meta data of the sample
      * @param libraryName The (safe) library name, used as the virtual folder prefix
      * @param sampleName The (safe) sample base name
@@ -676,8 +641,9 @@ public class SynclavierRegenCreator extends AbstractCreator<EmptySettingsUI>
      *            separately and therefore removed from this entry's tuning
      * @return The line
      */
-    private static String patchEntry (final int partial, final int entry, final ISampleZone zone, final IAudioMetadata audioMetadata, final String libraryName, final String sampleName, final double partialVolume, final int partialTranspose)
+    private static String patchEntry (final int partial, final int entry, final SynclavierRegenPartial.Entry partialEntry, final IAudioMetadata audioMetadata, final String libraryName, final String sampleName, final double partialVolume, final int partialTranspose)
     {
+        final ISampleZone zone = partialEntry.zone ();
         final int frames = audioMetadata.getNumberOfSamples ();
         final int channels = Math.max (1, audioMetadata.getChannels ());
         final int sampleRate = audioMetadata.getSampleRate ();
@@ -714,7 +680,7 @@ public class SynclavierRegenCreator extends AbstractCreator<EmptySettingsUI>
 
         final StringBuilder sb = new StringBuilder ("SynclavierPTPatchListEntry ");
         sb.append (partial).append (' ').append (entry).append (' ');
-        sb.append (zone.getKeyLow ()).append (' ').append (zone.getKeyHigh ()).append (' ').append (zone.getKeyRoot ()).append (' ');
+        sb.append (partialEntry.keyLow ()).append (' ').append (partialEntry.keyHigh ()).append (' ').append (zone.getKeyRoot ()).append (' ');
         sb.append (fraction (volumeFraction)).append (' ').append (fraction (tuneFraction)).append (' ');
         sb.append (fraction (startFraction)).append (' ').append (fraction (endFraction)).append (' ');
         sb.append (fraction (loopStartFraction)).append (' ').append (fraction (loopEndFraction)).append (' ');
