@@ -7,6 +7,7 @@ package de.mossgrabers.convertwithmoss.format.yamaha.aseries;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -108,6 +109,7 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
             final ASeriesVolume volume = new ASeriesVolume (ASeriesFile.toDeviceName (volumeName, ASeriesFile.NAME_LENGTH), "");
             final Set<String> usedSampleNames = new HashSet<> ();
             final Set<String> usedWaveNames = new HashSet<> ();
+            final Map<ISampleData, Map<Long, String []>> writtenWaves = new IdentityHashMap<> ();
             final int first = v * ASeriesProgram.MAX_PROGRAMS;
             final int last = Math.min (first + ASeriesProgram.MAX_PROGRAMS, multisampleSources.size ());
             for (int i = first; i < last; i++)
@@ -116,7 +118,7 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
                     return;
                 final IMultisampleSource multisampleSource = multisampleSources.get (i);
                 this.notifier.log ("IDS_ASERIES_WRITING_PROGRAM", multisampleSource.getName ());
-                this.addProgram (volume, i - first + 1, multisampleSource, usedSampleNames, usedWaveNames);
+                this.addProgram (volume, i - first + 1, multisampleSource, usedSampleNames, usedWaveNames, writtenWaves);
             }
             volumes.add (volume);
         }
@@ -156,16 +158,17 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
      * @param multisampleSource The multi-sample
      * @param usedSampleNames The names of the samples which are already used in the volume
      * @param usedWaveNames The names of the waves which are already used in the volume
+     * @param writtenWaves The names of the waves which were already written to the volume by their
+     *            audio and loop
      * @throws IOException Could not convert the audio
      */
-    private void addProgram (final ASeriesVolume volume, final int number, final IMultisampleSource multisampleSource, final Set<String> usedSampleNames, final Set<String> usedWaveNames) throws IOException
+    private void addProgram (final ASeriesVolume volume, final int number, final IMultisampleSource multisampleSource, final Set<String> usedSampleNames, final Set<String> usedWaveNames, final Map<ISampleData, Map<Long, String []>> writtenWaves) throws IOException
     {
         // Samples above the maximum sample rate are reduced, the positions of their zones need to
         // follow
         this.recalculateSamplePositions (multisampleSource, 1, MAX_SAMPLE_RATE);
 
         final ASeriesProgram program = new ASeriesProgram (ASeriesFile.toDeviceName (multisampleSource.getName (), ASeriesProgram.PROGRAM_NAME_LENGTH));
-        final Map<ISampleData, String []> writtenWaves = new IdentityHashMap<> ();
 
         for (final IGroup group: multisampleSource.getNonEmptyGroups (true))
             for (final ISampleZone zone: group.getSampleZones ())
@@ -198,13 +201,16 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
                 final String sampleName = createUniqueName (zone.getName (), ASeriesFile.NAME_LENGTH, usedSampleNames);
                 sample.setName (sampleName);
 
-                // Waves which play the same audio are shared
-                String [] waveNames = writtenWaves.get (sampleData.get ());
+                // Zones of all programs of the volume which play the same audio share the waves. The
+                // loop must be identical as well since its continuation is stored in the wave
+                final boolean isLooped = sample.getLoopMode () == ASeriesSample.LOOP_MODE_LOOP || sample.getLoopMode () == ASeriesSample.LOOP_MODE_LOOP_THEN_END;
+                final int loopStart = isLooped ? sample.getLoopStart () : -1;
+                final int loopEnd = isLooped ? loopStart + sample.getLoopLength () : -1;
+                final Map<Long, String []> wavesByLoop = writtenWaves.computeIfAbsent (sampleData.get (), _ -> new HashMap<> ());
+                final Long loopKey = Long.valueOf ((long) loopStart << 32 | loopEnd & 0xFFFFFFFFL);
+                String [] waveNames = wavesByLoop.get (loopKey);
                 if (waveNames == null)
                 {
-                    final boolean isLooped = sample.getLoopMode () == ASeriesSample.LOOP_MODE_LOOP || sample.getLoopMode () == ASeriesSample.LOOP_MODE_LOOP_THEN_END;
-                    final int loopStart = isLooped ? sample.getLoopStart () : -1;
-                    final int loopEnd = sample.getLoopStart () + sample.getLoopLength ();
                     final String base = createUniqueName (zone.getName (), WAVE_BASE_LENGTH, usedWaveNames);
                     waveNames = new String [numChannels];
                     for (int channel = 0; channel < numChannels; channel++)
@@ -214,7 +220,7 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
                         final ASeriesWave wave = new ASeriesWave (waveNames[channel], sampleRate, audio);
                         volume.addFile (ASeriesFile.KIND_WAVE, waveNames[channel], wave.write (sample, channel == 1));
                     }
-                    writtenWaves.put (sampleData.get (), waveNames);
+                    wavesByLoop.put (loopKey, waveNames);
                 }
                 sample.setWaveNames (waveNames[0], waveNames.length > 1 ? waveNames[1] : null);
                 sample.setUsed ();

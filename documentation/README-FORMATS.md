@@ -1345,7 +1345,7 @@ The envelopes of the sampler have bipolar levels, those of the converted envelop
 
 Each multi-sample becomes a volume, named like the multi-sample, with one program (001) which plays one sample for each zone. A library becomes one volume with a program for each multi-sample; since a volume holds up to 128 programs, larger libraries are split into several volumes. Program names have up to 8, volume and sample names up to 16 characters.
 
-The samples are written with 16 bit and their own sample rate, sample rates above 48kHz are reduced to 48kHz. Stereo zones become stereo samples with a left and a right wave. Like the sampler does, the 8 frames which follow the end of a loop are filled with the continuation of the loop and 4 frames are added at the end of each wave, which the sampler does not play.
+The samples are written with 16 bit and their own sample rate, sample rates above 48kHz are reduced to 48kHz. Stereo zones become stereo samples with a left and a right wave. Zones which play the same audio with the same loop share their waves, also between the programs of a volume. Like the sampler does, the 8 frames which follow the end of a loop are filled with the continuation of the loop and 4 frames are added at the end of each wave, which the sampler does not play.
 
 #### Destination Options
 
