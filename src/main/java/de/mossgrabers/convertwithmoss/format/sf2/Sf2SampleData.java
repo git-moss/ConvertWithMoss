@@ -17,7 +17,8 @@ import de.mossgrabers.convertwithmoss.file.wav.WaveFile;
 
 
 /**
- * Data for a Sf2 sample.
+ * Data for a Sf2 sample. All samples in a SoundFont are mono. The data has 2 channels only if a
+ * right side sample is set.
  *
  * @author Jürgen Moßgraber
  */
@@ -65,6 +66,12 @@ public class Sf2SampleData extends AbstractSampleData
     @Override
     public void writeSample (final OutputStream outputStream) throws IOException
     {
+        if (this.isMono ())
+        {
+            this.writeMonoSample (outputStream);
+            return;
+        }
+
         final byte [] leftSampleData = this.sample.getSampleData ();
         final byte [] leftSample24Data = this.sample.getSample24Data ();
 
@@ -130,6 +137,53 @@ public class Sf2SampleData extends AbstractSampleData
         dataChunk.setData (data);
 
         wavFile.write (outputStream);
+    }
+
+
+    /**
+     * Write the left sample as a mono WAV file.
+     *
+     * @param outputStream Where to write the data
+     * @throws IOException Could not write the data
+     */
+    private void writeMonoSample (final OutputStream outputStream) throws IOException
+    {
+        final byte [] sampleData = this.sample.getSampleData ();
+        final byte [] sample24Data = this.sample.getSample24Data ();
+
+        final IAudioMetadata am = this.getAudioMetadata ();
+        final int bitsPerSample = am.getBitResolution ();
+        final WaveFile wavFile = new WaveFile (1, am.getSampleRate (), bitsPerSample, (int) this.lengthInSamples);
+        final DataChunk dataChunk = wavFile.getDataChunk ();
+        final byte [] data = dataChunk.getData ();
+
+        final int start = (int) this.sample.getStart ();
+        final int numFrames = (int) Math.min (this.lengthInSamples, sampleData.length / 2 - start);
+        if (bitsPerSample == 24)
+            for (int i = 0; i < numFrames; i++)
+            {
+                final int offset = 2 * (start + i);
+                data[3 * i] = sample24Data[start + i];
+                data[3 * i + 1] = sampleData[offset];
+                data[3 * i + 2] = sampleData[offset + 1];
+            }
+        else if (numFrames > 0)
+            System.arraycopy (sampleData, 2 * start, data, 0, 2 * numFrames);
+
+        dataChunk.setData (data);
+
+        wavFile.write (outputStream);
+    }
+
+
+    /**
+     * Check if there is no separate right side sample.
+     *
+     * @return True if the data has only 1 channel
+     */
+    private boolean isMono ()
+    {
+        return this.rightSample == this.sample;
     }
 
 
@@ -213,6 +267,6 @@ public class Sf2SampleData extends AbstractSampleData
     protected void createAudioMetadata () throws IOException
     {
         if (this.audioMetadata == null)
-            this.audioMetadata = new DefaultAudioMetadata (2, (int) this.sample.getSampleRate (), this.is24 ? 24 : 16, (int) this.lengthInSamples);
+            this.audioMetadata = new DefaultAudioMetadata (this.isMono () ? 1 : 2, (int) this.sample.getSampleRate (), this.is24 ? 24 : 16, (int) this.lengthInSamples);
     }
 }

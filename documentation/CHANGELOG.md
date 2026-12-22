@@ -27,6 +27,11 @@
   * Fixed: The velocity sensitivity of the filter cutoff was read from the velocity sensitivity of the TVF envelope depth, e.g. the cutoff of a partial with 'TVF Velo Sens' 50 did not change with the velocity.
   * Fixed: The envelope times were read only half as long as on the hardware, e.g. a release of 4 seconds was read as 2 seconds.
   * Fixed: The modulation wheel depth of the pitch LFO was read far too strong, e.g. the usual depth of 30 (shown as +10 on the SP-700) became a vibrato of more than 8 semitones instead of about half a semitone.
+* SoundFont 1/2
+  * Fixed: Mono samples were converted to stereo samples with 2 identical channels, which doubled their size (e.g. in the memory of a hardware sampler). They are now kept as mono samples.
+  * Improved: Zones which play the same sample share its audio, so that destination formats which support it store the audio only once, e.g. the 17 samples of a piano with 1056 zones.
+* GigaStudio/GigaSampler
+  * Fixed: Mono samples which share keys with stereo samples are written as stereo samples since GigaStudio does not support mixing them.
 
 ## 22.0.0
 
