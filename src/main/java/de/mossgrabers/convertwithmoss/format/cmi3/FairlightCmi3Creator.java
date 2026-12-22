@@ -213,8 +213,21 @@ public class FairlightCmi3Creator extends AbstractCreator<FairlightCmi3CreatorUI
                 }
                 else
                 {
-                    preparedZone.id = subVoices.size () + 1;
-                    subVoices.add (preparedZone);
+					int dupSV = 0;
+                    for (final PreparedZone preparedZoneComp: subVoices)
+					{
+						if (preparedZoneComp.name == preparedZone.name)
+						{
+							dupSV++;
+							preparedZone.id = preparedZoneComp.id;
+							break;
+						}
+					}
+                    if (dupSV == 0)
+					{
+					    preparedZone.id = subVoices.size () + 1;
+                        subVoices.add (preparedZone);
+					}
                 }
             if (preparedZone.id > 0)
                 mapping[key] = (byte) preparedZone.id;
