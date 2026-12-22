@@ -29,7 +29,7 @@
   * Fixed: The modulation wheel depth of the pitch LFO was read far too strong, e.g. the usual depth of 30 (shown as +10 on the SP-700) became a vibrato of more than 8 semitones instead of about half a semitone.
 * SoundFont 1/2
   * Fixed: Mono samples were converted to stereo samples with 2 identical channels, which doubled their size (e.g. in the memory of a hardware sampler). They are now kept as mono samples.
-  * Improved: Zones which play the same sample share its audio, so that destination formats which support it store the audio only once, e.g. the 17 samples of a piano with 1056 zones.
+  * Improved: Zones which play the same sample share its audio, so that destination formats which support it store the audio only once, e.g. the 17 samples of a piano with 1056 zones. This also applies if the samples are processed (e.g. trimmed, normalized or reduced in bit depth), with all source formats.
   * Fixed: Samples in written SoundFont 2 files could start too early. Each sample with an odd length moved the start of all following samples by 1 more frame, e.g. by up to 576 frames in a file with 2112 samples, and the 2 channels of a stereo sample against each other.
   * Fixed: The filter cutoff in written SoundFont 2 files was limited to 1500Hz-13.5kHz, e.g. a cutoff of 115Hz was written as 1500Hz, which sounded far too bright. The full range of the format (about 20Hz to 20kHz) is now used.
 * GigaStudio/GigaSampler
