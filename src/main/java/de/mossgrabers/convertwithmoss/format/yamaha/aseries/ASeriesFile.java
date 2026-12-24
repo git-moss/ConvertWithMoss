@@ -52,9 +52,7 @@ public final class ASeriesFile
      */
     public static String getKind (final byte [] data)
     {
-        if (data == null || data.length < 0x42)
-            return null;
-        if (!TAG.equals (new String (data, 0, 12, StandardCharsets.US_ASCII)))
+        if (data == null || data.length < 0x42 || !TAG.equals (new String (data, 0, 12, StandardCharsets.US_ASCII)))
             return null;
         return new String (data, 12, 4, StandardCharsets.US_ASCII);
     }

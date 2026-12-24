@@ -6,18 +6,20 @@ package de.mossgrabers.convertwithmoss.format.yamaha.aseries;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 
 /**
- * Distributes programs to volumes with up to 128 programs. The samples and waves get names which are
- * unique in their volume and identical waves are only stored once for all programs of a volume. If
- * the volumes are written to a disk, only as many programs are added as fit on it.
+ * Distributes programs to volumes with up to 128 programs. The samples and waves get names which
+ * are unique in their volume and identical waves are only stored once for all programs of a volume.
+ * If the volumes are written to a disk, only as many programs are added as fit on it.
  *
  * @author Jürgen Moßgraber
  */
@@ -53,7 +55,34 @@ public class ASeriesLibrary
      */
     public record Zone (String name, ASeriesSample sample, AudioKey audioKey, byte [] pcm)
     {
-        // Intentionally empty
+        /** {@inheritDoc} */
+        @Override
+        public boolean equals (final Object obj)
+        {
+            if (this == obj)
+                return true;
+            if (obj == null || this.getClass () != obj.getClass ())
+                return false;
+            final Zone other = (Zone) obj;
+            return Objects.equals (this.name, other.name) && Objects.equals (this.sample, other.sample) && Objects.equals (this.audioKey, other.audioKey) && Arrays.equals (this.pcm, other.pcm);
+        }
+
+
+        /** {@inheritDoc} */
+        @Override
+        public int hashCode ()
+        {
+            final int result = Objects.hash (this.name, this.sample, this.audioKey);
+            return 31 * result + Arrays.hashCode (this.pcm);
+        }
+
+
+        /** {@inheritDoc} */
+        @Override
+        public String toString ()
+        {
+            return "Zone [name=" + this.name + ", sample=" + this.sample + ", audioKey=" + this.audioKey + ", pcm=" + Arrays.toString (this.pcm) + "]";
+        }
     }
 
 
@@ -142,6 +171,9 @@ public class ASeriesLibrary
     }
 
 
+    /**
+     * Add a new, empty volume, to which the next programs are added.
+     */
     private void addVolume ()
     {
         this.numVolumes++;
@@ -190,6 +222,13 @@ public class ASeriesLibrary
     }
 
 
+    /**
+     * Create the wave files of a zone, one for each channel.
+     *
+     * @param files Where to add the files
+     * @param zone The zone
+     * @return The names of the waves, the left (or mono) one first
+     */
     private String [] createWaves (final ASeriesVolume files, final Zone zone)
     {
         final String baseName = createUniqueName (zone.name, WAVE_BASE_LENGTH, this.waveNames);
@@ -266,6 +305,13 @@ public class ASeriesLibrary
     }
 
 
+    /**
+     * Pad a text with spaces at the end.
+     *
+     * @param text The text
+     * @param length The minimum length of the result
+     * @return The padded text
+     */
     private static String padRight (final String text, final int length)
     {
         final StringBuilder sb = new StringBuilder (text);

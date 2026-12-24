@@ -13,12 +13,14 @@ import java.io.RandomAccessFile;
 import java.nio.channels.Channels;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 import de.mossgrabers.convertwithmoss.core.IMultisampleSource;
 import de.mossgrabers.convertwithmoss.core.INotifier;
 import de.mossgrabers.convertwithmoss.core.model.IMetadata;
 import de.mossgrabers.convertwithmoss.core.settings.IMetadataConfig;
+import de.mossgrabers.convertwithmoss.format.TagDetector;
 import de.mossgrabers.convertwithmoss.format.ni.maschine.IMaschineFormat;
 import de.mossgrabers.convertwithmoss.format.ni.nicontainer.NIContainerChunkType;
 import de.mossgrabers.convertwithmoss.format.ni.nicontainer.NIContainerDataChunk;
@@ -32,12 +34,14 @@ import de.mossgrabers.tools.ui.Functions;
 
 
 /**
- * Can handle MXSND files in Maschine 2+ format.
+ * Can handle MXSND and MXGRP (read only) files in Maschine 2+ format.
  *
  * @author Jürgen Moßgraber
  */
 public class Maschine2Format implements IMaschineFormat
 {
+    private static final String  GROUP_FILE_ENDING = ".mxgrp";
+
     private static final byte [] MASCHINE_TEMPLATE_V2;
     private static final byte [] MASCHINE_TEMPLATE_V3;
 
@@ -96,7 +100,15 @@ public class Maschine2Format implements IMaschineFormat
                 if (presetChunk.isPresent () && presetChunk.get ().getData () instanceof final PresetChunkData presetChunkData)
                 {
                     final MaschinePresetAccessor programAccessor = new MaschinePresetAccessor (this.notifier);
-                    final Optional<IMultisampleSource> result = programAccessor.readMaschinePreset (sourceFolder, sourceFile, presetChunkData.getPresetData ());
+                    final Optional<IMultisampleSource> result;
+                    if (sourceFile.getName ().toLowerCase (Locale.US).endsWith (GROUP_FILE_ENDING))
+                    {
+                        result = programAccessor.readMaschineGroup (sourceFolder, sourceFile, presetChunkData.getPresetData ());
+                        if (result.isPresent ())
+                            readGroupMetadata (niContainerItem, result.get ().getMetadata ());
+                    }
+                    else
+                        result = programAccessor.readMaschinePreset (sourceFolder, sourceFile, presetChunkData.getPresetData ());
                     return result.isPresent () ? Collections.singletonList (result.get ()) : Collections.emptyList ();
                 }
             }
@@ -139,5 +151,29 @@ public class Maschine2Format implements IMaschineFormat
         }
 
         niContainerItem.write (out);
+    }
+
+
+    /**
+     * Fills the metadata of a group from the sound info chunk of the container.
+     *
+     * @param niContainerItem The container from which to read the sound info
+     * @param metadata Where to store the metadata
+     */
+    private static void readGroupMetadata (final NIContainerItem niContainerItem, final IMetadata metadata)
+    {
+        metadata.setCategory (TagDetector.CATEGORY_DRUM);
+
+        final Optional<NIContainerDataChunk> soundInfoChunk = niContainerItem.find (NIContainerChunkType.SOUNDINFO_ITEM);
+        if (soundInfoChunk.isEmpty () || !(soundInfoChunk.get ().getData () instanceof final SoundinfoChunkData soundInfoChunkData))
+            return;
+
+        final String author = soundInfoChunkData.getAuthor ();
+        if (author != null && !author.isBlank ())
+            metadata.setCreator (author);
+        final String description = soundInfoChunkData.getDescription ();
+        if (description != null && !description.isBlank ())
+            metadata.setDescription (description);
+        metadata.setKeywords (TagDetector.detectKeywords (soundInfoChunkData.getAttributes ()));
     }
 }

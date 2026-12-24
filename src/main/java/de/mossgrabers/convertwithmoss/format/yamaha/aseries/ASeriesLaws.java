@@ -28,9 +28,10 @@ package de.mossgrabers.convertwithmoss.format.yamaha.aseries;
  * setting is the width of the band pass and the band rejection filter: a band pass gets wider, a
  * band rejection narrower with higher values.</li>
  * <li>LFO: the speeds 0-63 run at 0.0844 Hz per step, 64-127 at 0.675 Hz per step above 64. The
- * delay is about 5.15 x 2^((delay - 127) / 18) seconds, followed by a fade-in of the same length (at
- * most 2.4 seconds). A pitch depth step is 4.72 cent (up and down), an amplitude depth step lowers
- * the level by up to 0.734dB, a cutoff depth step lowers the cutoff by up to 0.57 steps.</li>
+ * delay is about 5.15 x 2^((delay - 127) / 18) seconds, followed by a fade-in of the same length
+ * (at most 2.4 seconds). A pitch depth step is 4.72 cent (up and down), an amplitude depth step
+ * lowers the level by up to 0.734dB, a cutoff depth step lowers the cutoff by up to 0.57
+ * steps.</li>
  * </ul>
  *
  * @author Jürgen Moßgraber
@@ -211,7 +212,7 @@ public final class ASeriesLaws
      */
     public static int amplitudeToLevel (final double amplitude)
     {
-        return (int) Math.clamp (Math.round (Math.sqrt (Math.clamp (amplitude, 0, 1)) * 127.0), 0, 127);
+        return Math.clamp (Math.round (Math.sqrt (Math.clamp (amplitude, 0, 1)) * 127.0), 0, 127);
     }
 
 
@@ -237,7 +238,7 @@ public final class ASeriesLaws
      */
     public static int dbToLevel (final double dB)
     {
-        return (int) Math.clamp (Math.round (127.0 * Math.pow (10, Math.min (dB, 0) / 40.0)), 0, 127);
+        return Math.clamp (Math.round (127.0 * Math.pow (10, Math.min (dB, 0) / 40.0)), 0, 127);
     }
 
 
@@ -347,6 +348,12 @@ public final class ASeriesLaws
     }
 
 
+    /**
+     * Get the table with the frequencies of a filter type at every 8th cutoff.
+     *
+     * @param filterType The filter type, one of the ASeriesSample.FILTER_* constants
+     * @return The frequencies in Hertz
+     */
     private static double [] getFrequencies (final int filterType)
     {
         return switch (filterType)
@@ -387,7 +394,7 @@ public final class ASeriesLaws
     public static int resonanceToSetting (final int filterType, final double resonance)
     {
         final int [] steps = RESONANCE_STEPS[filterType - 1];
-        return (int) Math.clamp (Math.round (steps[0] + steps[1] * resonance), 0, MAX_RESONANCE);
+        return Math.clamp (Math.round (steps[0] + steps[1] * resonance), 0, MAX_RESONANCE);
     }
 
 
@@ -426,8 +433,8 @@ public final class ASeriesLaws
     public static int lfoRateToSpeed (final double rate)
     {
         if (rate < 63.5 * LFO_SLOW_STEP)
-            return (int) Math.clamp (Math.round (rate / LFO_SLOW_STEP), 1, 63);
-        return (int) Math.clamp (64 + Math.round (rate / LFO_FAST_STEP), 72, 127);
+            return Math.clamp (Math.round (rate / LFO_SLOW_STEP), 1, 63);
+        return Math.clamp (64 + Math.round (rate / LFO_FAST_STEP), 72, 127);
     }
 
 
@@ -465,7 +472,7 @@ public final class ASeriesLaws
     {
         if (seconds <= 0.01)
             return 0;
-        return (int) Math.clamp (Math.round (127 + 18 * Math.log (seconds / LFO_DELAY_AT_127) / Math.log (2)), 1, 127);
+        return Math.clamp (Math.round (127 + 18 * Math.log (seconds / LFO_DELAY_AT_127) / Math.log (2)), 1, 127);
     }
 
 
@@ -493,14 +500,27 @@ public final class ASeriesLaws
     }
 
 
+    /**
+     * Convert a time to the rate of an envelope. Every 8 steps of the rate halve the time.
+     *
+     * @param seconds The time in seconds
+     * @param timeAt0 The time in seconds at the rate 0
+     * @return The rate 0..127
+     */
     private static int timeToRate (final double seconds, final double timeAt0)
     {
         if (seconds <= 0)
             return 127;
-        return (int) Math.clamp (Math.round (-8.0 * Math.log (seconds / timeAt0) / Math.log (2)), 0, 127);
+        return Math.clamp (Math.round (-8.0 * Math.log (seconds / timeAt0) / Math.log (2)), 0, 127);
     }
 
 
+    /**
+     * Get the drop of the level from the maximum to the sustain level.
+     *
+     * @param sustainLevel The sustain level as an amplitude (0..1)
+     * @return The drop in dB (positive), at most 60dB
+     */
     private static double getDrop (final double sustainLevel)
     {
         if (sustainLevel <= 0.001)

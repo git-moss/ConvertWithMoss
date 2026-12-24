@@ -1148,8 +1148,8 @@ public class MPCModernDetector extends AbstractDetector<MPCKeygroupDetectorUI>
      * Read the entries of a sample list.
      *
      * @param samplesNode The sample list node
-     * @param sampleInfos Where to add the sample information, added by the path and the name of
-     *            the sample
+     * @param sampleInfos Where to add the sample information, added by the path and the name of the
+     *            sample
      */
     private static void readSampleInfos (final JsonNode samplesNode, final Map<String, SampleInfo> sampleInfos)
     {

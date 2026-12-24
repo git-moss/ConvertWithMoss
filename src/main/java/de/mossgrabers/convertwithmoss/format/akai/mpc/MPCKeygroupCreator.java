@@ -237,8 +237,8 @@ public class MPCKeygroupCreator extends AbstractWavCreator<MPCKeygroupCreatorUI>
 
     /**
      * Write a MPC 3 JSON file (track or project): a GZIP compressed text with 5 header lines
-     * followed by the JSON document. The compressed data is flushed after the header and at the end,
-     * as in the files written by the MPC. Without it MPC 3.11 fails to open some of the files,
+     * followed by the JSON document. The compressed data is flushed after the header and at the
+     * end, as in the files written by the MPC. Without it MPC 3.11 fails to open some of the files,
      * depending on how their data happens to be compressed.
      *
      * @param file The file to write

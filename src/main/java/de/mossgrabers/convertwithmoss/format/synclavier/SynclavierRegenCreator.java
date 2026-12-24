@@ -73,6 +73,8 @@ public class SynclavierRegenCreator extends AbstractCreator<EmptySettingsUI>
     private static final int                 LAYER_FACTOR           = 1024;
     /** The value of the layer source which selects the layer randomly. */
     private static final int                 LAYER_SOURCE_RANDOM    = 2;
+    /** The highest tuning of a patch list entry in semitones, up and down. */
+    private static final double              MAX_ENTRY_TUNING       = 1.25;
     /** The pitch bend range of a timbre in semitones, if it is not stored. */
     private static final int                 DEFAULT_BEND_RANGE     = 2;
     /** The highest pitch bend range of the timbre, larger ones are set on the modulation slot. */
@@ -210,11 +212,20 @@ public class SynclavierRegenCreator extends AbstractCreator<EmptySettingsUI>
             // keyboard map each in its patch list
             final List<IGroup> groups = source.getNonEmptyGroups (false);
             List<SynclavierRegenPartial> partials = SynclavierRegenPartial.create (groups);
+            final int missingAlternatives = SynclavierRegenPartial.countMissingAlternatives (groups, partials);
+            if (missingAlternatives > 0)
+                this.notifier.log ("IDS_SYNCLAVIER_ALTERNATIVES_CAP", source.getName (), Integer.toString (missingAlternatives));
             if (partials.size () > SynclavierRegenPartial.MAX_PARTIALS)
             {
                 this.notifier.logError ("IDS_SYNCLAVIER_PARTIAL_CAP", source.getName (), Integer.toString (partials.size ()));
                 partials = partials.subList (0, SynclavierRegenPartial.MAX_PARTIALS);
             }
+            for (final SynclavierRegenPartial regenPartial: partials)
+                if (regenPartial.isRandom () && regenPartial.hasDifferentSettings ())
+                {
+                    this.notifier.log ("IDS_SYNCLAVIER_ALTERNATIVES_SETTINGS", source.getName ());
+                    break;
+                }
             appendFilter (timbre, source, groups);
             appendBendRange (timbre, groups);
             // A partial which does not play at all velocities is limited by its window on the
@@ -408,8 +419,8 @@ public class SynclavierRegenCreator extends AbstractCreator<EmptySettingsUI>
 
 
     /**
-     * Appends the patch list of a partial: the source which selects the layer, the velocity range of
-     * each layer and the entries of each layer.
+     * Appends the patch list of a partial: the source which selects the layer, the velocity range
+     * of each layer and the entries of each layer.
      *
      * @param timbre The timbre text to append to
      * @param partial The partial index
@@ -451,7 +462,8 @@ public class SynclavierRegenCreator extends AbstractCreator<EmptySettingsUI>
 
     /**
      * Appends the pitch bend range of the timbre, if it is not the default of 2 semitones. There is
-     * only one range for all zones and both directions, the bend up range of the first zone is used.
+     * only one range for all zones and both directions, the bend up range of the first zone is
+     * used.
      *
      * @param timbre The timbre text to append to
      * @param groups The groups of the source
@@ -598,8 +610,9 @@ public class SynclavierRegenCreator extends AbstractCreator<EmptySettingsUI>
     /**
      * Computes the shared per-partial transpose (whole semitones) from the average tuning of the
      * partial's zones. Only used when the tuning exceeds what the per-zone patch entry tuning field
-     * can hold (+-125 cents); the per-zone fine remainder stays in the entry. Clamped to the Regen
-     * range of -24..+24 semitones. 0 for the common case of a fine tuning.
+     * can hold (+-125 cents); the per-zone fine remainder stays in the entry (see patchEntry for
+     * zones which are too far away from the average). Clamped to the Regen range of -24..+24
+     * semitones. 0 for the common case of a fine tuning.
      *
      * @param zones The zones of the partial
      * @return The per-partial transpose in semitones
@@ -612,7 +625,7 @@ public class SynclavierRegenCreator extends AbstractCreator<EmptySettingsUI>
         for (final ISampleZone zone: zones)
             sum += zone.getTuning ();
         final double average = sum / zones.size ();
-        if (Math.abs (average) <= 1.25)
+        if (Math.abs (average) <= MAX_ENTRY_TUNING)
             return 0;
         return Math.clamp ((int) Math.round (average), -24, 24);
     }
@@ -654,7 +667,17 @@ public class SynclavierRegenCreator extends AbstractCreator<EmptySettingsUI>
         // own
         // per-partial lines (SynclavierPTPIVolume / SynclavierPTPITran)
         final double volumeFraction = Math.clamp ((zone.getGain () - partialVolume + 12.0) / 36.0, 0, 1);
-        final double tuneFraction = Math.clamp (((zone.getTuning () - partialTranspose) * 100.0 + 125.0) / 250.0, 0, 1);
+        double tuning = zone.getTuning () - partialTranspose;
+        int keyRoot = zone.getKeyRoot ();
+        // The zones of a partial may have very different tunings. Whole semitones which exceed the
+        // tuning field are moved to the root key: a lower root key plays the sample higher
+        if (Math.abs (tuning) > MAX_ENTRY_TUNING)
+        {
+            final int movedKeyRoot = Math.clamp (keyRoot - Math.round (tuning), 0, 127);
+            tuning += movedKeyRoot - keyRoot;
+            keyRoot = movedKeyRoot;
+        }
+        final double tuneFraction = Math.clamp ((tuning * 100.0 + 125.0) / 250.0, 0, 1);
 
         final double startFraction = frames <= 0 ? 0 : Math.clamp (zone.getStart () / (double) frames, 0, 1);
         double endFraction = frames <= 0 || zone.getStop () <= 0 ? 1 : Math.clamp (zone.getStop () / (double) frames, 0, 1);
@@ -680,7 +703,7 @@ public class SynclavierRegenCreator extends AbstractCreator<EmptySettingsUI>
 
         final StringBuilder sb = new StringBuilder ("SynclavierPTPatchListEntry ");
         sb.append (partial).append (' ').append (entry).append (' ');
-        sb.append (partialEntry.keyLow ()).append (' ').append (partialEntry.keyHigh ()).append (' ').append (zone.getKeyRoot ()).append (' ');
+        sb.append (partialEntry.keyLow ()).append (' ').append (partialEntry.keyHigh ()).append (' ').append (keyRoot).append (' ');
         sb.append (fraction (volumeFraction)).append (' ').append (fraction (tuneFraction)).append (' ');
         sb.append (fraction (startFraction)).append (' ').append (fraction (endFraction)).append (' ');
         sb.append (fraction (loopStartFraction)).append (' ').append (fraction (loopEndFraction)).append (' ');

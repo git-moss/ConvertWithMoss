@@ -92,6 +92,7 @@ import javafx.util.Duration;
 public class MainFrame extends AbstractFrame implements INotifier
 {
     private static final int       MAXIMUM_NUMBER_OF_LOG_ENTRIES       = 100000;
+    private static final double    PANE_WIDTH                          = 500;
 
     private static final String    ENABLE_DARK_MODE                    = "EnableDarkMode";
     private static final String    ANALYSIS_DETAILS                    = "AnalysisDetails";
@@ -323,6 +324,10 @@ public class MainFrame extends AbstractFrame implements INotifier
         grid.getChildren ().addAll (sourcePane, destinationPane);
         HBox.setHgrow (sourcePane, Priority.ALWAYS);
         HBox.setHgrow (destinationPane, Priority.ALWAYS);
+        // The preferred width of a combo box is never smaller than its current width. If the panes
+        // were sized by their content, each click on a combo box would therefore widen its pane
+        sourcePane.setPrefWidth (PANE_WIDTH);
+        destinationPane.setPrefWidth (PANE_WIDTH);
 
         final BorderPane buttonColumn = new BorderPane ();
         final Pane upperButtonPane = upperButtonPanel.getPane ();
@@ -1622,7 +1627,7 @@ public class MainFrame extends AbstractFrame implements INotifier
             this.formatPane.setLeft (sidebar);
             this.formatPane.setCenter (this.contentArea);
             this.formatPane.getStyleClass ().add ("paddingLeftBottomRight");
-            this.formatPane.setMinWidth (500);
+            this.formatPane.setMinWidth (PANE_WIDTH);
         }
 
 

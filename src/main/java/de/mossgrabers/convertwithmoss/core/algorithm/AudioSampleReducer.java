@@ -65,9 +65,9 @@ public class AudioSampleReducer
      * @param reduceFrequency Maximum sample rate to reduce to, negative to ignore
      * @param alwaysResample If true, do up-sample as well
      * @param enableNormalize True to normalize all samples (across all samples)
-     * @param sharedSampleData The already created sample data by the hash of its content. Zones with
-     *            identical audio get the same sample data object, also across several calls, which
-     *            allows the creators to store the audio only once
+     * @param sharedSampleData The already created sample data by the hash of its content. Zones
+     *            with identical audio get the same sample data object, also across several calls,
+     *            which allows the creators to store the audio only once
      * @throws IOException Could not read a sample
      * @throws UnsupportedAudioFileException Can't happen since only WAV files are supported
      */
@@ -121,8 +121,8 @@ public class AudioSampleReducer
 
 
     /**
-     * Get the sample data object for the given WAV data. Returns the already created one if there is
-     * one with identical content which is still in use.
+     * Get the sample data object for the given WAV data. Returns the already created one if there
+     * is one with identical content which is still in use.
      *
      * @param wavData The WAV data
      * @param sharedSampleData The already created sample data by the hash of its content

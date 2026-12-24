@@ -289,10 +289,15 @@ the exact referenced name (plain user samples), then `<base>.sflc`, `<base>.flac
   * velocity ranges without fades which have the same envelope and panning become the layers of one partial. A
     zone which covers the ranges of several layers is repeated in each of them;
   * round-robin and random zones become the layers of a partial with the random source (there is no sequential
-    order on the Regen). Keys with fewer alternatives repeat them, since all layers have the same probability;
+    order on the Regen). Keys with fewer alternatives repeat them, since all layers have the same probability.
+    The alternatives share the envelope and panning of the partial. The left and right zones of split stereo
+    samples get their own partials, which select their layers independently of each other;
   * zones which play at the same time and velocity ranges with fades get their own partials with an `XF*` window;
   * if more than 12 partials are necessary, groups which do not overlap are packed together and finally the fades
-    are replaced by hard switches. What still exceeds 12 partials is dropped with a message;
+    are replaced by hard switches. If this is still not enough, only the first alternative of some of the
+    round-robin and random zones is used, which allows to write their velocity ranges as layers. What still
+    exceeds 12 partials is dropped with a message;
+  * whole semitones of a tuning which exceed the +-125 cents of a patch entry are stored in its root key;
 * `#tags` in the comment ↔ category and keywords: on reading, the first tag becomes the category and
   the remaining tags the keywords; on writing, the category is emitted first as the Regen category tag
   (mapped to the canonical category list of the Regen manual §3.2, e.g. `Bass` → `#bass`,

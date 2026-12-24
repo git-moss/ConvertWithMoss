@@ -39,8 +39,8 @@ import de.mossgrabers.convertwithmoss.file.wav.WaveFile;
  * Creates programs for the Yamaha A4000/A5000 samplers (the A3000 loads them as well, with the
  * restrictions of its firmware). Each multi-sample becomes a volume with one program and a sample
  * for each zone, a library becomes one volume with a program for each multi-sample (up to 128 per
- * volume). The volumes are written into a hard disk image (*.hds), which the A4000/A5000 mounts as a
- * SCSI disk, or as folders (PROG, SBNK, SMPL, ...) which a disk emulator or an emulator of the
+ * volume). The volumes are written into a hard disk image (*.hds), which the A4000/A5000 mounts as
+ * a SCSI disk, or as folders (PROG, SBNK, SMPL, ...) which a disk emulator or an emulator of the
  * sampler turns into a disk. A library which does not fit on one disk is written to several images.
  *
  * @author Jürgen Moßgraber
@@ -228,6 +228,13 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
     }
 
 
+    /**
+     * Create a fingerprint of audio data, which is used to find zones that play the same audio.
+     *
+     * @param data The audio data
+     * @return The SHA-256 hash as a hex string
+     * @throws IOException The hash algorithm is not available
+     */
     private static String createFingerprint (final byte [] data) throws IOException
     {
         try
@@ -318,8 +325,8 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
         final int filterGain = ASeriesLaws.dbToFilterGain (gain);
         sample.setFilterGain (filterGain);
         sample.setLevel (ASeriesLaws.dbToLevel (gain - ASeriesLaws.filterGainToDb (filterGain)));
-        sample.setPan ((int) Math.clamp (Math.round (zone.getPanning () * 63.0), -63, 63));
-        sample.setVelocitySensitivity ((int) Math.clamp (Math.round (zone.getAmplitudeVelocityModulator ().getDepth () * 127.0), -127, 127));
+        sample.setPan (Math.clamp (Math.round (zone.getPanning () * 63.0), -63, 63));
+        sample.setVelocitySensitivity (Math.clamp (Math.round (zone.getAmplitudeVelocityModulator ().getDepth () * 127.0), -127, 127));
         sample.setAlternateGroup (Math.clamp (zone.getExclusiveGroup (), 0, 16));
 
         final IEnvelope envelope = zone.getAmplitudeEnvelopeModulator ().getSource ();
@@ -345,8 +352,8 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
 
 
     /**
-     * Test if a filter is always open, also if its cutoff is modulated: a low pass or band rejection
-     * above or a high pass below the range of the cutoff of the device.
+     * Test if a filter is always open, also if its cutoff is modulated: a low pass or band
+     * rejection above or a high pass below the range of the cutoff of the device.
      *
      * @param filter The filter
      * @return True if the filter is open
@@ -388,7 +395,7 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
         final IEnvelopeModulator modulator = filter.getCutoffEnvelopeModulator ();
         final double cents = modulator.getDepth () * IEnvelope.MAX_ENVELOPE_DEPTH;
         final int [] values = createEnvelope (modulator.getSource (), level -> ASeriesLaws.frequencyToCutoff (type, frequency * ASeriesLaws.centsToFactor (level * cents)) - cutoff, ASeriesLaws.FILTER_ENVELOPE_TIME);
-        if (values != null)
+        if (values.length > 0)
             sample.setFilterEnvelope (values);
     }
 
@@ -405,12 +412,12 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
         final double cents = modulator.getDepth () * IEnvelope.MAX_ENVELOPE_DEPTH;
         if (Math.abs (cents) < 1)
             return;
-        final int range = (int) Math.clamp ((long) Math.ceil (Math.abs (cents) / 100.0), 1, 63);
+        final int range = Math.clamp ((long) Math.ceil (Math.abs (cents) / 100.0), 1, 63);
         final double levels = Math.clamp (cents / (range * 100.0), -1, 1) * 127.0;
         // The pitch moves with a constant speed: the time of a move over 127 levels is that of a
         // range of 12 semi-tones scaled to the range
         final int [] values = createEnvelope (modulator.getSource (), level -> (int) Math.round (level * levels), ASeriesLaws.PITCH_ENVELOPE_TIME * range / 12.0);
-        if (values == null)
+        if (values.length == 0)
             return;
         sample.setPitchEnvelopeRange (range);
         sample.setPitchEnvelope (values);
@@ -424,18 +431,18 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
      * @param toDeviceLevel Converts a level (0..1) of the envelope to the level of the device
      * @param timeAt0 The time of a move over 127 levels at rate 0
      * @return The attack, decay and release rate, the initial, attack, sustain and release level;
-     *         null if the envelope has no effect
+     *         an empty array if the envelope has no effect
      */
     private static int [] createEnvelope (final IEnvelope envelope, final DoubleToIntFunction toDeviceLevel, final double timeAt0)
     {
         if (!envelope.isSet ())
-            return null;
+            return new int [0];
         final int initial = toLevel (envelope.getStartLevel (), 0, toDeviceLevel);
         final int attack = toLevel (envelope.getHoldLevel (), 1, toDeviceLevel);
         final int sustain = toLevel (envelope.getSustainLevel (), 1, toDeviceLevel);
         final int release = toLevel (envelope.getEndLevel (), 0, toDeviceLevel);
         if (initial == 0 && attack == 0 && sustain == 0 && release == 0)
-            return null;
+            return new int [0];
         final double attackTime = Math.max (0, envelope.getAttackTime ()) + Math.max (0, envelope.getDelayTime ());
         final double decayTime = Math.max (0, envelope.getHoldTime ()) + Math.max (0, envelope.getDecayTime ());
         final double releaseTime = Math.max (0, envelope.getReleaseTime ());
@@ -468,6 +475,14 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
     }
 
 
+    /**
+     * Convert a level of an envelope to the level of the device.
+     *
+     * @param level The level (0..1), negative if it is not set
+     * @param defaultLevel The level to use if it is not set
+     * @param toDeviceLevel Converts a level (0..1) of the envelope to the level of the device
+     * @return The level of the device, limited to -127..127
+     */
     private static int toLevel (final double level, final double defaultLevel, final DoubleToIntFunction toDeviceLevel)
     {
         return Math.clamp (toDeviceLevel.applyAsInt (level < 0 ? defaultLevel : Math.min (level, 1)), -127, 127);
@@ -492,16 +507,16 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
         final double pitchCents = pitchModulator.getDepth () * IEnvelope.MAX_ENVELOPE_DEPTH;
         final double amplitudeDb = amplitudeModulator.getDepth () * ILfoModulator.MAX_VOLUME_DEPTH;
         final double cutoffCents = cutoffModulator == null ? 0 : cutoffModulator.getDepth () * IEnvelope.MAX_ENVELOPE_DEPTH;
-        final int pitchDepth = (int) Math.clamp (Math.round (Math.abs (pitchCents) / ASeriesLaws.LFO_PITCH_CENTS), 0, 127);
-        final int amplitudeDepth = (int) Math.clamp (Math.round (Math.abs (amplitudeDb) * 2.0 / ASeriesLaws.LFO_AMPLITUDE_DB), 0, 127);
-        final int cutoffDepth = (int) Math.clamp (Math.round (Math.abs (cutoffCents) * 2.0 / ASeriesLaws.CENTS_PER_CUTOFF_STEP / ASeriesLaws.LFO_CUTOFF_STEPS), 0, 127);
+        final int pitchDepth = Math.clamp (Math.round (Math.abs (pitchCents) / ASeriesLaws.LFO_PITCH_CENTS), 0, 127);
+        final int amplitudeDepth = Math.clamp (Math.round (Math.abs (amplitudeDb) * 2.0 / ASeriesLaws.LFO_AMPLITUDE_DB), 0, 127);
+        final int cutoffDepth = Math.clamp (Math.round (Math.abs (cutoffCents) * 2.0 / ASeriesLaws.CENTS_PER_CUTOFF_STEP / ASeriesLaws.LFO_CUTOFF_STEPS), 0, 127);
 
         final ILfo lfo;
         if (pitchDepth > 0 && pitchModulator.getSource ().isSet ())
             lfo = pitchModulator.getSource ();
         else if (amplitudeDepth > 0 && amplitudeModulator.getSource ().isSet ())
             lfo = amplitudeModulator.getSource ();
-        else if (cutoffDepth > 0 && cutoffModulator.getSource ().isSet ())
+        else if (cutoffModulator != null && cutoffDepth > 0 && cutoffModulator.getSource ().isSet ())
             lfo = cutoffModulator.getSource ();
         else
             return;

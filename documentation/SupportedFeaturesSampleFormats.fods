@@ -9760,7 +9760,7 @@
       <text:p>Read</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce8" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
-      <text:p>mxsnd</text:p>
+      <text:p>mxsnd / mxgrp (read)</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:number-columns-repeated="2" table:style-name="ce14" office:value-type="string" calcext:value-type="string">
@@ -9772,7 +9772,7 @@
       <text:p>name / soundinfo</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
-      <text:p>tags / soundinfo</text:p>
+      <text:p>tags / soundinfo (mxgrp: always Drum)</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce8" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
       <text:p>author / soundinfo</text:p>
@@ -9785,8 +9785,11 @@
      </table:table-cell>
      <table:table-cell table:style-name="ce55"/>
      <table:table-cell table:style-name="ce23"/>
-     <table:table-cell table:style-name="ce38"/>
-     <table:table-cell table:style-name="ce44" table:number-columns-repeated="2"/>
+     <table:table-cell table:style-name="ce55"/>
+     <table:table-cell table:style-name="ce55" office:value-type="string" calcext:value-type="string">
+      <text:p>pad name (only mxgrp)</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce44" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce23"/>
@@ -9795,7 +9798,7 @@
       <text:p>Root Key</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce8" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
-      <text:p>Key Lo / Key Hi</text:p>
+      <text:p>Key Lo / Key Hi (mxgrp: 1 key per pad from 36)</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce8" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -9816,12 +9819,15 @@
       <text:p>only globally</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce8" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
-      <text:p>Gain</text:p>
+      <text:p>Gain (mxgrp: + pad volume)</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce8" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
-      <text:p>Pan</text:p>
+      <text:p>Pan (mxgrp: + pad panning)</text:p>
      </table:table-cell>
-     <table:table-cell table:style-name="ce44" table:number-columns-repeated="4"/>
+     <table:table-cell table:style-name="ce44" table:number-columns-repeated="3"/>
+     <table:table-cell table:style-name="ce55" office:value-type="string" calcext:value-type="string">
+      <text:p>pad choke group (only mxgrp)</text:p>
+     </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce42" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
      <table:table-cell table:style-name="ce44" table:number-columns-repeated="2"/>
@@ -13159,8 +13165,7 @@
       <text:p>#tags of the comment</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
-     <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
-      <text:p>Partial (at most 12)</text:p>
+     <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2"><text:p>Partial (at most 12) with</text:p><text:p>layers (at most 12 each)</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce19" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string"><text:p>Partial Pan / Volume /</text:p><text:p>Tune / Tran / Octave</text:p>
@@ -13177,7 +13182,7 @@
       <text:p>Entry key low / high</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce19" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
-     <table:table-cell table:style-name="ce26" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2"><text:p>XFStart / XFEnd (velocity</text:p><text:p>axis, per partial)</text:p>
+     <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2"><text:p>Layer velocity range,</text:p><text:p>XFStart / XFEnd (per partial)</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce26" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2"><text:p>XFIn / XFOut (velocity</text:p><text:p>axis, per partial)</text:p>
      </table:table-cell>
@@ -13197,7 +13202,8 @@
      <table:table-cell table:style-name="ce21" office:value-type="string" calcext:value-type="string">
       <text:p>Partial Pan (per partial) / TBPIPan</text:p>
      </table:table-cell>
-     <table:table-cell table:style-name="ce19" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="ce26" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2"><text:p>Random layers, round-robin</text:p><text:p>is written as random</text:p>
+     </table:table-cell>
      <table:table-cell table:style-name="ce19" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
       <text:p>Loop bits 4 / 5</text:p>
@@ -13230,8 +13236,10 @@
      </table:table-cell>
      <table:table-cell table:style-name="ce41"/>
      <table:table-cell table:style-name="ce44"/>
-     <table:table-cell table:style-name="ce19" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
-     <table:table-cell table:style-name="ce19" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2"><text:p>TBPIBendDepth /</text:p><text:p>EMPIBendDepth (per timbre)</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="ce26" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2"><text:p>Same range as bend up</text:p>
+     </table:table-cell>
      <table:table-cell table:style-name="ce19" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
      <table:table-cell table:style-name="ce44" office:value-type="string" calcext:value-type="string">
       <text:p>TODO Implement</text:p>

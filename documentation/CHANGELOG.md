@@ -2,6 +2,7 @@
 
 ## 22.2.0 (work-in-progress)
 
+* Fixed: The destination (or source) area got wider when clicking on a drop-down list in a wide window, e.g. 'Output' of the Yamaha A4000/A5000. Both areas now always have the same width.
 * Akai MPC / Force (checked against the format documentation of the inMusic MPC SDK)
   * New: MPC 3 programs (XPM in JSON format, MPC 3.11 or later) of type drum are read, each pad becomes a zone on the MIDI note of the pad note map, including its trigger mode (e.g. one-shot) and whether its layers are cycled or chosen randomly. Other program types (plugin, MIDI, CV, audio) are reported as unsupported.
   * New: Drum tracks are read from track files (*.xtd) and projects (*.xpj), also as the instruments of a performance.
@@ -28,6 +29,10 @@
   * Fixed: Mono samples which share keys with stereo samples are written as stereo samples since GigaStudio does not support mixing them.
 * Korg KMP
   * Fixed: A centered mono sample was only written to the KMP file of the right channel if it was the first one and all others were panned hard left or right.
+* NI Maschine
+  * New: Maschine 2/3 groups (*.mxgrp) can be read. A group is converted into one drum kit with the pads on the MIDI notes 36 to 51, incl. the volume, panning and choke group of the pads. Pads which do not contain a Sampler (e.g. plugins and drum synths) are ignored. Before, only the first pad was converted if the ending of such a file was changed to *.mxsnd.
+  * Improved: Samples of libraries are looked up with their full path relative to the folder of the library, e.g. 'Samples/Drums/Kick', before searching only for their file name.
+  * Fixed: In rare cases the data of a preset was split at a wrong position if the length of a sample path looked like the start of the next parameter.
 * SFZ
   * Fixed: The tuning of a region (transpose and tune) was cut off at 36 semitones up and down when reading, it is now read up to 127 semitones.
 * SoundFont 1/2
@@ -36,6 +41,15 @@
   * Fixed: Samples in written SoundFont 2 files could start too early. Each sample with an odd length moved the start of all following samples by 1 more frame, e.g. by up to 576 frames in a file with 2112 samples, and the 2 channels of a stereo sample against each other.
   * Fixed: The filter cutoff in written SoundFont 2 files was limited to 1500Hz-13.5kHz, e.g. a cutoff of 115Hz was written as 1500Hz, which sounded far too bright. The full range of the format (about 20Hz to 20kHz) is now used.
   * Fixed: Written SoundFont 2 files which contain 16-bit as well as 24-bit samples had an invalid chunk for the additional 8 bits of the 24-bit samples (it was too short and shifted), so these samples were only read with 16-bit.
+* Synclavier Regen (updated to firmware 1.20)
+  * New: The layers of the patch list (since firmware 1.10) are read and written. Before, all layers of a partial were read as playing together at all velocities. Velocity ranges without cross-fades are now written as the layers of one partial, which leaves the other partials free and allows more than 12 velocity ranges.
+  * New: Round-robin and random zones are written as randomly selected layers, before all of them were played at once. If a timbre needs more than 12 partials (each velocity range with round-robins needs its own), only the first alternative of some velocity ranges is written. Randomly selected layers are read as random zones.
+  * New: The pitch bend range is read and written, before it was always 2 semitones.
+  * New: The sustain level offset of the note filter envelope is read.
+  * Fixed: Partials with more than 128 zones were written with entries which the Regen ignores. The zones are distributed to several layers or partials.
+  * Fixed: Zones with different velocity ranges in the same group were written with one common velocity range and therefore overlapped.
+  * Fixed: Zones with the velocity range 1-127 were written as velocity limited.
+  * Fixed: Zones whose tuning differs by more than 125 cents from the other zones of the partial were written with a wrong pitch, e.g. +1.25 instead of +2 semitones. The exceeding semitones are now stored in the root key.
 
 ## 22.1.0
 
@@ -65,14 +79,6 @@
   * Fixed: The velocity sensitivity of the filter cutoff was read from the velocity sensitivity of the TVF envelope depth, e.g. the cutoff of a partial with 'TVF Velo Sens' 50 did not change with the velocity.
   * Fixed: The envelope times were read only half as long as on the hardware, e.g. a release of 4 seconds was read as 2 seconds.
   * Fixed: The modulation wheel depth of the pitch LFO was read far too strong, e.g. the usual depth of 30 (shown as +10 on the SP-700) became a vibrato of more than 8 semitones instead of about half a semitone.
-* Synclavier Regen (updated to firmware 1.20)
-  * New: The layers of the patch list (since firmware 1.10) are read and written. Before, all layers of a partial were read as playing together at all velocities. Velocity ranges without cross-fades are now written as the layers of one partial, which leaves the other partials free and allows more than 12 velocity ranges.
-  * New: Round-robin and random zones are written as randomly selected layers, before all of them were played at once. Randomly selected layers are read as random zones.
-  * New: The pitch bend range is read and written, before it was always 2 semitones.
-  * New: The sustain level offset of the note filter envelope is read.
-  * Fixed: Partials with more than 128 zones were written with entries which the Regen ignores. The zones are distributed to several layers or partials.
-  * Fixed: Zones with different velocity ranges in the same group were written with one common velocity range and therefore overlapped.
-  * Fixed: Zones with the velocity range 1-127 were written as velocity limited.
 
 ## 22.0.0
 

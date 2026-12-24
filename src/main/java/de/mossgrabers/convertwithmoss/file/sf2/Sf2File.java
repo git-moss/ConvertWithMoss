@@ -835,7 +835,8 @@ public class Sf2File extends AbstractRIFFFile
                         final byte [] sample24Data = sample.getSample24Data ();
                         sampleOut.write (sampleData);
                         // The sm24 sub-chunk needs 1 byte for each sample data point of the smpl
-                        // sub-chunk. Therefore, 16-bit samples are filled up with zeros if there are
+                        // sub-chunk. Therefore, 16-bit samples are filled up with zeros if there
+                        // are
                         // 24-bit samples as well
                         if (contains24BitSamples)
                             sample24Out.write (sample24Data.length == 0 ? new byte [sampleData.length / 2] : sample24Data);

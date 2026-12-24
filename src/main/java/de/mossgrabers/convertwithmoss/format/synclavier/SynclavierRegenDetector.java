@@ -463,6 +463,12 @@ public class SynclavierRegenDetector extends AbstractDetector<EmptySettingsUI>
     }
 
 
+    /**
+     * Groups the patch list entries by their layer.
+     *
+     * @param entries The tokens of all patch list entries of a partial
+     * @return The entries by the index of the layer
+     */
     private static Map<Integer, List<String []>> groupByLayer (final List<String []> entries)
     {
         final Map<Integer, List<String []>> layerEntries = new TreeMap<> ();
@@ -472,6 +478,12 @@ public class SynclavierRegenDetector extends AbstractDetector<EmptySettingsUI>
     }
 
 
+    /**
+     * Get the layer of a patch list entry.
+     *
+     * @param tokens The tokens of the entry
+     * @return The index of the layer
+     */
     private static int getLayer (final String [] tokens)
     {
         return Math.max (0, parseInt (tokens[1], 0)) / LAYER_FACTOR;

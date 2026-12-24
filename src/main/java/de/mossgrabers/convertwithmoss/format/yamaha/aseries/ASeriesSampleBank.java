@@ -11,10 +11,10 @@ import java.util.List;
 
 /**
  * A sample bank file (kind SBAC) of the Yamaha A-series: a group of samples which a program plays
- * like one sample. The file contains the main part of a parameter block (see ASeriesSample) at 0x78.
- * A parameter of the bank replaces the one of its samples if the enable flag of the parameter is
- * set: there is one bit for each parameter number of the MIDI data format, stored in 32-bit words
- * from 0x134 on. The number of samples is stored at 0x144, their names follow from 0x14C on.
+ * like one sample. The file contains the main part of a parameter block (see ASeriesSample) at
+ * 0x78. A parameter of the bank replaces the one of its samples if the enable flag of the parameter
+ * is set: there is one bit for each parameter number of the MIDI data format, stored in 32-bit
+ * words from 0x134 on. The number of samples is stored at 0x144, their names follow from 0x14C on.
  *
  * @author Jürgen Moßgraber
  */
@@ -128,6 +128,12 @@ public class ASeriesSampleBank
     }
 
 
+    /**
+     * Test if a parameter of the bank replaces the one of its samples.
+     *
+     * @param parameterNumber The number of the parameter in the MIDI data format
+     * @return True if the enable flag of the parameter is set
+     */
     private boolean isEnabled (final int parameterNumber)
     {
         final int flags = ASeriesFile.readInt32 (this.data, OFFSET_FLAGS + parameterNumber / 32 * 4);

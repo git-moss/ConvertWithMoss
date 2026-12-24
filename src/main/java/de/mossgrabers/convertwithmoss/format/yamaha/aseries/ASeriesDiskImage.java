@@ -10,9 +10,11 @@ import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import de.mossgrabers.convertwithmoss.core.INotifier;
 
@@ -22,21 +24,21 @@ import de.mossgrabers.convertwithmoss.core.INotifier;
  * command writes and which is the only kind of disk the sampler saves to. All numbers are
  * big-endian.
  * <ul>
- * <li>Sector 0 and 1: the disk header ('YAMAHA_dev3', the number of sectors of the disk at 0xA0, the
- * first sector of the first partition at 0xA8 and its number of sectors at 0xAC).</li>
- * <li>Sector 2: the ID of the disk (8 hex digits). The sampler mounts only one of several disks which
- * have the same ID, therefore each disk needs its own.</li>
- * <li>A partition starts with 2 copies of its header (partition sector +0 and +2: 'YAMAHA_dev3', the
- * name of the partition at 0x40, its size in 1KB blocks at 0x90, the block of the 2nd bitmap at
- * 0x9C, the block of the inode table at 0xA4 and its number of sectors at 0x11C). Blocks are 1KB and
- * counted from the start of the partition.</li>
+ * <li>Sector 0 and 1: the disk header ('YAMAHA_dev3', the number of sectors of the disk at 0xA0,
+ * the first sector of the first partition at 0xA8 and its number of sectors at 0xAC).</li>
+ * <li>Sector 2: the ID of the disk (8 hex digits). The sampler mounts only one of several disks
+ * which have the same ID, therefore each disk needs its own.</li>
+ * <li>A partition starts with 2 copies of its header (partition sector +0 and +2: 'YAMAHA_dev3',
+ * the name of the partition at 0x40, its size in 1KB blocks at 0x90, the block of the 2nd bitmap at
+ * 0x9C, the block of the inode table at 0xA4 and its number of sectors at 0x11C). Blocks are 1KB
+ * and counted from the start of the partition.</li>
  * <li>2 copies of the block bitmap (blocks 2 and 2 + B, B = blocks / 8192 rounded up): bit b, MSB
  * first, is set if block b is in use.</li>
- * <li>The inode table: 358 blocks, each with a 2 byte header and 14 inodes of 72 bytes: the number of
- * blocks, the size, 4 extents (first block, number of blocks, number of bytes), 8 bytes 0xFF, the
- * mode (0x94 directory, 0x9E file, 0xBE a large file whose extents are listed in the block which its
- * first extent points to), 'dir' or 0, the link count and a flag. Inode 0 is 'sfserram', inode 1
- * the root directory and inode 2 'sfserrlog'.</li>
+ * <li>The inode table: 358 blocks, each with a 2 byte header and 14 inodes of 72 bytes: the number
+ * of blocks, the size, 4 extents (first block, number of blocks, number of bytes), 8 bytes 0xFF,
+ * the mode (0x94 directory, 0x9E file, 0xBE a large file whose extents are listed in the block
+ * which its first extent points to), 'dir' or 0, the link count and a flag. Inode 0 is 'sfserram',
+ * inode 1 the root directory and inode 2 'sfserrlog'.</li>
  * <li>Directories: 32 byte entries (32, the length of the name + 1, the inode, the name).</li>
  * </ul>
  * The root directory contains the volumes, each volume the folders SMPL, SBNK, SBAC, SEQU and PROG
@@ -47,34 +49,34 @@ import de.mossgrabers.convertwithmoss.core.INotifier;
 public class ASeriesDiskImage
 {
     /** The tag at the start of a disk and of each partition. */
-    public static final String  DISK_TAG             = "YAMAHA_dev3";
+    public static final String        DISK_TAG           = "YAMAHA_dev3";
 
-    private static final int    SECTOR               = 512;
-    private static final int    BLOCK                = 1024;
-    private static final int    INODE_TABLE_BLOCKS   = 358;
-    private static final int    INODES_PER_BLOCK     = 14;
-    private static final int    INODE_SIZE           = 72;
-    private static final int    MAX_INODES           = INODE_TABLE_BLOCKS * INODES_PER_BLOCK;
+    private static final int          SECTOR             = 512;
+    private static final int          BLOCK              = 1024;
+    private static final int          INODE_TABLE_BLOCKS = 358;
+    private static final int          INODES_PER_BLOCK   = 14;
+    private static final int          INODE_SIZE         = 72;
+    private static final int          MAX_INODES         = INODE_TABLE_BLOCKS * INODES_PER_BLOCK;
     /** The inode of the root directory, the inodes 0 to 2 are used by the file system. */
-    private static final int    INODE_ROOT           = 1;
-    private static final int    FIRST_FREE_INODE     = 3;
-    private static final int    MODE_DIRECTORY       = 0x94;
-    private static final int    MODE_FILE            = 0x9E;
+    private static final int          INODE_ROOT         = 1;
+    private static final int          FIRST_FREE_INODE   = 3;
+    private static final int          MODE_DIRECTORY     = 0x94;
+    private static final int          MODE_FILE          = 0x9E;
     /** The mode bit of a file whose extents are kept in a block of their own. */
-    private static final int    MODE_INDIRECT        = 0x20;
-    private static final int    FIRST_PARTITION      = 3;
-    private static final int    MAX_PARTITIONS       = 16;
+    private static final int          MODE_INDIRECT      = 0x20;
+    private static final int          FIRST_PARTITION    = 3;
+    private static final int          MAX_PARTITIONS     = 16;
 
     /**
      * The largest disk which is written, in MB. A partition has at most 1GB, the disks are written
      * with one partition.
      */
-    private static final int    MAX_DISK_MB          = 1024;
-    private static final int    BLOCKS_PER_MB        = 1024;
+    private static final int          MAX_DISK_MB        = 1024;
+    private static final int          BLOCKS_PER_MB      = 1024;
 
     // The non-zero bytes of the disk and partition headers which the DISK-Format command of the
     // A4000 wrote onto a 64MB disk (offset, bytes), the size fields are set for the disk to write
-    private static final Object [] [] DISK_HEADER      =
+    private static final Object [] [] DISK_HEADER        =
     {
         {
             Integer.valueOf (0),
@@ -89,7 +91,7 @@ public class ASeriesDiskImage
             "030001fffd"
         }
     };
-    private static final Object [] [] PARTITION_HEADER =
+    private static final Object [] [] PARTITION_HEADER   =
     {
         {
             Integer.valueOf (0),
@@ -117,7 +119,7 @@ public class ASeriesDiskImage
         }
     };
 
-    private static final String [] VOLUME_FOLDERS = ASeriesVolume.FOLDERS;
+    private static final String []    VOLUME_FOLDERS     = ASeriesVolume.FOLDERS;
 
 
     /**
@@ -278,6 +280,13 @@ public class ASeriesDiskImage
     }
 
 
+    /**
+     * Pad a name with spaces to the length of an object name, like the device stores it in a
+     * directory.
+     *
+     * @param name The name
+     * @return The padded name
+     */
     private static String padName (final String name)
     {
         final StringBuilder sb = new StringBuilder (ASeriesFile.toDeviceName (name, ASeriesFile.NAME_LENGTH));
@@ -287,18 +296,42 @@ public class ASeriesDiskImage
     }
 
 
+    /**
+     * Get the number of blocks which are allocated for a file or directory. Space is allocated in
+     * units of 2 blocks, at least one unit is used.
+     *
+     * @param size The size in bytes
+     * @return The number of blocks
+     */
     private static long roundToBlocks (final long size)
     {
         return Math.max (2, (size + 2047) / 2048 * 2);
     }
 
 
+    /**
+     * Read an unsigned 32-bit integer (big-endian).
+     *
+     * @param raf The disk image
+     * @param position The position in bytes from the start of the image
+     * @return The value
+     * @throws IOException Could not read or the image is too short
+     */
     private static long readInt (final RandomAccessFile raf, final long position) throws IOException
     {
         return ASeriesFile.readInt32 (read (raf, position, 4), 0) & 0xFFFFFFFFL;
     }
 
 
+    /**
+     * Read a number of bytes.
+     *
+     * @param raf The disk image
+     * @param position The position in bytes from the start of the image
+     * @param length The number of bytes to read
+     * @return The bytes
+     * @throws IOException Could not read or the image is too short
+     */
     private static byte [] read (final RandomAccessFile raf, final long position, final int length) throws IOException
     {
         final byte [] data = new byte [length];
@@ -307,6 +340,16 @@ public class ASeriesDiskImage
     }
 
 
+    /**
+     * Read a number of bytes into an array.
+     *
+     * @param raf The disk image
+     * @param position The position in bytes from the start of the image
+     * @param data The array to fill
+     * @param offset The offset in the array at which to store the first byte
+     * @param length The number of bytes to read
+     * @throws IOException Could not read or the image is too short
+     */
     private static void read (final RandomAccessFile raf, final long position, final byte [] data, final int offset, final int length) throws IOException
     {
         if (position + length > raf.length ())
@@ -316,15 +359,57 @@ public class ASeriesDiskImage
     }
 
 
-    /** An entry of a directory. */
+    /**
+     * An entry of a directory.
+     *
+     * @param name The name of the file or directory
+     * @param inode The number of its inode
+     */
     private record DirEntry (String name, int inode)
     {
     }
 
 
-    /** An inode. */
+    /**
+     * An inode, which describes a file or directory.
+     *
+     * @param size The size in bytes
+     * @param extents The 4 extents: the first block, the number of blocks and the number of bytes
+     *            of each
+     * @param hasFurtherExtents True if there are more than the 4 extents (or if the inode is
+     *            damaged)
+     * @param mode The mode, e.g. MODE_DIRECTORY or MODE_FILE
+     */
     private record Inode (long size, long [] [] extents, boolean hasFurtherExtents, int mode)
     {
+        /** {@inheritDoc} */
+        @Override
+        public boolean equals (final Object obj)
+        {
+            if (this == obj)
+                return true;
+            if (obj == null || this.getClass () != obj.getClass ())
+                return false;
+            final Inode other = (Inode) obj;
+            return this.size == other.size && this.hasFurtherExtents == other.hasFurtherExtents && this.mode == other.mode && Arrays.deepEquals (this.extents, other.extents);
+        }
+
+
+        /** {@inheritDoc} */
+        @Override
+        public int hashCode ()
+        {
+            final int result = Objects.hash (Long.valueOf (this.size), Boolean.valueOf (this.hasFurtherExtents), Integer.valueOf (this.mode));
+            return 31 * result + Arrays.deepHashCode (this.extents);
+        }
+
+
+        /** {@inheritDoc} */
+        @Override
+        public String toString ()
+        {
+            return "Inode [size=" + this.size + ", extents=" + Arrays.deepToString (this.extents) + ", hasFurtherExtents=" + this.hasFurtherExtents + ", mode=" + this.mode + "]";
+        }
     }
 
 
@@ -339,6 +424,14 @@ public class ASeriesDiskImage
         private final long inodeTable;
 
 
+        /**
+         * Constructor.
+         *
+         * @param file The disk image
+         * @param firstSector The first sector of the partition
+         * @param numBlocks The size of the partition in blocks
+         * @param inodeTable The first block of the inode table
+         */
         Partition (final File file, final long firstSector, final long numBlocks, final long inodeTable)
         {
             this.file = file;
@@ -348,12 +441,26 @@ public class ASeriesDiskImage
         }
 
 
+        /**
+         * Get the position of a block of the partition.
+         *
+         * @param block The number of the block, counted from the start of the partition
+         * @return The position in bytes from the start of the image
+         */
         private long blockPosition (final long block)
         {
             return (this.firstSector + 2 * block) * SECTOR;
         }
 
 
+        /**
+         * Read an inode from the inode table.
+         *
+         * @param raf The disk image
+         * @param number The number of the inode
+         * @return The inode
+         * @throws IOException Could not read or the number is out of range
+         */
         Inode readInode (final RandomAccessFile raf, final int number) throws IOException
         {
             if (number < 0 || number >= MAX_INODES)
@@ -371,6 +478,14 @@ public class ASeriesDiskImage
         }
 
 
+        /**
+         * Read the content of a file or directory.
+         *
+         * @param raf The disk image
+         * @param number The number of its inode
+         * @return The content
+         * @throws IOException Could not read or the inode is damaged
+         */
         byte [] readFile (final RandomAccessFile raf, final int number) throws IOException
         {
             final Inode inode = this.readInode (raf, number);
@@ -386,7 +501,7 @@ public class ASeriesDiskImage
                     throw new IOException ("Extent out of range in inode " + number + ".");
                 missing -= extents[i][2];
             }
-            if (missing > 0 || inode.size > Math.min (raf.length (), Integer.MAX_VALUE - 16))
+            if (missing > 0 || inode.size > Math.min (raf.length (), Integer.MAX_VALUE - 16L))
                 throw new IOException ("The extents of inode " + number + " do not match the size of the file.");
 
             final byte [] data = new byte [(int) inode.size];
@@ -403,8 +518,8 @@ public class ASeriesDiskImage
 
         /**
          * Get the extents of a file. A large file (mode bit 0x20, e.g. a long recording) keeps its
-         * extents in a block of their own, which its first extent points to: the number of
-         * extents, 8 bytes, then the extents (first block, number of blocks, number of bytes).
+         * extents in a block of their own, which its first extent points to: the number of extents,
+         * 8 bytes, then the extents (first block, number of blocks, number of bytes).
          *
          * @param raf The disk image
          * @param inode The inode of the file
@@ -465,6 +580,16 @@ public class ASeriesDiskImage
         }
 
 
+        /**
+         * Read the directories of a volume. The content of its files is only read when it is
+         * needed.
+         *
+         * @param raf The disk image
+         * @param volumeEntry The directory entry of the volume
+         * @param partitionName The name of the partition
+         * @param notifier Where to report damaged directories
+         * @return The volume
+         */
         ASeriesVolume readVolume (final RandomAccessFile raf, final DirEntry volumeEntry, final String partitionName, final INotifier notifier)
         {
             final ASeriesVolume volume = new ASeriesVolume (volumeEntry.name, partitionName);
@@ -487,18 +612,26 @@ public class ASeriesDiskImage
      */
     private static class Builder implements AutoCloseable
     {
-        private final RandomAccessFile raf;
-        private final int              numBlocks;
-        private final int              bitmapBlocks;
-        private final int              bitmap2;
-        private final int              inodeTable;
-        private final byte []          bitmap;
-        private final byte []          inodes;
+        private final RandomAccessFile   raf;
+        private final int                numBlocks;
+        private final int                bitmapBlocks;
+        private final int                bitmap2;
+        private final int                inodeTable;
+        private final byte []            bitmap;
+        private final byte []            inodes;
         private final Map<Integer, Long> directoryOffsets = new HashMap<> ();
-        private int                    nextBlock;
-        private int                    nextInode        = FIRST_FREE_INODE;
+        private int                      nextBlock;
+        private int                      nextInode        = FIRST_FREE_INODE;
 
 
+        /**
+         * Constructor. Creates the image and writes the headers of the disk and the partition.
+         *
+         * @param file The file to write, an existing one is overwritten
+         * @param diskMB The size of the disk in MB
+         * @param partitionName The name of the partition
+         * @throws IOException Could not write
+         */
         Builder (final File file, final int diskMB, final String partitionName) throws IOException
         {
             final int numSectors = diskMB * 2048;
@@ -545,6 +678,12 @@ public class ASeriesDiskImage
         }
 
 
+        /**
+         * Set the non-zero bytes of a header.
+         *
+         * @param data The header to fill
+         * @param runs The runs of bytes: the offset (Integer) and the bytes as a hex string of each
+         */
         private static void writeRuns (final byte [] data, final Object [] [] runs)
         {
             for (final Object [] run: runs)
@@ -555,6 +694,13 @@ public class ASeriesDiskImage
         }
 
 
+        /**
+         * Write data at a position of the image.
+         *
+         * @param position The position in bytes from the start of the image
+         * @param data The data to write
+         * @throws IOException Could not write
+         */
         private void writeAt (final long position, final byte [] data) throws IOException
         {
             this.raf.seek (position);
@@ -562,12 +708,25 @@ public class ASeriesDiskImage
         }
 
 
+        /**
+         * Get the position of a block of the partition.
+         *
+         * @param block The number of the block, counted from the start of the partition
+         * @return The position in bytes from the start of the image
+         */
         private static long blockPosition (final int block)
         {
             return (FIRST_PARTITION + 2L * block) * SECTOR;
         }
 
 
+        /**
+         * Allocate the next free blocks and mark them as used in the bitmap.
+         *
+         * @param blocks The number of blocks
+         * @return The first of the blocks
+         * @throws IOException There are not enough free blocks
+         */
         private int allocate (final int blocks) throws IOException
         {
             final int start = this.nextBlock;
@@ -580,6 +739,16 @@ public class ASeriesDiskImage
         }
 
 
+        /**
+         * Set an inode with one extent in the inode table.
+         *
+         * @param number The number of the inode
+         * @param blocks The number of allocated blocks, 0 if there is no content
+         * @param size The size of the content in bytes
+         * @param start The first block of the content
+         * @param mode The mode, MODE_DIRECTORY or MODE_FILE
+         * @param links The link count
+         */
         private void writeInode (final int number, final int blocks, final int size, final int start, final int mode, final int links)
         {
             final int tableOffset = number / INODES_PER_BLOCK * BLOCK;
@@ -607,6 +776,13 @@ public class ASeriesDiskImage
         }
 
 
+        /**
+         * Write a file. It is not part of a directory yet.
+         *
+         * @param content The content of the file
+         * @return The inode of the file
+         * @throws IOException Could not write or the disk is full
+         */
         int writeFile (final byte [] content) throws IOException
         {
             final int inode = this.nextInode++;
@@ -669,6 +845,14 @@ public class ASeriesDiskImage
         }
 
 
+        /**
+         * Set an entry of a directory.
+         *
+         * @param data The content of the directory
+         * @param offset The offset of the entry
+         * @param name The name of the file or directory
+         * @param inode The number of its inode
+         */
         private static void writeEntry (final byte [] data, final int offset, final String name, final int inode)
         {
             final byte [] bytes = name.getBytes (StandardCharsets.ISO_8859_1);

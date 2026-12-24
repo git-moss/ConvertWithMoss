@@ -12,9 +12,9 @@ import java.util.List;
 
 /**
  * A program file (kind PROG) of the Yamaha A-series. The file name is the number of the program
- * (001-128), the program itself has a name of up to 8 characters. The program settings (level,
- * LFO, effects) are followed by one 56 byte entry for each assigned sample or sample bank, at least
- * 8 entries are stored. A 176 byte block with further settings ends the file. The A4000 and A5000
+ * (001-128), the program itself has a name of up to 8 characters. The program settings (level, LFO,
+ * effects) are followed by one 56 byte entry for each assigned sample or sample bank, at least 8
+ * entries are stored. A 176 byte block with further settings ends the file. The A4000 and A5000
  * write the same file, the A5000 uses the settings of its 3 additional effects which the A4000
  * keeps as well.
  *
@@ -196,23 +196,23 @@ public class ASeriesProgram
          */
         public void applyTo (final ASeriesSample sample)
         {
-            sample.setLevel (Math.clamp (sample.getLevel () + this.data[E_LEVEL], 0, 127));
-            sample.setVelocitySensitivity (Math.clamp (sample.getVelocitySensitivity () + this.data[E_VELOCITY_SENS], -127, 127));
+            sample.setLevel (Math.clamp ((long) sample.getLevel () + this.data[E_LEVEL], 0, 127));
+            sample.setVelocitySensitivity (Math.clamp ((long) sample.getVelocitySensitivity () + this.data[E_VELOCITY_SENS], -127, 127));
             if (sample.getPan () > ASeriesSample.PAN_RANDOM)
-                sample.setPan (Math.clamp (sample.getPan () + this.data[E_PAN], -63, 63));
+                sample.setPan (Math.clamp ((long) sample.getPan () + this.data[E_PAN], -63, 63));
             if (this.data[E_ALTERNATE_GROUP] >= 0)
                 sample.setAlternateGroup (this.data[E_ALTERNATE_GROUP]);
 
             final int [] envelope = sample.getAmplitudeEnvelope ();
-            final int attack = Math.clamp (envelope[0] + this.data[E_AEG_ATTACK], 0, 127);
-            final int decay = Math.clamp (envelope[1] + this.data[E_AEG_DECAY], 0, 127);
-            final int release = Math.clamp (envelope[2] + this.data[E_AEG_RELEASE], 0, 127);
+            final int attack = Math.clamp ((long) envelope[0] + this.data[E_AEG_ATTACK], 0, 127);
+            final int decay = Math.clamp ((long) envelope[1] + this.data[E_AEG_DECAY], 0, 127);
+            final int release = Math.clamp ((long) envelope[2] + this.data[E_AEG_RELEASE], 0, 127);
             sample.setAmplitudeEnvelope (attack, decay, envelope[3], release);
 
-            final int cutoff = Math.clamp (sample.getCutoff () + this.data[E_CUTOFF], 0, 127);
-            final int resonance = Math.clamp (sample.getResonance () + this.data[E_RESONANCE], 0, 31);
+            final int cutoff = Math.clamp ((long) sample.getCutoff () + this.data[E_CUTOFF], 0, 127);
+            final int resonance = Math.clamp ((long) sample.getResonance () + this.data[E_RESONANCE], 0, 31);
             sample.setFilter (sample.getFilterType (), cutoff, resonance);
-            sample.setFilterGain (Math.clamp (sample.getFilterGain () + this.data[E_FILTER_GAIN], -ASeriesLaws.MAX_FILTER_GAIN, ASeriesLaws.MAX_FILTER_GAIN));
+            sample.setFilterGain (Math.clamp ((long) sample.getFilterGain () + this.data[E_FILTER_GAIN], -ASeriesLaws.MAX_FILTER_GAIN, ASeriesLaws.MAX_FILTER_GAIN));
         }
     }
 

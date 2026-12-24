@@ -14,22 +14,23 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
 
 
 /**
  * A volume of the Yamaha A-series: the folders SMPL (waves), SBNK (samples), SBAC (sample banks),
- * SEQU (sequences) and PROG (programs) with one file for each object. A volume is either read from a
- * disk image or from a folder, e.g. one which was copied from a disk or exported by an emulator. The
- * names of the objects are case-sensitive.
+ * SEQU (sequences) and PROG (programs) with one file for each object. A volume is either read from
+ * a disk image or from a folder, e.g. one which was copied from a disk or exported by an emulator.
+ * The names of the objects are case-sensitive.
  *
  * @author Jürgen Moßgraber
  */
 public class ASeriesVolume
 {
     /** The folders of a volume in the order in which the device writes them. */
-    public static final String []  FOLDERS            = new String []
+    protected static final String [] FOLDERS            =
     {
         ASeriesFile.KIND_WAVE,
         ASeriesFile.KIND_SAMPLE,
@@ -39,12 +40,12 @@ public class ASeriesVolume
     };
 
     /** The name of the index file which the factory CD-ROMs store in their folders. */
-    private static final String    INDEX_FILE         = "0000";
+    private static final String      INDEX_FILE         = "0000";
 
     /** The characters which cannot be part of a file name on all operating systems. */
-    private static final String    ESCAPED_CHARACTERS = "%/\\:*?\"<>|";
+    private static final String      ESCAPED_CHARACTERS = "%/\\:*?\"<>|";
     /** The names which cannot be used for a file on Windows, neither with a file ending. */
-    private static final Pattern   RESERVED_NAMES     = Pattern.compile ("(CON|PRN|AUX|NUL|CONIN\\$|CONOUT\\$|(COM|LPT)[0-9])( *\\..*)?", Pattern.CASE_INSENSITIVE);
+    private static final Pattern     RESERVED_NAMES     = Pattern.compile ("(CON|PRN|AUX|NUL|CONIN\\$|CONOUT\\$|(COM|LPT)\\d)( *\\..*)?", Pattern.CASE_INSENSITIVE);
 
 
     /**
@@ -65,7 +66,7 @@ public class ASeriesVolume
 
     private final String                               name;
     private final String                               partitionName;
-    private final Map<String, Map<String, FileReader>> folders = new LinkedHashMap<> ();
+    private final Map<String, Map<String, FileReader>> filesByFolder = new LinkedHashMap<> ();
 
 
     /**
@@ -80,7 +81,7 @@ public class ASeriesVolume
         this.name = name;
         this.partitionName = partitionName;
         for (final String folder: FOLDERS)
-            this.folders.put (folder, new TreeMap<> ());
+            this.filesByFolder.put (folder, new TreeMap<> ());
     }
 
 
@@ -136,6 +137,13 @@ public class ASeriesVolume
     }
 
 
+    /**
+     * Get the name of the object which a file contains.
+     *
+     * @param fileName The name of the file
+     * @param index The object names by their (upper case) file names, empty if there is no index
+     * @return The name from the index or the decoded file name if the index does not contain it
+     */
     private static String getObjectName (final String fileName, final Map<String, String> index)
     {
         final String objectName = index.get (fileName.toUpperCase (Locale.US));
@@ -212,7 +220,7 @@ public class ASeriesVolume
     public File writeFolder (final File parentFolder) throws IOException
     {
         final File volumeFolder = new File (parentFolder, encodeName (this.name));
-        for (final Map.Entry<String, Map<String, FileReader>> folder: this.folders.entrySet ())
+        for (final Map.Entry<String, Map<String, FileReader>> folder: this.filesByFolder.entrySet ())
         {
             final File kindFolder = new File (volumeFolder, folder.getKey ());
             if (!kindFolder.exists () && !kindFolder.mkdirs ())
@@ -281,7 +289,7 @@ public class ASeriesVolume
      */
     public void addFile (final String folder, final String objectName, final FileReader reader)
     {
-        this.folders.computeIfAbsent (folder.toUpperCase (Locale.US), _ -> new TreeMap<> ()).put (objectName.stripTrailing (), reader);
+        this.filesByFolder.computeIfAbsent (folder.toUpperCase (Locale.US), _ -> new TreeMap<> ()).put (objectName.stripTrailing (), reader);
     }
 
 
@@ -292,8 +300,8 @@ public class ASeriesVolume
      */
     public void addFiles (final ASeriesVolume volume)
     {
-        for (final Map.Entry<String, Map<String, FileReader>> folder: volume.folders.entrySet ())
-            this.folders.computeIfAbsent (folder.getKey (), _ -> new TreeMap<> ()).putAll (folder.getValue ());
+        for (final Map.Entry<String, Map<String, FileReader>> folder: volume.filesByFolder.entrySet ())
+            this.filesByFolder.computeIfAbsent (folder.getKey (), _ -> new TreeMap<> ()).putAll (folder.getValue ());
     }
 
 
@@ -304,7 +312,7 @@ public class ASeriesVolume
      */
     public void removeFiles (final ASeriesVolume volume)
     {
-        for (final Map.Entry<String, Map<String, FileReader>> folder: this.folders.entrySet ())
+        for (final Map.Entry<String, Map<String, FileReader>> folder: this.filesByFolder.entrySet ())
             folder.getValue ().keySet ().removeAll (volume.getFiles (folder.getKey ()).keySet ());
     }
 
@@ -317,7 +325,7 @@ public class ASeriesVolume
      */
     public Map<String, FileReader> getFiles (final String folder)
     {
-        return this.folders.getOrDefault (folder, Map.of ());
+        return this.filesByFolder.getOrDefault (folder, Map.of ());
     }
 
 
@@ -326,22 +334,22 @@ public class ASeriesVolume
      *
      * @param folder The folder, e.g. SMPL
      * @param objectName The name of the object
-     * @return The content or null if the volume does not contain the file
+     * @return The content, empty if the volume does not contain the file
      * @throws IOException Could not read the file
      */
-    public byte [] readFile (final String folder, final String objectName) throws IOException
+    public Optional<byte []> readFile (final String folder, final String objectName) throws IOException
     {
         final Map<String, FileReader> files = this.getFiles (folder);
         final String fileName = objectName.stripTrailing ();
         final FileReader reader = files.get (fileName);
         if (reader != null)
-            return reader.read ();
+            return Optional.of (reader.read ());
 
         // The case of a file name might have been changed when the volume was copied to a folder
         for (final Map.Entry<String, FileReader> file: files.entrySet ())
             if (file.getKey ().equalsIgnoreCase (fileName))
-                return file.getValue ().read ();
-        return null;
+                return Optional.of (file.getValue ().read ());
+        return Optional.empty ();
     }
 
 

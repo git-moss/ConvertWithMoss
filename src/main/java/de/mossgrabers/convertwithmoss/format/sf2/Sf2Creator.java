@@ -314,7 +314,8 @@ public class Sf2Creator extends AbstractCreator<Sf2CreatorUI>
                 if (is24Bit && !shouldDownsample)
                     contains24Bit = true;
 
-                // The start position of the next sample needs to be calculated from the length of the
+                // The start position of the next sample needs to be calculated from the length of
+                // the
                 // converted data since its padding depends on the number of samples
                 final List<byte []> sampleDataList = convertData (data, numSamples, is24Bit, isStereo, shouldDownsample);
                 if (isStereo)

@@ -158,7 +158,7 @@ public class Sf2SampleData extends AbstractSampleData
         final byte [] data = dataChunk.getData ();
 
         final int start = (int) this.sample.getStart ();
-        final int numFrames = (int) Math.min (this.lengthInSamples, sampleData.length / 2 - start);
+        final int numFrames = (int) Math.min (this.lengthInSamples, (long) sampleData.length / 2 - start);
         if (bitsPerSample == 24)
             for (int i = 0; i < numFrames; i++)
             {

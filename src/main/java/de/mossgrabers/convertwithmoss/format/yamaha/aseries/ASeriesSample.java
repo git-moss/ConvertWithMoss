@@ -10,8 +10,8 @@ import java.io.IOException;
 /**
  * A sample file (kind SBNK) of the Yamaha A-series: the parameters which play one wave (mono) or 2
  * waves (stereo). The file consists of a 56 byte file header, the 56 byte object header (name, the
- * names of the waves) and the 224 byte sample parameter block at 0xA8, which is the same block as in
- * the sample bulk dump of the MIDI data format. Parameters of the left and right wave are stored
+ * names of the waves) and the 224 byte sample parameter block at 0xA8, which is the same block as
+ * in the sample bulk dump of the MIDI data format. Parameters of the left and right wave are stored
  * twice.
  *
  * @author Jürgen Moßgraber
@@ -19,108 +19,108 @@ import java.io.IOException;
 public class ASeriesSample
 {
     /** No loop: play to the end. */
-    public static final int     LOOP_MODE_NONE               = 0;
+    public static final int     LOOP_MODE_NONE             = 0;
     /** Loop forever. */
-    public static final int     LOOP_MODE_LOOP               = 1;
+    public static final int     LOOP_MODE_LOOP             = 1;
     /** Loop while the key is pressed, then play to the end. */
-    public static final int     LOOP_MODE_LOOP_THEN_END      = 2;
+    public static final int     LOOP_MODE_LOOP_THEN_END    = 2;
     /** Play backwards. */
-    public static final int     LOOP_MODE_REVERSE            = 3;
+    public static final int     LOOP_MODE_REVERSE          = 3;
     /** One-shot. */
-    public static final int     LOOP_MODE_ONE_SHOT           = 4;
+    public static final int     LOOP_MODE_ONE_SHOT         = 4;
     /** Reverse one-shot. */
-    public static final int     LOOP_MODE_REVERSE_ONE_SHOT   = 5;
+    public static final int     LOOP_MODE_REVERSE_ONE_SHOT = 5;
 
     /** The output 1 value which sends the sample to the stereo output. */
-    public static final int     OUTPUT_STEREO                = 1;
+    public static final int     OUTPUT_STEREO              = 1;
     /** The output 1 value which sends the sample to effect 1. */
-    public static final int     OUTPUT_EFFECT_1              = 2;
+    public static final int     OUTPUT_EFFECT_1            = 2;
 
     /** No filter. */
-    public static final int     FILTER_BYPASS                = 0;
+    public static final int     FILTER_BYPASS              = 0;
     /** Low pass with 12dB per octave ('LowPass1'). */
-    public static final int     FILTER_LOW_PASS_12           = 1;
+    public static final int     FILTER_LOW_PASS_12         = 1;
     /** Low pass with 24dB per octave ('LowPass2'). */
-    public static final int     FILTER_LOW_PASS_24           = 2;
+    public static final int     FILTER_LOW_PASS_24         = 2;
     /** High pass with 12dB per octave ('HiPass1'). */
-    public static final int     FILTER_HIGH_PASS_12          = 3;
+    public static final int     FILTER_HIGH_PASS_12        = 3;
     /** High pass with 24dB per octave ('HiPass2'). */
-    public static final int     FILTER_HIGH_PASS_24          = 4;
+    public static final int     FILTER_HIGH_PASS_24        = 4;
     /** Band pass. */
-    public static final int     FILTER_BAND_PASS             = 5;
+    public static final int     FILTER_BAND_PASS           = 5;
     /** Band rejection ('BandElim'). */
-    public static final int     FILTER_BAND_REJECTION        = 6;
+    public static final int     FILTER_BAND_REJECTION      = 6;
     /** Low pass with 18dB per octave ('LowPass3'). */
-    public static final int     FILTER_LOW_PASS_18           = 7;
+    public static final int     FILTER_LOW_PASS_18         = 7;
 
     /** The panning which plays each note at a random position. */
-    public static final int     PAN_RANDOM                   = -64;
+    public static final int     PAN_RANDOM                 = -64;
 
     /** The number of frames which the device does not play at the end of a wave. */
-    public static final int     END_GUARD                    = 4;
+    public static final int     END_GUARD                  = 4;
 
     /**
      * The size of the first part of the parameter block, which contains all parameters but the
      * controllers and outputs.
      */
-    static final int            MAIN_PARAMETERS_SIZE         = 188;
+    static final int            MAIN_PARAMETERS_SIZE       = 188;
 
     /** The offset of the parameter block. */
-    private static final int    BLOCK                        = 0xA8;
-    private static final int    OFFSET_SHORT_NAME            = 0x6C;
-    private static final int    OFFSET_WAVE_LEFT             = 0x78;
-    private static final int    OFFSET_WAVE_RIGHT            = 0x88;
+    private static final int    BLOCK                      = 0xA8;
+    private static final int    OFFSET_SHORT_NAME          = 0x6C;
+    private static final int    OFFSET_WAVE_LEFT           = 0x78;
+    private static final int    OFFSET_WAVE_RIGHT          = 0x88;
 
     // Offsets in the parameter block
-    private static final int    P_LINKS                      = 27;
-    private static final int    P_MONO                       = 40;
-    private static final int    P_FLAGS                      = 41;
-    private static final int    P_BEND_RANGE                 = 44;
-    private static final int    P_COARSE                     = 45;
-    private static final int    P_KEY                        = 46;
-    private static final int    P_RATE                       = 48;
-    private static final int    P_FINE                       = 52;
-    private static final int    P_PITCH                      = 54;
-    private static final int    P_KEY_HIGH                   = 58;
-    private static final int    P_KEY_LOW                    = 59;
-    private static final int    P_LOOP_MODE                  = 61;
-    private static final int    P_START                      = 64;
-    private static final int    P_END                        = 72;
-    private static final int    P_LOOP_START                 = 80;
-    private static final int    P_LOOP_LENGTH                = 88;
-    private static final int    P_FILTER_TYPE                = 97;
-    private static final int    P_CUTOFF                     = 98;
-    private static final int    P_RESONANCE                  = 99;
-    private static final int    P_LEVEL                      = 110;
-    private static final int    P_PAN                        = 111;
-    private static final int    P_VELOCITY_HIGH              = 114;
-    private static final int    P_VELOCITY_LOW               = 115;
-    private static final int    P_VELOCITY_SENSITIVITY       = 120;
-    private static final int    P_ALTERNATE_GROUP            = 121;
-    private static final int    P_FEG                        = 126;
-    private static final int    P_PEG                        = 137;
-    private static final int    P_PEG_RANGE                  = 147;
-    private static final int    P_AEG_ATTACK                 = 148;
-    private static final int    P_AEG_DECAY                  = 149;
-    private static final int    P_AEG_RELEASE                = 150;
-    private static final int    P_AEG_SUSTAIN                = 153;
-    private static final int    P_LFO_WAVE                   = 158;
-    private static final int    P_LFO_SPEED                  = 159;
-    private static final int    P_LFO_DELAY                  = 160;
-    private static final int    P_LFO_FLAGS                  = 161;
-    private static final int    P_LFO_CUTOFF_DEPTH           = 162;
-    private static final int    P_LFO_PITCH_DEPTH            = 163;
-    private static final int    P_LFO_AMPLITUDE_DEPTH        = 164;
-    private static final int    P_FILTER_GAIN                = 169;
-    private static final int    P_END_2                      = 180;
-    private static final int    P_OUTPUT_1                   = 214;
-    private static final int    P_LOOP_END                   = 184;
+    private static final int    P_LINKS                    = 27;
+    private static final int    P_MONO                     = 40;
+    private static final int    P_FLAGS                    = 41;
+    private static final int    P_BEND_RANGE               = 44;
+    private static final int    P_COARSE                   = 45;
+    private static final int    P_KEY                      = 46;
+    private static final int    P_RATE                     = 48;
+    private static final int    P_FINE                     = 52;
+    private static final int    P_PITCH                    = 54;
+    private static final int    P_KEY_HIGH                 = 58;
+    private static final int    P_KEY_LOW                  = 59;
+    private static final int    P_LOOP_MODE                = 61;
+    private static final int    P_START                    = 64;
+    private static final int    P_END                      = 72;
+    private static final int    P_LOOP_START               = 80;
+    private static final int    P_LOOP_LENGTH              = 88;
+    private static final int    P_FILTER_TYPE              = 97;
+    private static final int    P_CUTOFF                   = 98;
+    private static final int    P_RESONANCE                = 99;
+    private static final int    P_LEVEL                    = 110;
+    private static final int    P_PAN                      = 111;
+    private static final int    P_VELOCITY_HIGH            = 114;
+    private static final int    P_VELOCITY_LOW             = 115;
+    private static final int    P_VELOCITY_SENSITIVITY     = 120;
+    private static final int    P_ALTERNATE_GROUP          = 121;
+    private static final int    P_FEG                      = 126;
+    private static final int    P_PEG                      = 137;
+    private static final int    P_PEG_RANGE                = 147;
+    private static final int    P_AEG_ATTACK               = 148;
+    private static final int    P_AEG_DECAY                = 149;
+    private static final int    P_AEG_RELEASE              = 150;
+    private static final int    P_AEG_SUSTAIN              = 153;
+    private static final int    P_LFO_WAVE                 = 158;
+    private static final int    P_LFO_SPEED                = 159;
+    private static final int    P_LFO_DELAY                = 160;
+    private static final int    P_LFO_FLAGS                = 161;
+    private static final int    P_LFO_CUTOFF_DEPTH         = 162;
+    private static final int    P_LFO_PITCH_DEPTH          = 163;
+    private static final int    P_LFO_AMPLITUDE_DEPTH      = 164;
+    private static final int    P_FILTER_GAIN              = 169;
+    private static final int    P_END_2                    = 180;
+    private static final int    P_OUTPUT_1                 = 214;
+    private static final int    P_LOOP_END                 = 184;
 
     /** The value of the key high field which means 'the original key'. */
-    private static final int    KEY_HIGH_ORIGINAL            = 128;
+    private static final int    KEY_HIGH_ORIGINAL          = 128;
 
     /** The parameters of a sample which the device saved after importing a stereo WAV file. */
-    private static final String TEMPLATE                     = "465346534445563353504c5853424e4b0000000000000004000001340000015800000000000000000000000000000000" + "100c53544552454f2020202020202020202000b8000af67a015400000000000000000000000000000000000000000000" + "000000000000000000000000534d50580000000000000000534d5020303532383730202020202d4c534d502030353238" + "3730202020202d52000000000000000000000000000000004a04012047050120490b01e0480c01e00000000000000000" + "000000000000000000000000000000000000000002003c3c7d007d000000158415847f00300023280000000000000000" + "00003e7c00003e7c000000000000000000003e7c00003e7c00007f04007f0000000000003f00640000007f00007f7f7f" + "00001a400a007f7f7f00000000000000007f7f7f000000000000000c7f7f7e087f7f0000000001270001000000017f00" + "7f00c1e01e3a20003e20e1c600003e7c00003e7c4a04012047050120490b01e0480c01e000000000000000000000017f" + "007f005a5a000000";
+    private static final String TEMPLATE                   = "465346534445563353504c5853424e4b0000000000000004000001340000015800000000000000000000000000000000" + "100c53544552454f2020202020202020202000b8000af67a015400000000000000000000000000000000000000000000" + "000000000000000000000000534d50580000000000000000534d5020303532383730202020202d4c534d502030353238" + "3730202020202d52000000000000000000000000000000004a04012047050120490b01e0480c01e00000000000000000" + "000000000000000000000000000000000000000002003c3c7d007d000000158415847f00300023280000000000000000" + "00003e7c00003e7c000000000000000000003e7c00003e7c00007f04007f0000000000003f00640000007f00007f7f7f" + "00001a400a007f7f7f00000000000000007f7f7f000000000000000c7f7f7e087f7f0000000001270001000000017f00" + "7f00c1e01e3a20003e20e1c600003e7c00003e7c4a04012047050120490b01e0480c01e000000000000000000000017f" + "007f005a5a000000";
 
     private final byte []       data;
 
@@ -336,8 +336,8 @@ public class ASeriesSample
      * Calculate the pitch word which the firmware stores for an original key, a sample rate and a
      * fine tuning: 1024 per octave, 1024 x (key - 1) / 12 for a sample of 44.1kHz, raised by an
      * octave for each halving of the sample rate (without the decimal places). A step of the fine
-     * tuning lowers it by 1.024. The pitch word is signed, e.g. -210 for the key 0 and a sample rate
-     * of 48kHz.
+     * tuning lowers it by 1.024. The pitch word is signed, e.g. -210 for the key 0 and a sample
+     * rate of 48kHz.
      *
      * @param key The original key
      * @param sampleRate The sample rate
@@ -854,6 +854,13 @@ public class ASeriesSample
     }
 
 
+    /**
+     * Get the values of the pitch or filter envelope.
+     *
+     * @param offset The offset of the envelope in the parameter block
+     * @return The attack, decay and release rate (0..127), the initial, attack, sustain and release
+     *         level (-127..127)
+     */
     private int [] getEnvelope (final int offset)
     {
         final int [] values = new int [7];
@@ -863,6 +870,13 @@ public class ASeriesSample
     }
 
 
+    /**
+     * Set the values of the pitch or filter envelope.
+     *
+     * @param offset The offset of the envelope in the parameter block
+     * @param values The attack, decay and release rate (0..127), the initial, attack, sustain and
+     *            release level (-127..127)
+     */
     private void setEnvelope (final int offset, final int [] values)
     {
         for (int i = 0; i < 7; i++)
@@ -874,8 +888,8 @@ public class ASeriesSample
      * Get the settings of the LFO.
      *
      * @return The wave (0 = saw up, 1 = triangle, 2 = square, 3 = sample and hold), speed, delay,
-     *         flags (bit 0: key sync, bit 1: invert the cutoff, bit 2: invert the pitch), the
-     *         depth of the cutoff, pitch and amplitude modulation
+     *         flags (bit 0: key sync, bit 1: invert the cutoff, bit 2: invert the pitch), the depth
+     *         of the cutoff, pitch and amplitude modulation
      */
     public int [] getLfo ()
     {
@@ -917,18 +931,36 @@ public class ASeriesSample
     }
 
 
+    /**
+     * Get an unsigned byte of the parameter block.
+     *
+     * @param offset The offset in the parameter block
+     * @return The value 0..255
+     */
     private int get (final int offset)
     {
         return this.data[BLOCK + offset] & 0xFF;
     }
 
 
+    /**
+     * Get a signed byte of the parameter block.
+     *
+     * @param offset The offset in the parameter block
+     * @return The value -128..127
+     */
     private int getSigned (final int offset)
     {
         return this.data[BLOCK + offset];
     }
 
 
+    /**
+     * Set a byte of the parameter block.
+     *
+     * @param offset The offset in the parameter block
+     * @param value The value, only the lowest 8 bits are stored
+     */
     private void set (final int offset, final int value)
     {
         this.data[BLOCK + offset] = (byte) value;

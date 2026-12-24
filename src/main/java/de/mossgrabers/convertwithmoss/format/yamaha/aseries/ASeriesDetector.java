@@ -72,7 +72,12 @@ public class ASeriesDetector extends AbstractDetector<MetadataSettingsUI>
     }
 
 
-    /** The audio of a wave (mono) or 2 waves (stereo). */
+    /**
+     * The audio of a wave (mono) or 2 waves (stereo).
+     *
+     * @param sampleData The sample data
+     * @param numFrames The number of sample frames
+     */
     private record Audio (ISampleData sampleData, int numFrames)
     {
         // Intentionally empty
@@ -240,6 +245,15 @@ public class ASeriesDetector extends AbstractDetector<MetadataSettingsUI>
     }
 
 
+    /**
+     * Create the multi-sample of a program or of a volume without programs.
+     *
+     * @param sourceFile The source file or folder
+     * @param volume The volume which contains the samples
+     * @param name The name of the multi-sample
+     * @param group The group with all zones
+     * @return The multi-sample
+     */
     private IMultisampleSource createSource (final File sourceFile, final ASeriesVolume volume, final String name, final IGroup group)
     {
         final String [] parts = volume.getPartitionName ().isBlank () ? new String []
@@ -271,9 +285,9 @@ public class ASeriesDetector extends AbstractDetector<MetadataSettingsUI>
     {
         try
         {
-            final byte [] data = volume.readFile (kind, objectName);
-            if (data != null)
-                return Optional.of (parser.parse (data));
+            final Optional<byte []> data = volume.readFile (kind, objectName);
+            if (data.isPresent ())
+                return Optional.of (parser.parse (data.get ()));
             this.notifier.logError ("IDS_ASERIES_MISSING_OBJECT", objectName);
         }
         catch (final IOException ex)
@@ -562,9 +576,10 @@ public class ASeriesDetector extends AbstractDetector<MetadataSettingsUI>
 
 
     /**
-     * Create the LFO of a zone. The one LFO of the sample modulates the pitch, the amplitude and the
-     * cutoff with their own depths. The amplitude and cutoff modulation only lower the level and the
-     * cutoff, the model modulates up and down, therefore half of the range is used as the depth.
+     * Create the LFO of a zone. The one LFO of the sample modulates the pitch, the amplitude and
+     * the cutoff with their own depths. The amplitude and cutoff modulation only lower the level
+     * and the cutoff, the model modulates up and down, therefore half of the range is used as the
+     * depth.
      *
      * @param zone The zone
      * @param sample The sample
@@ -594,7 +609,7 @@ public class ASeriesDetector extends AbstractDetector<MetadataSettingsUI>
         {
             final ILfoModulator pitchModulator = zone.getPitchLfoModulator ();
             pitchModulator.setSource (lfo);
-            final double cents = values[5] * ASeriesLaws.LFO_PITCH_CENTS * ((values[3] & 4) != 0 ? -1 : 1);
+            final double cents = values[5] * ASeriesLaws.LFO_PITCH_CENTS * ((values[3] & 4) == 0 ? 1 : -1);
             pitchModulator.setDepth (cents / IEnvelope.MAX_ENVELOPE_DEPTH);
         }
         if (values[6] > 0)
@@ -607,15 +622,15 @@ public class ASeriesDetector extends AbstractDetector<MetadataSettingsUI>
         {
             final ILfoModulator cutoffModulator = filter.getCutoffLfoModulator ();
             cutoffModulator.setSource (lfo);
-            final double cents = values[4] * ASeriesLaws.LFO_CUTOFF_STEPS / 2.0 * ASeriesLaws.CENTS_PER_CUTOFF_STEP * ((values[3] & 2) != 0 ? -1 : 1);
+            final double cents = values[4] * ASeriesLaws.LFO_CUTOFF_STEPS / 2.0 * ASeriesLaws.CENTS_PER_CUTOFF_STEP * ((values[3] & 2) == 0 ? 1 : -1);
             cutoffModulator.setDepth (cents / IEnvelope.MAX_ENVELOPE_DEPTH);
         }
     }
 
 
     /**
-     * Read the audio of a sample: one wave (mono) or 2 waves (stereo). If only one of the waves of a
-     * stereo sample can be read, the sample becomes mono.
+     * Read the audio of a sample: one wave (mono) or 2 waves (stereo). If only one of the waves of
+     * a stereo sample can be read, the sample becomes mono.
      *
      * @param volume The volume
      * @param sample The sample
@@ -672,6 +687,12 @@ public class ASeriesDetector extends AbstractDetector<MetadataSettingsUI>
     }
 
 
+    /**
+     * Test if a file is a program in the PROG folder of a volume.
+     *
+     * @param file The file to test
+     * @return True if it is a program file
+     */
     private static boolean isProgramFile (final File file)
     {
         if (!ASeriesVolume.isObjectFile (file))

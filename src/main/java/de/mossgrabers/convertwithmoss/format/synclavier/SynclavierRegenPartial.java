@@ -5,12 +5,15 @@
 package de.mossgrabers.convertwithmoss.format.synclavier;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.BiPredicate;
 
 import de.mossgrabers.convertwithmoss.core.model.IGroup;
 import de.mossgrabers.convertwithmoss.core.model.ISampleZone;
@@ -36,8 +39,6 @@ final class SynclavierRegenPartial
 
     /** The patch list entry gain covers -12 to 24 dB. */
     private static final int MAX_GAIN_SPREAD   = 36;
-    /** The patch list entry tuning covers -125 to 125 cents. */
-    private static final int MAX_TUNING_SPREAD = 2;
 
 
     /**
@@ -50,6 +51,12 @@ final class SynclavierRegenPartial
      */
     record Entry (ISampleZone zone, int keyLow, int keyHigh, Window window)
     {
+        /**
+         * Constructor. Uses the ranges of the zone.
+         *
+         * @param zone The zone
+         * @param keepFades False to replace the velocity fades with hard switches
+         */
         private Entry (final ISampleZone zone, final boolean keepFades)
         {
             this (zone, Math.clamp (zone.getKeyLow (), 0, 127), zone.getKeyHigh () < 0 ? 127 : Math.min (127, zone.getKeyHigh ()), Window.create (zone, keepFades));
@@ -69,8 +76,8 @@ final class SynclavierRegenPartial
 
 
         /**
-         * Test if both entries would sound at the same time. Keys which are only shared to fade from
-         * one entry to the other do not count.
+         * Test if both entries would sound at the same time. Keys which are only shared to fade
+         * from one entry to the other do not count.
          *
          * @param other The other entry
          * @return True if they overlap
@@ -81,12 +88,22 @@ final class SynclavierRegenPartial
         }
 
 
+        /**
+         * Get the lowest key which is not part of a fade.
+         *
+         * @return The key
+         */
         private int coreLow ()
         {
             return Math.min (this.keyHigh, this.keyLow + Math.max (0, this.zone.getNoteCrossfadeLow ()));
         }
 
 
+        /**
+         * Get the highest key which is not part of a fade.
+         *
+         * @return The key
+         */
         private int coreHigh ()
         {
             return Math.max (this.coreLow (), this.keyHigh - Math.max (0, this.zone.getNoteCrossfadeHigh ()));
@@ -104,6 +121,13 @@ final class SynclavierRegenPartial
      */
     record Window (int low, int high, int fadeIn, int fadeOut)
     {
+        /**
+         * Create the velocity window of a zone.
+         *
+         * @param zone The zone
+         * @param keepFades False to replace the fades with hard switches
+         * @return The window
+         */
         private static Window create (final ISampleZone zone, final boolean keepFades)
         {
             // A velocity of 0 is a note-off, therefore a range which starts at 1 is not a limit
@@ -121,7 +145,7 @@ final class SynclavierRegenPartial
                 low += fadeIn / 2 + 1;
             if (fadeOut > 0)
                 high -= (fadeOut + 1) / 2;
-            return low > high ? new Window (high, high, 0, 0) : new Window (low, high, 0, 0);
+            return new Window (Math.min (low, high), high, 0, 0);
         }
 
 
@@ -136,12 +160,23 @@ final class SynclavierRegenPartial
         }
 
 
+        /**
+         * Test if the window has at least one fade.
+         *
+         * @return True if it has
+         */
         private boolean hasFades ()
         {
             return this.fadeIn > 0 || this.fadeOut > 0;
         }
 
 
+        /**
+         * Test if both windows contain the same velocity.
+         *
+         * @param other The other window
+         * @return True if they overlap
+         */
         private boolean overlaps (final Window other)
         {
             return this.low <= other.high && other.low <= this.high;
@@ -167,6 +202,13 @@ final class SynclavierRegenPartial
     private final boolean     isRandom;
 
 
+    /**
+     * Constructor.
+     *
+     * @param layers The layers of the patch list
+     * @param window The velocity window of the whole partial
+     * @param isRandom True if the layers are selected randomly
+     */
     private SynclavierRegenPartial (final List<Layer> layers, final Window window, final boolean isRandom)
     {
         this.layers = layers;
@@ -215,13 +257,50 @@ final class SynclavierRegenPartial
      */
     List<ISampleZone> getZones ()
     {
-        final Set<ISampleZone> zones = Collections.newSetFromMap (new java.util.IdentityHashMap<> ());
+        final Set<ISampleZone> zones = Collections.newSetFromMap (new IdentityHashMap<> ());
         final List<ISampleZone> result = new ArrayList<> ();
         for (final Layer layer: this.layers)
             for (final Entry entry: layer.entries ())
                 if (zones.add (entry.zone ()))
                     result.add (entry.zone ());
         return result;
+    }
+
+
+    /**
+     * Test if the zones of the partial have different envelopes or pannings. Since a partial has
+     * only one of each, these differences cannot be stored.
+     *
+     * @return True if there are differences
+     */
+    boolean hasDifferentSettings ()
+    {
+        final List<ISampleZone> zones = this.getZones ();
+        for (final ISampleZone zone: zones)
+            if (!hasSameEnvelopeAndPanning (zones.get (0), zone))
+                return true;
+        return false;
+    }
+
+
+    /**
+     * Counts the alternating zones which did not find a place in the partials.
+     *
+     * @param groups The groups from which the partials were created
+     * @param partials The partials
+     * @return The number of missing zones
+     */
+    static int countMissingAlternatives (final List<IGroup> groups, final List<SynclavierRegenPartial> partials)
+    {
+        final Set<ISampleZone> zones = Collections.newSetFromMap (new IdentityHashMap<> ());
+        for (final SynclavierRegenPartial partial: partials)
+            zones.addAll (partial.getZones ());
+        int count = 0;
+        for (final IGroup group: groups)
+            for (final ISampleZone zone: group.getSampleZones ())
+                if (zone.getPlayLogic () != PlayLogic.ALWAYS && new Entry (zone, true).isPlayable () && !zones.contains (zone))
+                    count++;
+        return count;
     }
 
 
@@ -234,17 +313,37 @@ final class SynclavierRegenPartial
      */
     static List<SynclavierRegenPartial> create (final List<IGroup> groups)
     {
-        final List<SynclavierRegenPartial> partials = create (groups, true);
+        final List<SynclavierRegenPartial> partials = create (groups, true, Integer.MAX_VALUE);
         if (partials.size () <= MAX_PARTIALS)
             return partials;
         // Each velocity range with a fade needs its own partial but without the fades they can be
         // layers. A hard switch is better than missing ranges
-        final List<SynclavierRegenPartial> partialsWithoutFades = create (groups, false);
-        return partialsWithoutFades.size () < partials.size () ? partialsWithoutFades : partials;
+        final List<SynclavierRegenPartial> partialsWithoutFades = create (groups, false, Integer.MAX_VALUE);
+        List<SynclavierRegenPartial> result = partialsWithoutFades.size () < partials.size () ? partialsWithoutFades : partials;
+
+        // Each velocity range with alternating zones needs its own partial as well, since the
+        // layers are either selected by velocity or randomly. Use only the first alternative for as
+        // many of them as necessary, less variation is better than missing ranges
+        for (int maxRandomPartials = MAX_PARTIALS - 1; maxRandomPartials >= 0 && result.size () > MAX_PARTIALS; maxRandomPartials--)
+        {
+            final List<SynclavierRegenPartial> reducedPartials = create (groups, false, maxRandomPartials);
+            if (reducedPartials.size () < result.size ())
+                result = reducedPartials;
+        }
+        return result;
     }
 
 
-    private static List<SynclavierRegenPartial> create (final List<IGroup> groups, final boolean keepFades)
+    /**
+     * Distributes the zones of the groups to partials.
+     *
+     * @param groups The groups
+     * @param keepFades False to replace the velocity fades with hard switches
+     * @param maxRandomPartials The maximum number of partials with randomly selected layers. Of all
+     *            other alternating zones only the first alternative is used
+     * @return The partials
+     */
+    private static List<SynclavierRegenPartial> create (final List<IGroup> groups, final boolean keepFades, final int maxRandomPartials)
     {
         final List<SynclavierRegenPartial> partials = new ArrayList<> ();
         final List<List<Entry>> sheets = new ArrayList<> ();
@@ -267,8 +366,11 @@ final class SynclavierRegenPartial
             for (final List<Entry> sheet: groupSheets)
                 splitToFit (sheet, sheets);
         }
+        // If not all of them can be kept, prefer the ones with the most zones
+        if (maxRandomPartials < alternating.size ())
+            alternating.sort (Comparator.<List<Entry>> comparingInt (Collection::size).reversed ());
         for (final List<Entry> entries: alternating)
-            createRandomPartials (entries, partials, sheets);
+            createRandomPartial (entries, partials, sheets, partials.size () < maxRandomPartials);
 
         // Velocity layers become the layers of one partial
         merge (sheets, (first, second) -> isVelocityLayer (first) && isVelocityLayer (second) && hasSameSettings (first, second));
@@ -285,6 +387,12 @@ final class SynclavierRegenPartial
     }
 
 
+    /**
+     * Creates a partial whose layers are selected by velocity.
+     *
+     * @param sheet The entries of the partial
+     * @return The partial
+     */
     private static SynclavierRegenPartial createPartial (final List<Entry> sheet)
     {
         final List<Layer> layers = createLayers (sheet);
@@ -363,8 +471,8 @@ final class SynclavierRegenPartial
 
     /**
      * Test if two lists of entries can share the patch list of a partial: No entries are played at
-     * the same time and, since a partial has only one crossfade window, there are either no fades or
-     * all windows are identical.
+     * the same time and, since a partial has only one crossfade window, there are either no fades
+     * or all windows are identical.
      *
      * @param first The first entries, which are combinable among each other
      * @param second The second entries, which are combinable among each other
@@ -384,12 +492,38 @@ final class SynclavierRegenPartial
     }
 
 
+    /**
+     * Test if both zones have the same panning.
+     *
+     * @param first The first zone
+     * @param second The second zone
+     * @return True if identical
+     */
     private static boolean hasSamePanning (final ISampleZone first, final ISampleZone second)
     {
         return Math.abs (first.getPanning () - second.getPanning ()) <= 0.005;
     }
 
 
+    /**
+     * Test if both zones have the same settings of the ones which exist only once per partial.
+     *
+     * @param first The first zone
+     * @param second The second zone
+     * @return True if the amplitude envelope and the panning are identical
+     */
+    private static boolean hasSameEnvelopeAndPanning (final ISampleZone first, final ISampleZone second)
+    {
+        return hasSamePanning (first, second) && first.getAmplitudeEnvelopeModulator ().getSource ().equals (second.getAmplitudeEnvelopeModulator ().getSource ());
+    }
+
+
+    /**
+     * Test if the entries fit into the limits of one partial.
+     *
+     * @param sheet The entries
+     * @return True if they fit
+     */
     private static boolean fits (final List<Entry> sheet)
     {
         final List<Layer> layers = createLayers (sheet);
@@ -397,6 +531,12 @@ final class SynclavierRegenPartial
     }
 
 
+    /**
+     * Test if one of the layers has too many entries.
+     *
+     * @param layers The layers
+     * @return True if there is one
+     */
     private static boolean exceedsEntries (final List<Layer> layers)
     {
         for (final Layer layer: layers)
@@ -445,6 +585,12 @@ final class SynclavierRegenPartial
     }
 
 
+    /**
+     * Get the highest number of entries which are mapped to the same key.
+     *
+     * @param sheet The entries
+     * @return The number of entries
+     */
     private static int getMaxEntriesOfKey (final List<Entry> sheet)
     {
         final int [] counts = new int [128];
@@ -459,7 +605,13 @@ final class SynclavierRegenPartial
     }
 
 
-    private static void merge (final List<List<Entry>> sheets, final java.util.function.BiPredicate<List<Entry>, List<Entry>> condition)
+    /**
+     * Merges the entries of as many partials as possible.
+     *
+     * @param sheets The entries of all partials, contains the merged ones afterwards
+     * @param condition The condition which 2 of them must fulfill additionally to be merged
+     */
+    private static void merge (final List<List<Entry>> sheets, final BiPredicate<List<Entry>, List<Entry>> condition)
     {
         final List<List<Entry>> merged = new ArrayList<> ();
         for (final List<Entry> sheet: sheets)
@@ -486,6 +638,12 @@ final class SynclavierRegenPartial
     }
 
 
+    /**
+     * Test if all entries are limited to a velocity range without fades.
+     *
+     * @param sheet The entries
+     * @return True if limited
+     */
     private static boolean isVelocityLayer (final List<Entry> sheet)
     {
         for (final Entry entry: sheet)
@@ -500,31 +658,33 @@ final class SynclavierRegenPartial
      *
      * @param first The first entries
      * @param second The second entries
-     * @return True if the envelope and the panning are identical and the range of the gains and
-     *         tunings can be stored
+     * @return True if the envelope and the panning are identical and the range of the gains can be
+     *         stored. The tuning is no limit since whole semitones can be stored in the root key
      */
     private static boolean hasSameSettings (final List<Entry> first, final List<Entry> second)
     {
         final ISampleZone reference = first.get (0).zone ();
         double minGain = reference.getGain ();
         double maxGain = minGain;
-        double minTuning = reference.getTuning ();
-        double maxTuning = minTuning;
         for (final List<Entry> sheet: List.of (first, second))
             for (final Entry entry: sheet)
             {
                 final ISampleZone zone = entry.zone ();
-                if (!hasSamePanning (zone, reference) || !zone.getAmplitudeEnvelopeModulator ().getSource ().equals (reference.getAmplitudeEnvelopeModulator ().getSource ()))
+                if (!hasSameEnvelopeAndPanning (reference, zone))
                     return false;
                 minGain = Math.min (minGain, zone.getGain ());
                 maxGain = Math.max (maxGain, zone.getGain ());
-                minTuning = Math.min (minTuning, zone.getTuning ());
-                maxTuning = Math.max (maxTuning, zone.getTuning ());
             }
-        return maxGain - minGain <= MAX_GAIN_SPREAD && maxTuning - minTuning <= MAX_TUNING_SPREAD;
+        return maxGain - minGain <= MAX_GAIN_SPREAD;
     }
 
 
+    /**
+     * Adds an entry to the first list whose entries it alternates with.
+     *
+     * @param alternating The lists of alternating entries, a new one is added if necessary
+     * @param entry The entry to add
+     */
     private static void addAlternating (final List<List<Entry>> alternating, final Entry entry)
     {
         for (final List<Entry> entries: alternating)
@@ -541,24 +701,47 @@ final class SynclavierRegenPartial
 
     /**
      * Two zones with the same position in the sequence are played together, therefore they do not
-     * alternate with each other.
+     * alternate with each other. Not all sources provide a position. In that case the left and
+     * right zones of split stereo samples are detected by their panning.
      *
      * @param entries The entries to compare to
      * @param entry The entry to check
-     * @return True if one of the entries has the same position on the same keys
+     * @return True if one of the entries is played together with the given one on the same keys
      */
     private static boolean isSamePosition (final List<Entry> entries, final Entry entry)
     {
         final int position = getPosition (entry);
-        if (position <= 0)
-            return false;
         for (final Entry other: entries)
-            if (getPosition (other) == position && other.overlaps (entry))
+        {
+            if (!other.overlaps (entry))
+                continue;
+            final int otherPosition = getPosition (other);
+            if (position > 0 ? otherPosition == position : otherPosition <= 0 && isStereoPair (other.zone (), entry.zone ()))
                 return true;
+        }
         return false;
     }
 
 
+    /**
+     * Test if one of the zones is panned fully to the left and the other one fully to the right.
+     *
+     * @param first The first zone
+     * @param second The second zone
+     * @return True if panned to opposite sides
+     */
+    private static boolean isStereoPair (final ISampleZone first, final ISampleZone second)
+    {
+        return Math.min (first.getPanning (), second.getPanning ()) <= -0.99 && Math.max (first.getPanning (), second.getPanning ()) >= 0.99;
+    }
+
+
+    /**
+     * Get the position of an entry in the sequence.
+     *
+     * @param entry The entry
+     * @return The position starting with 1, less if there is none
+     */
     private static int getPosition (final Entry entry)
     {
         return entry.zone ().getPlayLogic () == PlayLogic.ALWAYS ? -1 : entry.zone ().getSequencePosition ();
@@ -572,8 +755,9 @@ final class SynclavierRegenPartial
      * @param entries The entries which alternate, all have the same velocity window
      * @param partials Where to add the partial
      * @param sheets Where to add the entries if there are no alternatives
+     * @param keepAlternatives False to use only the first alternative of each key
      */
-    private static void createRandomPartials (final List<Entry> entries, final List<SynclavierRegenPartial> partials, final List<List<Entry>> sheets)
+    private static void createRandomPartial (final List<Entry> entries, final List<SynclavierRegenPartial> partials, final List<List<Entry>> sheets, final boolean keepAlternatives)
     {
         final TreeSet<Integer> limits = new TreeSet<> ();
         for (final Entry entry: entries)
@@ -611,6 +795,8 @@ final class SynclavierRegenPartial
             return;
         }
 
+        if (!keepAlternatives)
+            numberOfLayers = 1;
         final List<Layer> layers = new ArrayList<> ();
         for (int i = 0; i < numberOfLayers; i++)
         {
@@ -630,10 +816,20 @@ final class SynclavierRegenPartial
             }
             layers.add (new Layer (0, 127, new ArrayList<> (layerEntries)));
         }
-        partials.add (new SynclavierRegenPartial (layers, entries.get (0).window (), true));
+        if (keepAlternatives)
+            partials.add (new SynclavierRegenPartial (layers, entries.get (0).window (), true));
+        else
+            splitToFit (layers.get (0).entries (), sheets);
     }
 
 
+    /**
+     * Calculates the least common multiple.
+     *
+     * @param first The first number
+     * @param second The second number
+     * @return The least common multiple
+     */
     private static int leastCommonMultiple (final int first, final int second)
     {
         int a = first;

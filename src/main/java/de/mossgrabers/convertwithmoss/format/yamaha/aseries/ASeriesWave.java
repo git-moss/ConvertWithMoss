@@ -18,7 +18,7 @@ import java.io.IOException;
 public class ASeriesWave
 {
     /** The size of the header in front of the audio. */
-    public static final int HEADER_SIZE        = 0x200;
+    public static final int  HEADER_SIZE        = 0x200;
 
     private static final int OFFSET_DATA_SIZE   = 0x1C;
     private static final int OFFSET_DATA_SIZE_2 = 0x20;

@@ -58,24 +58,24 @@ import de.mossgrabers.tools.ui.Functions;
 public class MPC3TrackFile
 {
     /** The format identifier in the first line of the file header. */
-    public static final String  HEADER_MAGIC      = "ACVS";
+    public static final String  HEADER_MAGIC          = "ACVS";
     /** The data type identifier in the third line of the file header. */
-    public static final String  HEADER_DATA_TYPE  = "SerialisableTrackData";
+    public static final String  HEADER_DATA_TYPE      = "SerialisableTrackData";
     /** The encoding identifier in the fourth line of the file header. */
-    public static final String  HEADER_ENCODING   = "json";
+    public static final String  HEADER_ENCODING       = "json";
     /** The suffix of the folder which holds the samples of a track. */
-    public static final String  TRACK_DATA_SUFFIX = "_[TrackData]";
+    public static final String  TRACK_DATA_SUFFIX     = "_[TrackData]";
 
-    private static final String TEMPLATE          = "de/mossgrabers/convertwithmoss/templates/mpc/keygroup-track-template.json";
-    private static final String VALUE0            = "value0";
+    private static final String TEMPLATE              = "de/mossgrabers/convertwithmoss/templates/mpc/keygroup-track-template.json";
+    private static final String VALUE0                = "value0";
     /** A track file always carries 128 instrument slots. */
-    private static final int    NUM_INSTRUMENTS   = 128;
+    private static final int    NUM_INSTRUMENTS       = 128;
 
     private static final int    TRIGGER_MODE_ONE_SHOT = 0;
     private static final int    TRIGGER_MODE_NOTE_OFF = 1;
     private static final int    TRIGGER_MODE_NOTE_ON  = 2;
 
-    private final ObjectMapper  mapper            = new ObjectMapper ();
+    private final ObjectMapper  mapper                = new ObjectMapper ();
     private final INotifier     notifier;
     private final int           layerLimit;
 
@@ -138,8 +138,8 @@ public class MPC3TrackFile
      * @param samplePrototype The prototype for the entries of the sample list
      * @param multisampleSource The multi-sample to store
      * @param sampleName The name which prefixes the sample files
-     * @return The number of key-groups which are necessary to store the multi-sample, only the first
-     *         128 are stored
+     * @return The number of key-groups which are necessary to store the multi-sample, only the
+     *         first 128 are stored
      */
     public int fillTrack (final ObjectNode trackNode, final ArrayNode samplesNode, final ObjectNode samplePrototype, final IMultisampleSource multisampleSource, final String sampleName)
     {
@@ -154,7 +154,8 @@ public class MPC3TrackFile
         final ObjectNode instrumentPrototype = instrumentsNode.get (0).deepCopy ();
         instrumentsNode.removeAll ();
 
-        // Stack the zones of all groups into key-groups by their key range and the settings which can
+        // Stack the zones of all groups into key-groups by their key range and the settings which
+        // can
         // only be set for the whole key-group
         final Map<String, List<List<ISampleZone>>> keygroupsMap = new LinkedHashMap<> ();
         final List<List<ISampleZone>> keygroups = new ArrayList<> ();
@@ -175,7 +176,8 @@ public class MPC3TrackFile
 
                 final int triggerMode = getTriggerMode (group, zone);
                 String stackKey = limitToDefault (zone.getKeyLow (), 0) + "-" + limitToDefault (zone.getKeyHigh (), 127) + "-" + triggerMode + "-" + muteGroups.getMuteGroup (zone);
-                // Round robin and random zones are stacked into 1 key-group for each velocity range:
+                // Round robin and random zones are stacked into 1 key-group for each velocity
+                // range:
                 // the MPC picks one of the layers of a key-group
                 final boolean isSequence = zone.getPlayLogic () != PlayLogic.ALWAYS;
                 if (isSequence)
@@ -185,7 +187,8 @@ public class MPC3TrackFile
                 List<ISampleZone> stack = stacks.isEmpty () ? null : stacks.get (stacks.size () - 1);
                 if (stack != null && isSequence && stack.size () >= this.layerLimit)
                 {
-                    // A 2nd key-group would play at the same time instead of continuing the sequence
+                    // A 2nd key-group would play at the same time instead of continuing the
+                    // sequence
                     this.notifier.logError ("IDS_MPC_MORE_THAN_N_LAYERS", Integer.toString (this.layerLimit), Integer.toString (zone.getKeyLow ()), Integer.toString (zone.getKeyHigh ()), Integer.toString (zone.getVelocityLow ()), Integer.toString (zone.getVelocityHigh ()));
                     continue;
                 }
@@ -369,7 +372,8 @@ public class MPC3TrackFile
         layerNode.put ("direction", zone.isReversed () ? 1 : 0);
         layerNode.put ("keyTrackEnable", zone.getKeyTracking () != 0);
 
-        // The MPC only plays the region of the slice information if the slice is set to 'Pad' (129).
+        // The MPC only plays the region of the slice information if the slice is set to 'Pad'
+        // (129).
         // 'All' (128) always plays the full sample. 'sampleStart' and 'sampleEnd' are not used for
         // playback
         layerNode.put ("sliceIndex", 129);

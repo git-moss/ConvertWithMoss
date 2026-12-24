@@ -23,9 +23,9 @@ public record MPCLayerTuning (int rootNote, double tuning)
 
 
     /**
-     * Calculate the root note and tuning of a layer from a zone. The tuning of a layer is limited. If
-     * the pitch follows the keyboard, the exceeding semitones can be stored by moving the root note,
-     * which results in the same pitch. Reports an error if the tuning needs to be limited.
+     * Calculate the root note and tuning of a layer from a zone. The tuning of a layer is limited.
+     * If the pitch follows the keyboard, the exceeding semitones can be stored by moving the root
+     * note, which results in the same pitch. Reports an error if the tuning needs to be limited.
      *
      * @param zone The zone
      * @param notifier Where to report errors
@@ -40,7 +40,7 @@ public record MPCLayerTuning (int rootNote, double tuning)
         if (zone.getKeyTracking () != 0 && Math.abs (tuning) > MAX_TUNING)
         {
             final int exceedingSemitones = (int) (tuning > 0 ? Math.ceil (tuning - MAX_TUNING) : Math.floor (tuning + MAX_TUNING));
-            final int movedRootNote = Math.clamp (rootNote - exceedingSemitones, 0, 127);
+            final int movedRootNote = Math.clamp ((long) rootNote - exceedingSemitones, 0, 127);
             tuning -= rootNote - movedRootNote;
             rootNote = movedRootNote;
         }
