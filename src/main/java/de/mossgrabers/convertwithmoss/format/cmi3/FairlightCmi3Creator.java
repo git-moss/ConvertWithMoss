@@ -48,7 +48,7 @@ public class FairlightCmi3Creator extends AbstractCreator<FairlightCmi3CreatorUI
     private static final String                 IDS_NOTIFY_STORING         = "IDS_NOTIFY_STORING";
     private static final Pattern                NON_WORD                   = Pattern.compile ("\\W");
 
-    private static final int                    VC_VERSION                 = 768;
+    private static final int                    VC_VERSION                 = 769;
     private static final int                    VC_NAME_SIZE               = 16;
     private static final int                    ZONE_TABLE_OFFSET          = 256;
     private static final int                    FUNC_BLOCK_BASE            = 768;
