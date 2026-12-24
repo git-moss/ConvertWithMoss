@@ -7,6 +7,7 @@ package de.mossgrabers.convertwithmoss.format.synclavier;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -15,6 +16,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.function.DoubleConsumer;
 import java.util.regex.Pattern;
 
@@ -32,6 +34,7 @@ import de.mossgrabers.convertwithmoss.core.model.ISampleLoop;
 import de.mossgrabers.convertwithmoss.core.model.ISampleZone;
 import de.mossgrabers.convertwithmoss.core.model.enumeration.FilterType;
 import de.mossgrabers.convertwithmoss.core.model.enumeration.LoopType;
+import de.mossgrabers.convertwithmoss.core.model.enumeration.PlayLogic;
 import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultFilter;
 import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultGroup;
 import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultSampleLoop;
@@ -62,6 +65,26 @@ public class SynclavierRegenDetector extends AbstractDetector<EmptySettingsUI>
     private static final String    DYN_ENV_SOURCE      = "SynclavierTBPIDynEnvSrc";
 
     private static final int       DYN_SOURCE_VELOCITY = 10;
+
+    // The patch list of a partial has up to 12 layers. The layer is stored in the entry index above
+    // the lowest 10 bits, the velocity range of a layer in its own line. If there is none the layer
+    // covers all velocities
+    private static final String    LAYER_VELOCITY      = "SynclavierPTPatchListVelocity";
+    private static final String    LAYER_SOURCE        = "SynclavierPTPILayerCode";
+    private static final int       LAYER_FACTOR        = 1024;
+    private static final int       LAYER_MOD_WHEEL     = 1;
+    private static final int       LAYER_RANDOM        = 2;
+
+    // The pitch bend range in semitones. The modulation slot which routes the pitch bend to the
+    // tuning can have its own range, which has precedence. This is the first slot by default
+    private static final String    BEND_DEPTH          = "SynclavierTBPIBendDepth";
+    private static final String    SLOT_BEND_DEPTH     = "SynclavierEMPIBendDepth";
+    private static final String    SLOT_SOURCE         = "SynclavierEMPISource";
+    private static final String    SLOT_DESTINATION    = "SynclavierEMPIDest";
+    private static final String    PITCH_BEND          = "SynclavierESPitchBend";
+    private static final String    TUNE_DESTINATION    = "SynclavierEDTune";
+    private static final double    DEFAULT_BEND_DEPTH  = 2.0;
+    private static final double    MAX_BEND_DEPTH      = 48.0;
 
     private static final String    PAN_PARAM           = "SynclavierPTPIPan";
     // The partial pan is stored as an integer in the range [-63..63], 0 is centered
@@ -159,8 +182,8 @@ public class SynclavierRegenDetector extends AbstractDetector<EmptySettingsUI>
 
 
     /**
-     * Parses a timbre text file and creates a multi-sample from it. Each active Synclavier
-     * <i>partial</i> becomes a group (layer), each patch list entry becomes a sample zone. Muted
+     * Parses a timbre text file and creates a multi-sample from it. Each layer of an active
+     * Synclavier <i>partial</i> becomes a group, each patch list entry becomes a sample zone. Muted
      * partials are skipped.
      *
      * @param file The timbre file
@@ -199,6 +222,12 @@ public class SynclavierRegenDetector extends AbstractDetector<EmptySettingsUI>
         final Map<Integer, Double> partialTrans = new TreeMap<> ();
         final Map<Integer, Double> partialOctaves = new TreeMap<> ();
         final Map<String, Double> filterParameters = new HashMap<> ();
+        final Map<Integer, Map<Integer, int []>> partialLayerRanges = new HashMap<> ();
+        final Map<Integer, Double> partialLayerSources = new HashMap<> ();
+        final Map<Integer, Double> slotBendDepths = new HashMap<> ();
+        final Map<Integer, String> slotSources = new HashMap<> ();
+        final Map<Integer, String> slotDestinations = new HashMap<> ();
+        double bendDepth = DEFAULT_BEND_DEPTH;
         int dynamicSource = -1;
         double timbreVolume = 0;
         double timbrePan = 0;
@@ -215,6 +244,18 @@ public class SynclavierRegenDetector extends AbstractDetector<EmptySettingsUI>
                         partials.computeIfAbsent (Integer.valueOf (partial), _ -> new ArrayList<> ()).add (tokens);
                 }
             }
+            else if (isKeyword (line, LAYER_VELOCITY))
+                collectLayerRange (partialLayerRanges, line);
+            else if (isKeyword (line, LAYER_SOURCE))
+                collectPartialScalar (partialLayerSources, line);
+            else if (isKeyword (line, BEND_DEPTH))
+                bendDepth = parseTrailingValue (line);
+            else if (isKeyword (line, SLOT_BEND_DEPTH))
+                collectPartialScalar (slotBendDepths, line);
+            else if (isKeyword (line, SLOT_SOURCE))
+                collectSlotName (slotSources, line);
+            else if (isKeyword (line, SLOT_DESTINATION))
+                collectSlotName (slotDestinations, line);
             else if (line.startsWith (AMP_ENVELOPE_PREFIX))
                 collectPartialParameter (partialEnvelopes, line, AMP_ENVELOPE_PREFIX);
             else if (line.startsWith (CROSSFADE_PREFIX))
@@ -250,6 +291,8 @@ public class SynclavierRegenDetector extends AbstractDetector<EmptySettingsUI>
             return Collections.emptyList ();
         }
 
+        final int bendRange = (int) Math.round (100.0 * getBendRange (bendDepth, slotBendDepths, slotSources, slotDestinations));
+
         final List<IGroup> groups = new ArrayList<> ();
         boolean hasActivePartial = false;
         for (final Map.Entry<Integer, List<String []>> partialEntry: partials.entrySet ())
@@ -263,7 +306,7 @@ public class SynclavierRegenDetector extends AbstractDetector<EmptySettingsUI>
                 continue;
             hasActivePartial = true;
 
-            final DefaultGroup group = new DefaultGroup ("Partial " + (partialEntry.getKey ().intValue () + 1));
+            final String partialName = "Partial " + (partialEntry.getKey ().intValue () + 1);
             final Map<String, Double> envelope = partialEnvelopes.get (partialEntry.getKey ());
             // The crossfade window is a velocity split only when the dynamic axis source is
             // velocity
@@ -283,33 +326,52 @@ public class SynclavierRegenDetector extends AbstractDetector<EmptySettingsUI>
             // The volume and the pan of the whole timbre add on top of the ones of the partial
             final double gainOffset = partialVolume.doubleValue () + timbreVolume;
             final double panningOffset = Math.clamp (((partialPan == null ? 0 : partialPan.doubleValue ()) + timbrePan) / PAN_RANGE, -1, 1);
-            if (panningOffset != 0)
-                group.setPanning (panningOffset);
-            group.setGain (gainOffset);
-            if (pitchOffset != 0)
-                group.setTuning (pitchOffset);
-            for (final String [] tokens: partialEntry.getValue ())
+            final int layerSource = partialLayerSources.getOrDefault (partialEntry.getKey (), ZERO).intValue ();
+            final Map<Integer, int []> layerRanges = partialLayerRanges.getOrDefault (partialEntry.getKey (), Collections.emptyMap ());
+            final List<Layer> layers = createLayers (partialEntry.getValue (), layerSource, layerRanges);
+            final boolean hasSeveralLayers = groupByLayer (partialEntry.getValue ()).size () > 1;
+            if (layerSource == LAYER_MOD_WHEEL && hasSeveralLayers)
+                this.notifier.log ("IDS_SYNCLAVIER_MOD_WHEEL_LAYERS", title, partialName);
+            for (final Layer layer: layers)
             {
-                final Optional<ISampleZone> zoneOpt = this.createZone (folder, sampleIndex, tokens);
-                if (zoneOpt.isPresent ())
+                final DefaultGroup group = new DefaultGroup (layers.size () == 1 ? partialName : partialName + " Layer " + (layer.index () + 1));
+                if (panningOffset != 0)
+                    group.setPanning (panningOffset);
+                group.setGain (gainOffset);
+                if (pitchOffset != 0)
+                    group.setTuning (pitchOffset);
+                for (final String [] tokens: layer.entries ())
                 {
-                    final ISampleZone zone = zoneOpt.get ();
-                    applyAmplitudeEnvelope (zone, envelope);
-                    if (crossfade != null)
-                        applyVelocityWindow (zone, crossfade);
-                    if (panningOffset != 0)
-                        zone.setPanning (panningOffset);
-                    zone.setGain (zone.getGain () + gainOffset);
-                    if (pitchOffset != 0)
-                        zone.setTuning (zone.getTuning () + pitchOffset);
-                    final Optional<IFilter> zoneFilter = buildFilter (filterParameters);
-                    if (zoneFilter.isPresent ())
-                        zone.setFilter (zoneFilter.get ());
-                    group.addSampleZone (zone);
+                    final Optional<ISampleZone> zoneOpt = this.createZone (folder, sampleIndex, tokens);
+                    if (zoneOpt.isPresent ())
+                    {
+                        final ISampleZone zone = zoneOpt.get ();
+                        applyAmplitudeEnvelope (zone, envelope);
+                        if (crossfade != null)
+                            applyVelocityWindow (zone, crossfade);
+                        if (!limitVelocity (zone, layer.velocityLow (), layer.velocityHigh ()))
+                            continue;
+                        if (layerSource == LAYER_RANDOM && hasSeveralLayers)
+                        {
+                            zone.setPlayLogic (PlayLogic.RANDOM);
+                            zone.setSequencePosition (getLayer (tokens) + 1);
+                        }
+                        zone.setBendUp (bendRange);
+                        zone.setBendDown (-bendRange);
+                        if (panningOffset != 0)
+                            zone.setPanning (panningOffset);
+                        zone.setGain (zone.getGain () + gainOffset);
+                        if (pitchOffset != 0)
+                            zone.setTuning (zone.getTuning () + pitchOffset);
+                        final Optional<IFilter> zoneFilter = buildFilter (filterParameters);
+                        if (zoneFilter.isPresent ())
+                            zone.setFilter (zoneFilter.get ());
+                        group.addSampleZone (zone);
+                    }
                 }
+                if (!group.getSampleZones ().isEmpty ())
+                    groups.add (group);
             }
-            if (!group.getSampleZones ().isEmpty ())
-                groups.add (group);
         }
 
         if (!hasActivePartial)
@@ -332,6 +394,158 @@ public class SynclavierRegenDetector extends AbstractDetector<EmptySettingsUI>
         if (folder != null)
             metadata.setCreator (folder.getName ());
         return Collections.singletonList (multisampleSource);
+    }
+
+
+    /**
+     * A layer of the patch list of a partial.
+     *
+     * @param index The index of the layer
+     * @param velocityLow The lowest velocity which plays the layer
+     * @param velocityHigh The highest velocity which plays the layer
+     * @param entries The tokens of the patch list entries of the layer
+     */
+    private record Layer (int index, int velocityLow, int velocityHigh, List<String []> entries)
+    {
+        // Intentionally empty
+    }
+
+
+    /**
+     * Distributes the patch list entries of a partial to its layers.
+     *
+     * @param entries The tokens of all patch list entries of the partial
+     * @param layerSource What selects the layer: 0 = velocity, 1 = modulation wheel, 2 = random
+     * @param layerRanges The value ranges of the layers, a layer without one covers all values
+     * @return The layers. If selected by velocity, their ranges do not overlap
+     */
+    private static List<Layer> createLayers (final List<String []> entries, final int layerSource, final Map<Integer, int []> layerRanges)
+    {
+        // Layers which are selected randomly stay together in one group. They have no value ranges
+        if (layerSource == LAYER_RANDOM)
+            return Collections.singletonList (new Layer (0, 0, 127, entries));
+
+        final Map<Integer, List<String []>> layerEntries = groupByLayer (entries);
+        final List<Layer> layers = new ArrayList<> ();
+
+        // Only one layer is played for each value. If the ranges overlap the last one is used
+        final int [] valueLayers = new int [128];
+        Arrays.fill (valueLayers, -1);
+        for (final Integer layer: layerEntries.keySet ())
+        {
+            final int [] range = layerRanges.get (layer);
+            for (int value = range == null ? 0 : range[0]; value <= (range == null ? 127 : range[1]); value++)
+                valueLayers[value] = layer.intValue ();
+        }
+
+        // There is no modulation wheel split in the model, therefore use the layer which is played
+        // with the wheel at rest
+        if (layerSource == LAYER_MOD_WHEEL)
+        {
+            for (final int layer: valueLayers)
+                if (layer >= 0)
+                {
+                    layers.add (new Layer (layer, 0, 127, layerEntries.get (Integer.valueOf (layer))));
+                    break;
+                }
+            return layers;
+        }
+
+        int start = 0;
+        for (int value = 1; value <= valueLayers.length; value++)
+            if (value == valueLayers.length || valueLayers[value] != valueLayers[start])
+            {
+                if (valueLayers[start] >= 0)
+                    layers.add (new Layer (valueLayers[start], start, value - 1, layerEntries.get (Integer.valueOf (valueLayers[start]))));
+                start = value;
+            }
+        return layers;
+    }
+
+
+    private static Map<Integer, List<String []>> groupByLayer (final List<String []> entries)
+    {
+        final Map<Integer, List<String []>> layerEntries = new TreeMap<> ();
+        for (final String [] tokens: entries)
+            layerEntries.computeIfAbsent (Integer.valueOf (getLayer (tokens)), _ -> new ArrayList<> ()).add (tokens);
+        return layerEntries;
+    }
+
+
+    private static int getLayer (final String [] tokens)
+    {
+        return Math.max (0, parseInt (tokens[1], 0)) / LAYER_FACTOR;
+    }
+
+
+    /**
+     * Collects the velocity range of a patch list layer. The line format is "&lt;keyword&gt;
+     * &lt;partial&gt; &lt;layer&gt; &lt;low&gt; &lt;high&gt;".
+     *
+     * @param map The target map, the layer ranges by the partial index
+     * @param line The line to parse
+     */
+    private static void collectLayerRange (final Map<Integer, Map<Integer, int []>> map, final String line)
+    {
+        final String [] tokens = WHITESPACE_PATTERN.split (line);
+        if (tokens.length < 5)
+            return;
+        final int partial = parseInt (tokens[1], -1);
+        final int layer = parseInt (tokens[2], -1);
+        final int low = parseInt (tokens[3], -1);
+        final int high = parseInt (tokens[4], -1);
+        if (partial >= 0 && layer >= 0 && low >= 0 && high <= 127 && low <= high)
+            map.computeIfAbsent (Integer.valueOf (partial), _ -> new HashMap<> ()).put (Integer.valueOf (layer), new int []
+            {
+                low,
+                high
+            });
+    }
+
+
+    /**
+     * Collects the symbolic name of a modulation source or destination, which is the last token of
+     * the line. In contrast to the number in front of it, it is identical in all firmware versions.
+     *
+     * @param map The target map, the names by the index of the modulation slot
+     * @param line The line to parse
+     */
+    private static void collectSlotName (final Map<Integer, String> map, final String line)
+    {
+        final String [] tokens = WHITESPACE_PATTERN.split (line);
+        if (tokens.length < 6)
+            return;
+        final int slot = parseInt (tokens[1], -1);
+        if (slot >= 0)
+            map.put (Integer.valueOf (slot), tokens[5]);
+    }
+
+
+    /**
+     * Get the pitch bend range.
+     *
+     * @param bendDepth The range of the timbre in semitones
+     * @param slotBendDepths The ranges of the modulation slots which have their own one
+     * @param slotSources The names of the modulation sources which are not the default
+     * @param slotDestinations The names of the modulation destinations which are not the default
+     * @return The range in semitones, 0 if the pitch bend is not routed to the tuning
+     */
+    private static double getBendRange (final double bendDepth, final Map<Integer, Double> slotBendDepths, final Map<Integer, String> slotSources, final Map<Integer, String> slotDestinations)
+    {
+        final Set<Integer> slots = new TreeSet<> (slotSources.keySet ());
+        slots.add (Integer.valueOf (0));
+        for (final Integer slot: slots)
+        {
+            final boolean isFirst = slot.intValue () == 0;
+            final String source = slotSources.getOrDefault (slot, isFirst ? PITCH_BEND : "");
+            final String destination = slotDestinations.getOrDefault (slot, isFirst ? TUNE_DESTINATION : "");
+            if (PITCH_BEND.equals (source) && TUNE_DESTINATION.equals (destination))
+            {
+                final Double slotBendDepth = slotBendDepths.get (slot);
+                return Math.clamp (slotBendDepth == null ? bendDepth : slotBendDepth.doubleValue (), 0, MAX_BEND_DEPTH);
+            }
+        }
+        return 0;
     }
 
 
@@ -753,12 +967,14 @@ public class SynclavierRegenDetector extends AbstractDetector<EmptySettingsUI>
         final double resonance = filterParameters.getOrDefault ("Resonance", ZERO).doubleValue ();
         final double cutoffHz = MathUtils.denormalizeCutoff (Math.clamp (cutoff.doubleValue (), 0, 1));
 
-        // The contour levels in octaves relative to the cutoff, which is the sustain level (0).
+        // The contour levels in octaves relative to the cutoff, which is the sustain level (0) if
+        // it does not have an offset on its own.
         // With an instant attack the contour jumps to the peak, so the start level has no effect.
         final double attackTime = filterParameters.getOrDefault (TAG_ATTACK, ZERO).doubleValue ();
         final double peak = filterParameters.getOrDefault ("PeakDelta", ZERO).doubleValue ();
         final double start = attackTime > 0 ? filterParameters.getOrDefault ("StartDelta", ZERO).doubleValue () : peak;
         final double end = filterParameters.getOrDefault ("DecayDelta", ZERO).doubleValue ();
+        final double sustain = filterParameters.getOrDefault ("SustainDelta", ZERO).doubleValue ();
 
         // The envelope of the model is unipolar - levels from 0 to 1 scaled by a signed depth -
         // while the contour may lie on both sides of the cutoff. Therefore the filter cutoff is
@@ -766,8 +982,8 @@ public class SynclavierRegenDetector extends AbstractDetector<EmptySettingsUI>
         // When the attack sweeps downwards (the peak is the lowest point) the cutoff is moved to
         // the highest point instead and the depth is negative, so the peak is the full level in
         // both cases - the level which creators without a peak level assume.
-        final double floor = Math.min (0, Math.min (start, Math.min (peak, end)));
-        final double top = Math.max (0, Math.max (start, Math.max (peak, end)));
+        final double floor = Math.min (sustain, Math.min (start, Math.min (peak, end)));
+        final double top = Math.max (sustain, Math.max (start, Math.max (peak, end)));
         final double span = top - floor;
         final boolean downwards = peak == floor && peak < top;
         final double base = downwards ? top : floor;
@@ -783,7 +999,7 @@ public class SynclavierRegenDetector extends AbstractDetector<EmptySettingsUI>
             cutoffModulator.setDepth (Math.clamp ((downwards ? -span : span) / OCTAVES_FULL_DEPTH, -1, 1));
             filterEnvelope.setStartLevel (contourLevel (start, base, span, downwards));
             filterEnvelope.setHoldLevel (contourLevel (peak, base, span, downwards));
-            filterEnvelope.setSustainLevel (contourLevel (0, base, span, downwards));
+            filterEnvelope.setSustainLevel (contourLevel (sustain, base, span, downwards));
             filterEnvelope.setEndLevel (contourLevel (end, base, span, downwards));
         }
 
@@ -837,6 +1053,30 @@ public class SynclavierRegenDetector extends AbstractDetector<EmptySettingsUI>
         final Double out = crossfade.get ("Out");
         if (out != null)
             zone.setVelocityCrossfadeHigh (Math.max (0, high - (int) Math.round (out.doubleValue ())));
+    }
+
+
+    /**
+     * Limits the velocity range of a zone to the one of its layer.
+     *
+     * @param zone The zone to limit
+     * @param low The lowest velocity of the layer
+     * @param high The highest velocity of the layer
+     * @return False if the zone is never played
+     */
+    private static boolean limitVelocity (final ISampleZone zone, final int low, final int high)
+    {
+        final int zoneLow = zone.getVelocityLow ();
+        final int zoneHigh = zone.getVelocityHigh ();
+        final int newLow = Math.max (low, zoneLow);
+        final int newHigh = Math.min (high, zoneHigh);
+        if (newLow > newHigh)
+            return false;
+        zone.setVelocityLow (newLow);
+        zone.setVelocityHigh (newHigh);
+        zone.setVelocityCrossfadeLow (Math.max (0, zone.getVelocityCrossfadeLow () - (newLow - zoneLow)));
+        zone.setVelocityCrossfadeHigh (Math.max (0, zone.getVelocityCrossfadeHigh () - (zoneHigh - newHigh)));
+        return true;
     }
 
 
