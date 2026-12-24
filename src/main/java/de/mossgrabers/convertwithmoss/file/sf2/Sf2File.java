@@ -772,6 +772,25 @@ public class Sf2File extends AbstractRIFFFile
 
 
     /**
+     * Check if at least one of the samples of all presets has 24-bit.
+     *
+     * @return True if there is a 24-bit sample
+     */
+    private boolean contains24BitSamples ()
+    {
+        for (final Sf2Preset sf2Preset: this.presets)
+            for (int presetZoneIndex = 0; presetZoneIndex < sf2Preset.getZoneCount (); presetZoneIndex++)
+            {
+                final Sf2Instrument instrument = sf2Preset.getZone (presetZoneIndex).getInstrument ();
+                for (int instZoneIndex = 0; instZoneIndex < instrument.getZoneCount (); instZoneIndex++)
+                    if (instrument.getZone (instZoneIndex).getSample ().getSample24Data ().length > 0)
+                        return true;
+            }
+        return false;
+    }
+
+
+    /**
      * Creates all preset data sub-chunks from the preset list.
      *
      * @throws IOException Could not write the preset chunks
@@ -790,6 +809,8 @@ public class Sf2File extends AbstractRIFFFile
         }
 
         // Create data chunk
+
+        final boolean contains24BitSamples = this.contains24BitSamples ();
 
         // Work around the GB limit of Java arrays
         final File tempSampleDataFile = File.createTempFile ("temp-sd", ".bin");
@@ -810,8 +831,15 @@ public class Sf2File extends AbstractRIFFFile
                     for (int instZoneIndex = 0; instZoneIndex < instrument.getZoneCount (); instZoneIndex++)
                     {
                         final Sf2SampleDescriptor sample = instrument.getZone (instZoneIndex).getSample ();
-                        sampleOut.write (sample.getSampleData ());
-                        sample24Out.write (sample.getSample24Data ());
+                        final byte [] sampleData = sample.getSampleData ();
+                        final byte [] sample24Data = sample.getSample24Data ();
+                        sampleOut.write (sampleData);
+                        // The sm24 sub-chunk needs 1 byte for each sample data point of the smpl
+                        // sub-chunk. Therefore, 16-bit samples are filled up with zeros if there
+                        // are
+                        // 24-bit samples as well
+                        if (contains24BitSamples)
+                            sample24Out.write (sample24Data.length == 0 ? new byte [sampleData.length / 2] : sample24Data);
                     }
                 }
             }

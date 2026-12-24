@@ -130,6 +130,7 @@ public class Sf2Detector extends AbstractDetector<Sf2DetectorUI>
     private List<IMultisampleSource> parseSF2File (final File sourceFile, final Sf2File sf2File, final String [] parts) throws IOException
     {
         final List<IMultisampleSource> multisamples = new ArrayList<> ();
+        final Map<String, Sf2SampleData> sharedSampleData = new HashMap<> ();
 
         final List<Sf2Preset> presets = sf2File.getPresets ();
         // -1 since the last one only signals the end of the presets list
@@ -191,7 +192,7 @@ public class Sf2Detector extends AbstractDetector<Sf2DetectorUI>
                 presetName = getFullPresetName (presetName, FileUtils.getNameWithoutType (sourceFile));
             if (this.settingsConfiguration.addFileName () || this.settingsConfiguration.addProgramNumber ())
                 presetName = this.addPrefixes (presetName, preset.getProgramNumber (), FileUtils.getNameWithoutType (sourceFile));
-            final IMultisampleSource multisampleSource = this.createMultisampleSource (sourceFile, parts, presetName, this.combineToStereo (groups));
+            final IMultisampleSource multisampleSource = this.createMultisampleSource (sourceFile, parts, presetName, shareSampleData (this.combineToStereo (groups), sharedSampleData));
 
             // Skip "empty" presets which reference no samples. Commercial SoundFonts often carry
             // marker presets named after the vendor or the copyright (e.g. "E-mu Systems 2007")
@@ -505,6 +506,25 @@ public class Sf2Detector extends AbstractDetector<Sf2DetectorUI>
         }
 
         ensureUniqueSampleNames (groups);
+        return groups;
+    }
+
+
+    /**
+     * Zones which play the same audio get the same sample data object, which allows the creators to
+     * store the audio only once. This needs to happen after the left and right samples were
+     * combined since this modifies the sample data.
+     *
+     * @param groups The groups with the combined samples
+     * @param sharedSampleData The already known sample data of the SoundFont
+     * @return The groups for convenience
+     */
+    private static List<IGroup> shareSampleData (final List<IGroup> groups, final Map<String, Sf2SampleData> sharedSampleData)
+    {
+        for (final IGroup group: groups)
+            for (final ISampleZone zone: group.getSampleZones ())
+                if (zone.getSampleData ().orElse (null) instanceof final Sf2SampleData sampleData)
+                    zone.setSampleData (sharedSampleData.computeIfAbsent (getSampleKey (sampleData), _ -> sampleData));
         return groups;
     }
 

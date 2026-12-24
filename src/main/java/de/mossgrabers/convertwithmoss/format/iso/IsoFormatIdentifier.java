@@ -12,6 +12,7 @@ import java.util.Arrays;
 
 import de.mossgrabers.convertwithmoss.format.roland.s5xx.S5xxDiskImageHeader;
 import de.mossgrabers.convertwithmoss.format.roland.s5xx.S5xxSamplerType;
+import de.mossgrabers.convertwithmoss.format.yamaha.aseries.ASeriesDiskImage;
 
 
 /**
@@ -96,6 +97,10 @@ public class IsoFormatIdentifier
     {
         if (data == null || data.length < MINIMUM_NUMBER_OF_REQUIRED_BYTES)
             return IsoFormat.UNKNOWN;
+
+        // Yamaha A4000/A5000
+        if (ASeriesDiskImage.DISK_TAG.equals (readString (data, 0, ASeriesDiskImage.DISK_TAG.length ())))
+            return IsoFormat.YAMAHA_A_SERIES;
 
         // E-mu EOS (Emulator IV series) - the proprietary EMU3 filesystem
         if ("EMU3".equals (readString (data, 0, 4)))

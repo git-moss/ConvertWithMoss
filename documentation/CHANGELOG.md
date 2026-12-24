@@ -1,7 +1,59 @@
 # Changes
 
+## 22.2.0 (work-in-progress)
+
+* Fixed: The destination (or source) area got wider when clicking on a drop-down list in a wide window, e.g. 'Output' of the Yamaha A4000/A5000. Both areas now always have the same width.
+* Akai MPC / Force (checked against the format documentation of the inMusic MPC SDK)
+  * New: MPC 3 programs (XPM in JSON format, MPC 3.11 or later) of type drum are read, each pad becomes a zone on the MIDI note of the pad note map, including its trigger mode (e.g. one-shot) and whether its layers are cycled or chosen randomly. Other program types (plugin, MIDI, CV, audio) are reported as unsupported.
+  * New: Drum tracks are read from track files (*.xtd) and projects (*.xpj), also as the instruments of a performance.
+  * New: Uncompressed MPC 3 files (XPM, XTY, XPJ) are read as well, the MPC itself also loads them.
+  * New: The mute groups are read and written (XPM, XTY, XPJ, XTD read only), e.g. a closed hi-hat which stops the open one.
+  * Fixed: The tuning of layers in written XTY/XPJ files was cut off at 36 semitones up and down. The exceeding semitones are now stored in the root note, also in written XPM files, which contained values outside of the range of the MPC.
+  * Fixed: The root note of a layer which uses the root note of its sample (0) was read 1 semitone too low, the root note in the sample list is the MIDI note (e.g. 60), only the one of a layer is stored 1 higher. Written XTY/XPJ files stored the root note of the sample list 1 higher as well.
+  * Fixed: The samples of MPC 3 programs (since program version 6) and of track files (since track version 6) are listed in the program, they were only looked up in the sample list of the file. The layers are matched to the sample list by the file path, the name is only a fallback.
+  * Fixed: The played region of a layer is read from its slice information, the MPC ignores the sample start/end of the layer.
+  * Fixed: Only the first 'numKeygroups' instruments of a key-group program are read.
+  * Fixed: Keygroups of MPC 3 files (XTY, XPJ) which ignore the base note were read with key tracking, they always play at their own pitch.
+  * Fixed: The trigger mode (one-shot, note-off) and the cycle/random setting of the layers of MPC 3 files (XTY, XPJ) were not read.
+  * Fixed: Some written XPJ projects could not be opened in MPC 3.11 (no error message was shown), depending on how their data happened to be compressed.
+  * Fixed: Round robin, random and release-triggered zones were written to XTY/XPJ files as normal layers, all of them played at once. They are now stored as cycled, random and note-off keygroups.
+  * Fixed: No error was shown if a multi-sample needs more than the 128 keygroups of a XTY/XPJ track, the other keygroups were silently left out.
+  * Fixed: Written XTY layers ignored the start and end of the zone and always played the full sample.
+  * Fixed: The end of the played region of written XTY/XPJ layers is set to the sample length if the zone has no end and the pitch of a layer is stored consistent with its coarse and fine tuning. Written projects list the samples of each track in its program as well.
+  * Fixed: Legacy XML programs (XPM) are recognized by their first character '<' and the program type is matched case-insensitively ('Clip' programs are read as drum programs).
+  * Fixed: The order of cycled layers in legacy XML programs (XPM) was not read, e.g. all layers of a keygroup played at once in a written SFZ.
+  * Fixed: Written legacy XML programs (XPM) are indented by 2 spaces, the MPC reads the program name from a line which starts with exactly 4 spaces.
+* Fairlight CMI
+  * Fixed: Written Series III voices did not load correctly in QasarBeach: the first sub-voice could not be read, sub-voices were out of tune and sample loops did not work. The files are now also written with the same version number as the original voices (thanks to PythonBlue).
+* GigaStudio/GigaSampler
+  * Fixed: Mono samples which share keys with stereo samples are written as stereo samples since GigaStudio does not support mixing them.
+* Korg KMP
+  * Fixed: A centered mono sample was only written to the KMP file of the right channel if it was the first one and all others were panned hard left or right.
+* NI Maschine
+  * New: Maschine 2/3 groups (*.mxgrp) can be read. A group is converted into one drum kit with the pads on the MIDI notes 36 to 51, incl. the volume, panning and choke group of the pads. Pads which do not contain a Sampler (e.g. plugins and drum synths) are ignored. Before, only the first pad was converted if the ending of such a file was changed to *.mxsnd.
+  * Improved: Samples of libraries are looked up with their full path relative to the folder of the library, e.g. 'Samples/Drums/Kick', before searching only for their file name.
+  * Fixed: In rare cases the data of a preset was split at a wrong position if the length of a sample path looked like the start of the next parameter.
+* SFZ
+  * Fixed: The tuning of a region (transpose and tune) was cut off at 36 semitones up and down when reading, it is now read up to 127 semitones.
+* SoundFont 1/2
+  * Fixed: Mono samples were converted to stereo samples with 2 identical channels, which doubled their size (e.g. in the memory of a hardware sampler). They are now kept as mono samples.
+  * Improved: Zones which play the same sample share its audio, so that destination formats which support it store the audio only once, e.g. the 17 samples of a piano with 1056 zones. This also applies if the samples are processed (e.g. trimmed, normalized or reduced in bit depth), with all source formats.
+  * Fixed: Samples in written SoundFont 2 files could start too early. Each sample with an odd length moved the start of all following samples by 1 more frame, e.g. by up to 576 frames in a file with 2112 samples, and the 2 channels of a stereo sample against each other.
+  * Fixed: The filter cutoff in written SoundFont 2 files was limited to 1500Hz-13.5kHz, e.g. a cutoff of 115Hz was written as 1500Hz, which sounded far too bright. The full range of the format (about 20Hz to 20kHz) is now used.
+  * Fixed: Written SoundFont 2 files which contain 16-bit as well as 24-bit samples had an invalid chunk for the additional 8 bits of the 24-bit samples (it was too short and shifted), so these samples were only read with 16-bit.
+* Synclavier Regen (updated to firmware 1.20)
+  * New: The layers of the patch list (since firmware 1.10) are read and written. Before, all layers of a partial were read as playing together at all velocities. Velocity ranges without cross-fades are now written as the layers of one partial, which leaves the other partials free and allows more than 12 velocity ranges.
+  * New: Round-robin and random zones are written as randomly selected layers, before all of them were played at once. If a timbre needs more than 12 partials (each velocity range with round-robins needs its own), only the first alternative of some velocity ranges is written. Randomly selected layers are read as random zones.
+  * New: The pitch bend range is read and written, before it was always 2 semitones.
+  * New: The sustain level offset of the note filter envelope is read.
+  * Fixed: Partials with more than 128 zones were written with entries which the Regen ignores. The zones are distributed to several layers or partials.
+  * Fixed: Zones with different velocity ranges in the same group were written with one common velocity range and therefore overlapped.
+  * Fixed: Zones with the velocity range 1-127 were written as velocity limited.
+  * Fixed: Zones whose tuning differs by more than 125 cents from the other zones of the partial were written with a wrong pitch, e.g. +1.25 instead of +2 semitones. The exceeding semitones are now stored in the root key.
+
 ## 22.1.0
 
+* New: Added support for the Yamaha A4000 and A5000 samplers. Programs are read from hard disk images (*.hds, *.img; the ISO/IMG source reads the ones ending with *.img as well) and from folders with volumes (PROG, SBNK, SMPL). Each program becomes a multi-sample with the key and velocity ranges, tuning, level, panning, velocity sensitivity, loops (incl. loop until release, reverse and one-shot), amplitude envelope, pitch bend range, alternate group, filter, filter envelope, pitch envelope and LFO (pitch, amplitude and cutoff) of its samples, incl. the settings of sample banks and the offsets of the program. Multi-samples are written as volumes with a program and its samples, into a hard disk image which the samplers mount as a SCSI disk or as volume folders. A library which does not fit on one disk is written into several images. The samples can be sent to effect 1 of the program instead of the stereo output.
 * New: Added support for Akai S612, S700 and X7000 QuickDisk images (*.qd, HxC/FlashFloppy format), read only. Each disk becomes a multi-sample. S700/X7000: the sample's loop, sample rate, root key, key range (first program in which it is used), loudness, filter, release and vibrato. S612: start, end, loop (forward or alternating), transposition, fine tuning, filter, decay and vibrato.
 * New: Added support for SoundFont 1 files (*.sbk, Creative Sound Blaster AWE32), read only. They are read with the SoundFont 2 code and their parameters are converted into the units of SoundFont 2. Zones which use samples from the ROM of the sound card are skipped since the samples are not contained in the file.
 * New: Added support for sound banks of the Dream SAM9407 (*.94b, e.g. Guillemot Maxi Studio ISIS, Terratec EWS64, Hoontech SoundTrack), read only. Each instrument and drum set becomes a multi-sample with its samples, key and velocity ranges, layers, loops and tuning. The format was reverse-engineered, envelopes and filter are not converted.

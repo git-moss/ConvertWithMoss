@@ -118,6 +118,7 @@ The following multi-sample formats are supported:
 * [TAL Sampler](#tal-sampler)
 * [Teenage Engineering OP-XY](#teenage-engineering-op-xy)
 * [Waldorf Quantum MkI, MkII / Iridium / Iridium Core](#waldorf-quantum-mki-mkii--iridium--iridium-core)
+* [Yamaha A4000/A5000](#yamaha-a4000a5000)
 * [Yamaha YSFC](#yamaha-ysfc)
 
 ## 1010music bento
@@ -258,14 +259,16 @@ The Akai MESA S3P format is a computer-side representation of Akai S-series prog
 
 ### Keygroups / Drum
 
-A MPC Keygroup or MPC Drum setup is stored in a folder. It contains a description file (.xpm) and the sample files (.WAV). Both keygroup and drum types are supported.
+A MPC Keygroup or MPC Drum setup is stored in a folder. It contains a description file (.xpm) and the sample files (.WAV). Both keygroup and drum types are supported. Each pad of a drum program is mapped to the MIDI note which is set for the pad.
+
+There are 2 different formats of the description file, both can be read: MPC 2 programs are XML files with the samples in the same folder. MPC 3 programs (written by MPC 3.11 or later) have the same structure as the program of a track, see below, and their samples are in a folder which ends with '_\[ProgramData\]'. Plugin, MIDI, CV and audio programs contain no samples and are not supported.
 
 ### Akai MPC Project/Track
 
-A track file (*.xty) is a MPC v3 specific file that saves all settings, samples, macros, FX and MIDI data associated with a track. A track consists of two elements; the track file itself and a trackData folder containing the samples used within the track (ending with '_\[TrackData\]'). If the track contains a keygroup it is extracted as a multi-sample source.
-A project file (*.xpj) contains all track and project settings. All tracks which contain a keygroup are extracted as a multi-sample source.
+A track file (*.xty for keygroup tracks, *.xtd for drum tracks) is a MPC v3 specific file that saves all settings, samples, macros, FX and MIDI data associated with a track. A track consists of two elements; the track file itself and a trackData folder containing the samples used within the track (ending with '_\[TrackData\]'). The keygroup or drum kit of the track is extracted as a multi-sample source.
+A project file (*.xpj) contains all track and project settings. All tracks which contain a keygroup or a drum kit with samples are extracted as a multi-sample source, its samples are in a folder which ends with '_\[ProjectData\]'. Uncompressed MPC 3 files can be read as well.
 
-If 'Performance' is selected as the source type, project and track files are read as performances: each track which contains a keygroup becomes one instrument with the MIDI input channel ('All' or 1-16), the volume and panorama of the track mixer and the transposition of the keygroup.
+If 'Performance' is selected as the source type, project and track files are read as performances: each track which contains a keygroup or a drum kit with samples becomes one instrument with the MIDI input channel ('All' or 1-16), the volume and panorama of the track mixer and the transposition of the keygroup (drum kits are not transposed).
 
 ### Source Options
 
@@ -273,15 +276,18 @@ If 'Performance' is selected as the source type, project and track files are rea
 
 ### Destination Options
 
-* Output Format (only shown if 'Preset' is selected as the destination type): Writes either a MPC 2 keygroup - a folder with the description file (.xpm) and the samples - or a MPC 3 track file (.xty) with its sample folder (ending with '_\[TrackData\]'). The track files replicate the complete 'SerialisableTrackData' structure of files written by MPC firmware 3.7 - all 128 instrument slots with their layers, the key-group performance controls and the sample list - but have not been verified in the MPC 3 software itself yet; reports welcome.
+* Output Format (only shown if 'Preset' is selected as the destination type): Writes either a MPC 2 keygroup - a folder with the description file (.xpm) and the samples - or a MPC 3 track file (.xty) with its sample folder (ending with '_\[TrackData\]'). The track files replicate the complete 'SerialisableTrackData' structure of files written by MPC firmware 3.7 - all 128 instrument slots with their layers, the key-group performance controls and the sample list. They were tested with the MPC 3.11 desktop software.
 * If 'Performance' is selected as the destination type, a MPC 3 project file (.xpj) is written with its sample folder (ending with '_\[ProjectData\]'), independent of the Output Format. Each instrument becomes one keygroup track with its MIDI input channel, volume, panorama and transposition.
-* If 'Preset Library' is selected as the destination type, all multi-samples are written as keygroup tracks into one MPC 3 project file (.xpj) with its sample folder, independent of the Output Format. The tracks receive on all MIDI channels. The projects are based on an empty project written by the MPC 3.10 software and require MPC firmware/software 3.10 or later.
+* If 'Preset Library' is selected as the destination type, all multi-samples are written as keygroup tracks into one MPC 3 project file (.xpj) with its sample folder, independent of the Output Format. The tracks receive on all MIDI channels. The projects are based on an empty project written by the MPC 3.10 software and require MPC firmware/software 3.10 or later. They were tested with the MPC 3.11 desktop software.
 * Limit layers to (only shown if 'Preset' is selected as the destination type): MPC Firmware 3.4 increased the number of possible layers in a keygroup to 8. This option allows you to choose between 4 (for older firmware revisions) or 8. Projects (Preset Library, Performance) always use 8 layers since they require MPC 3.10.
 
 ### Destination Restrictions
 
-* A round robin or random keygroup can only contain up to 4/8 layers (groups), since the MPC picks one of the layers of a keygroup. An error is displayed in this case but the file is converted anyway.
-* Only 128 keygroups are allowed. An error is displayed in this case but the file is written anyway but might not be loadable.
+* A round robin or random keygroup can only contain up to 4/8 layers (groups), since the MPC picks one of the layers of a keygroup. An error is displayed in this case and the additional layers are left out.
+* Only 128 keygroups are allowed. An error is displayed if there are more. XTY and XPJ files only contain the first 128 keygroups. XPM files contain all of them but might not be loadable.
+* The trigger mode (one-shot, note-off, note-on) is a setting of the whole keygroup. In XTY and XPJ files zones with different trigger modes are therefore written to different keygroups, even if they have the same key range.
+* The mute group (exclusive group) is a setting of the whole keygroup as well. There are 32 mute groups; if the numbers of the source are higher, they are numbered consecutively. If there are more than 32 different groups, the additional ones are not written.
+* The tuning of a layer is limited to 36 semitones up and down. Larger values are stored by moving the root note. If this is not possible (the sample does not follow the keyboard or the root note would leave the MIDI range), the tuning is limited and an error is displayed.
 * A project contains up to 128 keygroup tracks; further instruments are not written. A track has no fine tuning, it is added to the tuning of the samples.
 
 ## Akai MPC60
@@ -695,7 +701,7 @@ A region of an instrument can be split into up to 8 dimensions (e.g. velocity, l
 
 The key and velocity ranges, root key, tuning, gain, panning, pitch tracking, sample start offset, loops, the pitch-bend range, the velocity sensitivity, the amplitude envelope, the pitch envelope, the pitch LFO (vibrato, also when controlled by the modulation wheel) and the filter (type, cutoff, resonance and key tracking) are read. Since the cutoff value (0-127) is not documented, it is mapped exponentially to the range of 20Hz to 20kHz.
 
-When writing, one GIG file is created for each multi-sample or one file with all multi-samples as instruments for a library. The zones are distributed to regions which do not overlap on the keyboard. Zones which share keys are distributed to the dimensions of a region: stereo samples use the sample channel dimension, zones which play at the same time become layers, zones with different velocity ranges are split by the velocity dimension, release trigger, round robin and key-switch zones use the respective dimensions. Zones without a key-switch play with all key-switches. The same parameters are written which are read (see above). The samples are written uncompressed. Written files are tested with libgig but not yet with GigaStudio itself.
+When writing, one GIG file is created for each multi-sample or one file with all multi-samples as instruments for a library. The zones are distributed to regions which do not overlap on the keyboard. Zones which share keys are distributed to the dimensions of a region: stereo samples use the sample channel dimension, zones which play at the same time become layers, zones with different velocity ranges are split by the velocity dimension, release trigger, round robin and key-switch zones use the respective dimensions. Zones without a key-switch play with all key-switches. The same parameters are written which are read (see above). GigaStudio does not support mono and stereo samples on the same keys, in this case the mono samples are written as stereo samples with 2 identical channels. The samples are written uncompressed. Written files are tested with libgig but not yet with GigaStudio itself.
 
 ### Destination Options
 
@@ -745,6 +751,7 @@ Searches for files ending with *.ISO, *.IMG or *.HDA. Currently, the following f
 * [Ensoniq EPS/ASR](#ensoniq-epseps16asr-10) (only *.ISO)
 * [Roland S-50 series](#roland-s-50-series)
 * [Roland S-770 series](#roland-s-770-series)
+* [Yamaha A4000/A5000](#yamaha-a4000a5000) (hard disk images, use the Yamaha A4000/A5000 source for *.HDS files)
 
 ## Korg KSC/KMP/KSF
 
@@ -893,13 +900,24 @@ The LFO of the Maschine 1 Sampler is converted with its modulation of the pitch 
 
 ### MXSND
 
-The MXSND format is a proprietary binary format used by Maschine 2 and 3. MXSND uses the same container wrapper format as Kontakt 5+. Maschine 1 used a different format with the ending MSND which is currently not supported.
+The MXSND format is a proprietary binary format used by Maschine 2 and 3. MXSND uses the same container wrapper format as Kontakt 5+. Maschine 1 used a different format with the ending MSND (see above).
 
 Only MXSND files which contain an instance of a Maschine Sampler can be read. The Maschine Sampler supports basic features but has e.g. no groups or release layers (see the detailed parameter documentation).
 
 The LFO of the Maschine Sampler is converted with its modulation of the pitch and the filter cutoff as well as the Modwheel destination 'LFO' as the modulation wheel depth of the LFO. The rate in Hertz is approximated from the Speed parameter, a tempo synchronized speed (Retrig, Lock) is read like an unsynchronized one.
 
 Note that Maschine contains an auto-sampler with which you can sample plugins or external synths and writes MXSND as the output. This means that you can then convert it to other formats with ConvertWithMoss.
+
+### MXGRP
+
+MXGRP files contain a Maschine 2 or 3 group with its 16 pads (sounds). They can only be read. A group is converted into one drum kit: each pad which contains a Maschine Sampler becomes a group which is mapped to its own key, starting with MIDI note 36 (C1) for the first pad.
+
+The volume, panning and choke group of the pads are converted as well as the parameters of their Samplers (see above). The format is not documented, it was reverse-engineered (see *documentation/design/MASCHINE_MXGRP_FORMAT.md*).
+
+* Pads which contain something else than a Sampler (e.g. a plugin, a Maschine drum synth or an audio loop) are ignored, which is logged. Groups without any Sampler cannot be converted.
+* Only the samples which are played by the pad are converted. If a pad contains an instrument which is spread across the keyboard, these are the samples at the base key of the pad.
+* Effects and the settings of the group itself (e.g. its volume) are not converted.
+* Groups which were saved with the first versions of Maschine 2 are not supported. Open and save them with a later version.
 
 ### Source Options
 
@@ -1145,7 +1163,7 @@ The original SoundFont file format was developed in the early 1990s by E-mu Syst
 
 A SoundFont can contain several presets grouped into banks. Presets refer to one or more instruments which are distributed over a keyboard by key and velocity ranges. The sample data contained in the file is in mono or split stereo with 16 or 24 bit.
 
-The conversion process creates one destination file for each preset found in a SoundFont file. If a SoundFont contains only one preset, its name is taken from the file name, since a SoundFont stores at most 19 characters of a preset name and libraries with one preset per file often name only the file. The mono files are combined into stereo files. If the left and right channel mono samples contain different loops, the loop of the left channel is used.
+The conversion process creates one destination file for each preset found in a SoundFont file. If a SoundFont contains only one preset, its name is taken from the file name, since a SoundFont stores at most 19 characters of a preset name and libraries with one preset per file often name only the file. The mono files are combined into stereo files, samples without a matching other channel stay mono. If the left and right channel mono samples contain different loops, the loop of the left channel is used.
 
 There are metadata fields for creator and some description specified in the format. However, additional information like a category is retrieved from Broadcast Audio Extension chunks in the WAV files. If no such chunks are present an [automatic detection](#automatic-metadata-detection) is applied.
 
@@ -1212,7 +1230,7 @@ then move the prt_omn file to
 
 The Synclavier Regen (2023) is a desktop re-creation of the classic Synclavier synthesizer. Its sounds are organized in *libraries* - a folder placed under *Libraries/* on the device SD card that holds one or more *timbres* together with their samples and two index files. A timbre is a plain UTF-8 text file named *NN-Entry.txt* which starts with a title and a comment line followed by *SynclavierVirtualInstrumentTimbreVersion...* and the parameter lines. A timbre has up to twelve *partials* (layers); each partial maps its samples across the keyboard through *SynclavierPTPatchListEntry* lines (key range, root key, volume, tuning, start, loop). ConvertWithMoss reads a whole library folder (each timbre becomes one multi-sample) and writes a library folder that can be copied to the device SD card.
 
-The format is not documented by Synclavier Digital, it was reverse-engineered from the device firmware and the freely available libraries (see *documentation/design/SYNCLAVIER_REGEN_FORMAT.md*). Names, the comment and its *#tags* (on writing, the category is written as the Regen's primary category tag - mapped to its canonical tag list, see the Regen manual - and the keywords as property tags; on reading, the first tag becomes the category and the rest the keywords), the partial/zone layout (a partial which is muted in the editor keeps its samples in the timbre but is not played, so it is skipped), key ranges, root keys, per-zone volume (`gain[dB] = 36 * f - 12`) and tuning (`tune[cents] = 250 * f - 125`), the per-partial volume (dB) and pitch (a fine tune in cents, a semitone transpose and an octave transpose), the sample start, the loop (start, end, cross-fade), velocity layers (each layer becomes a partial selected by velocity via its crossfade window - a timbre has 12 partials, so up to 12 velocity layers; groups which do not overlap in key and velocity are packed into shared partials first, since a partial holds a whole key map), the per-partial amplitude envelope, the per-partial panning and the timbre-global multi-mode filter (low-pass, high-pass or band-pass with a 2- or 4-pole slope; cutoff, resonance, the filter envelope with its start, peak and end levels, and keyboard tracking) are read and written. The additive/FM synthesis parameters (the index envelope, harmonic coefficients, frame partials, modulation matrix) are not converted. Mono and stereo samples in 16- or 24-bit at any sample rate are supported.
+The format is not documented by Synclavier Digital, it was reverse-engineered from the device firmware and the freely available libraries (see *documentation/design/SYNCLAVIER_REGEN_FORMAT.md*). Names, the comment and its *#tags* (on writing, the category is written as the Regen's primary category tag - mapped to its canonical tag list, see the Regen manual - and the keywords as property tags; on reading, the first tag becomes the category and the rest the keywords), the partial/zone layout (a partial which is muted in the editor keeps its samples in the timbre but is not played, so it is skipped), key ranges, root keys, per-zone volume (`gain[dB] = 36 * f - 12`) and tuning (`tune[cents] = 250 * f - 125`), the per-partial volume (dB) and pitch (a fine tune in cents, a semitone transpose and an octave transpose), the sample start, the loop (start, end, cross-fade), velocity layers (as the layers of the patch list, up to 12 per partial, which requires firmware 1.10 or later; velocity ranges with cross-fades or different envelopes become separate partials with a crossfade window), round-robin and random zones (written as layers which are selected randomly, the Regen has no sequential order; up to 12 alternatives which share one envelope and panning; each velocity range needs its own partial, therefore only the first alternative of some ranges is written if a timbre would need more than 12 partials), the pitch bend range (up to 48 semitones, more than 25 require firmware 1.20), the per-partial amplitude envelope, the per-partial panning and the timbre-global multi-mode filter (low-pass, high-pass or band-pass with a 2- or 4-pole slope; cutoff, resonance, the filter envelope with its start, peak and end levels, and keyboard tracking) are read and written. If the layers of a partial are selected by the modulation wheel, only the layer which plays with the wheel at rest is read. The additive/FM synthesis parameters (the index envelope, harmonic coefficients, frame partials, modulation matrix) and the effects (e.g. the stereo delays of firmware 1.20) are not converted. Mono and stereo samples in 16- or 24-bit at any sample rate are supported.
 
 Commercial libraries store their samples as *.sflc* files: a normal FLAC file whose bytes are obfuscated with a key-stream that is keyed by the file's own base name. ConvertWithMoss reads these transparently and, on writing, produces the same obfuscated *.sflc* files (so renaming an *.sflc* file breaks it). User libraries may instead reference plain *.wav* or *.flac* samples, which are also read. Samples that are used by several partials or timbres are stored only once, as in the original libraries. When a source folder is converted as a whole (the library option), all timbres are written into a single library folder together with the shared sample pool and the *_&lt;name&gt;.tsv* and *_TimbreIndex.tsv* index files; otherwise each timbre is written as its own small library folder.
 
@@ -1312,6 +1330,51 @@ Since the device has a field of its own for the bank, a source which carries its
 * Maximum number of layers: A layer holds up to 3 multi-samples, one on each oscillator, and the groups of the source which do not fit into the layers of the option are merged into the last of them. Those groups sound at the same time, but entries which overlap in one sample map alternate on successive notes instead, therefore a warning names the preset, the samples which are merged and the number of layers which keeps them apart. With 2 layers a source with more than 3 groups is written as 2 layers with up to 6 multi-samples, which keeps the groups apart and gives the second set of them its own filter and amplitude envelope; with 3 or 4 layers a source with more than 6 groups is written with up to 9 or 12 multi-samples - 3 leaves the fourth layer of an MK2 free for a sound of your own. Only as many layers as the groups need are used. Two layers are stored the same way by every instrument of the family, so such a preset plays on a Quantum, an Iridium and an Iridium Core as well as on the MK2 generation; a preset with 3 or 4 layers uses the layout of the MK2 generation (format version 15, four stored layers of which the unused ones are switched off), which only the Iridium MK2, the Quantum MK2 and first-generation instruments upgraded with the MK2 hardware can play - the first generation holds two layers. Only groups which sound at the same time are put into a separate layer - the device cannot select a layer by velocity, so a velocity split stays inside the sample maps. The default is 2 layers, which every instrument of the family plays; 1 layer keeps every preset in a single layer, e.g. to stack it with sounds of your own on the device, at the price of the alternating groups. Verified on an Iridium MK2: a written 2-layer preset loads and its second layer carries its own filter and amplitude envelope. The device imports only the samples which the first layer names, so the samples of the later layers are named in the last sample map of the first layer as well, in entries which never play - verified on an Iridium MK2 (OS 4.0.6): a test preset whose second layer brings a sample of its own plays both layers after the import, while the same preset without the entries fails to load that sample. Verified on an Iridium MK2 (OS 4.0.6) as well: a written 4-layer preset with one sample pitch per layer plays all four pitches, and a 3-layer preset with its switched-off fourth layer plays its three.
 * Shorten file names to the displayed preset name: Names the written file after the preset name which the device displays instead of the full name of the source. A preset of a bank otherwise carries its bank in the file name (e.g. *05000-Full Arco String - Arco Strings Lo.qpat*, 45 characters), which is more than the import screen of the device shows - measured on an Iridium MK2, its file list displays about 43 characters and cuts off the rest, exactly the end that tells the presets apart. With this option the example becomes *05000-Arco Strings Lo.qpat*, and the whole file name - including the import number prefix and the file ending - is kept within 40 characters. Disabled by default, since the full name is what tells the presets of different banks apart in a file browser on the computer.
 * Options to write/update [WAV Chunk Information](#wav-chunk-information)
+
+## Yamaha A4000/A5000
+
+The A4000 and A5000 are rack samplers from Yamaha. Both store their data in volumes, which contain the programs (folder PROG), the samples (SBNK, the parameters with which a sample plays its waves), the sample banks (SBAC) and the waves (SMPL, the audio of one channel). The A5000 writes the same files as the A4000. Hard disks have their own file system, which the DISK-Format command of the sampler writes and which is the only kind of disk the sampler saves to.
+
+### Using it as the source format
+
+The following sources are supported:
+
+* Hard disk images (*.hds, *.img) with all their partitions and volumes, e.g. the internal disk of an emulator of the sampler or the image of a SCSI disk. Images which end with *.img are also read by the [ISO/IMG](#isoimg-files) source.
+* Folders which contain volumes, i.e. a folder with the sub-folders PROG, SBNK and SMPL, e.g. copied from a disk. A single program file (in the PROG folder) can be selected as well.
+
+A file which is damaged or missing is logged and only what needs it is left out, e.g. the zones which play a damaged wave.
+
+Each program becomes a multi-sample with a zone for every assigned sample (the samples of a sample bank each get their own zone). The parameters which are enabled in a sample bank replace those of its samples, the program adds its offsets. A volume without any program becomes one multi-sample with all of its samples. The following parameters are converted:
+
+* The key and velocity range of the sample, limited by the key and velocity limits which the program applies to it. The key range shift of the program moves the key range together with the original key.
+* The original key, the coarse and the fine tuning (one step of the fine tuning is 1.2 cent) and the tuning offsets of the program. A sample with a fixed pitch is read without key tracking.
+* The level (the amplitude is the square of level / 127), the filter gain (up to 12dB, also without a filter), the panning (random panning is read as centered) and the velocity sensitivity (at its maximum, the level follows the square of the velocity), incl. the offsets of the program.
+* The start and end of the sample and the loop modes: loop (forward), loop until the key is released and then play to the end, reverse, one-shot and reverse one-shot. The sampler repeats everything from the start to the end if the loop starts before the start or ends after the end of the sample; it is read this way.
+* The amplitude envelope: the rates are converted with the times measured with the firmware of the sampler. Every 8 steps of a rate halve the time: the attack reaches the full level in 19.5 x 2^(-rate / 8) seconds, the decay and the release fall by 60dB in 122.4 x 2^(-rate / 8) seconds. The sustain level is an amplitude of (level / 127)^2. The program can change the rates.
+* The pitch bend range and the alternate group (as an exclusive group), which the program can replace.
+* The filter type (low-pass with 12, 18 or 24dB per octave, high-pass with 12 or 24dB per octave, band-pass and band-elimination; the peak and dip types are equalizers, they are not converted, neither are the types which combine 2 filters), cutoff and resonance, incl. the offsets of the program. 16 steps of the cutoff are about one octave, the corner frequency is 57Hz at the cutoff 0, about 900Hz at 64 and 16.5kHz at 112. The sampler limits the cutoff (also together with the envelope) to 102 (7kHz) with a 12dB and to 108 (11.6kHz) with an 18 or 24dB filter without resonance and to 112 with a high resonance; a higher cutoff is read as this limit.
+* The pitch envelope: a level of 127 is the range of the envelope in semi-tones, the pitch moves linearly between the levels with a constant speed: a move over 127 levels takes 47.5 x 2^(-rate / 8) seconds with a range of 12 semi-tones and proportionally less with a smaller range.
+* The filter envelope: a level is one step of the cutoff, a move over 127 levels takes 47.2 x 2^(-rate / 8) seconds.
+* The LFO with its wave (saw, triangle, square, sample and hold), speed (0.0844Hz per step up to 63, 0.675Hz per step counted from 64 for 64-127), delay, key sync and the depth of the pitch (4.72 cent per step), amplitude and cutoff modulation. The amplitude and cutoff modulation of the sampler only lower the level and the cutoff, half of their range is used as the depth.
+
+The envelopes of the sampler have bipolar levels, those of the converted envelopes are unipolar: a level with the opposite sign of the largest one is converted as 0. The level and filter key scaling, the controllers, the outputs and the effects of the program are not converted. Volumes of the A3000 (8.3 file names on floppy disks) and the factory CD-ROMs in ISO 9660 format are not supported as images; the folders of a factory CD-ROM which is mounted on the computer are read with the names from their index files (0000).
+
+### Using it as the destination format
+
+Each multi-sample becomes a volume, named like the multi-sample, with one program (001) which plays one sample for each zone. A library becomes one volume with a program for each multi-sample; since a volume holds up to 128 programs, larger libraries are split into several volumes. Program names have up to 8, volume and sample names up to 16 characters.
+
+A disk image is only as large as its content plus some free space for changes on the sampler (1MB and 1/16 of the size). A disk holds up to 1GB and 5009 files, i.e. about 2500 mono samples with their waves. A library which needs more is written into several images (e.g. *MyLibrary.hds* and *MyLibrary 2.hds*). A single program which does not fit on a disk is left out, which is logged.
+
+The samples are written with 16 bit and their own sample rate, sample rates above 48kHz are reduced to 48kHz. Stereo zones become stereo samples with a left and a right wave. Zones which play the same audio with the same loop share their waves, also between the programs of a volume. Like the sampler does, the 8 frames which follow the end of a loop are filled with the continuation of the loop and 4 frames are added at the end of each wave, which the sampler does not play.
+
+* The sampler only loops forwards. Alternating and backwards loops are written as forward loops, which is logged.
+* The level of a sample only lowers the amplitude. Zones with a positive gain are raised with the filter gain by up to 12dB. If a zone needs more, all zones of the program are lowered to keep their balance.
+* Low-pass filters with 1 or 2 poles are written with 12dB, with 3 poles with 18dB and with 4 poles with 24dB per octave, high-pass filters with 12 or 24dB per octave. The filters of the sampler do not open completely: low-pass and band-rejection filters which stay above 16kHz and high-pass filters which stay below 40Hz (incl. their envelope and LFO) are therefore written as bypass.
+
+#### Destination Options
+
+* Output: a hard disk image (*.hds) with all volumes, which the A4000/A5000 (or an emulator of it) mounts as a SCSI disk, or the folders of the volumes (PROG, SBNK, SMPL, ...), which a disk emulator or an emulator of the sampler turns into a disk. Characters and names which are not possible as file names (on any operating system) are escaped as %XX. On the command line: `ASeriesOutputFormat=image` or `ASeriesOutputFormat=folder`.
+* Sample output: the samples are sent to the stereo output (no effect) or to effect 1 of the program, so that an effect which is selected on the EfSetupA page (PLAY - F4 EFFECT) is applied right away. On the command line: `ASeriesSampleOutput=stereo` or `ASeriesSampleOutput=effect1`.
 
 ## Yamaha YSFC
 

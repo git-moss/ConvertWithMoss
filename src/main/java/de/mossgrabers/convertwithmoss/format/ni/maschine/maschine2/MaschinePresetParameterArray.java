@@ -318,6 +318,8 @@ public class MaschinePresetParameterArray
     public float [] readFloat (final int offset, final int numberCount) throws IOException
     {
         final ByteArrayInputStream in = this.createByteArrayInputStream (offset);
+        if (in.available () < 4 * numberCount)
+            throw new IOException (Functions.getMessage (IDS_NI_MASCHINE_READ_ERROR, "Row " + offset + " does not contain float values"));
         final float [] result = new float [numberCount];
         for (int i = 0; i < numberCount; i++)
             result[i] = StreamUtils.readFloatLE (in);
@@ -437,7 +439,8 @@ public class MaschinePresetParameterArray
             final ByteArrayOutputStream dataBuffer = new ByteArrayOutputStream ();
             while (true)
             {
-                inputStream.mark (3);
+                // The maximum number of bytes which are read ahead: 3 for the index, 255 for a text
+                inputStream.mark (258);
                 final int header = inputStream.read ();
                 if (header == -1)
                     break;
@@ -470,7 +473,7 @@ public class MaschinePresetParameterArray
                         break;
                     }
                     final int indexVal = b1 << 8 | b0;
-                    if (indexVal == expectedIndex)
+                    if (indexVal == expectedIndex && !isTextLength (inputStream, dataBuffer, b0, b1))
                     {
                         nextIndex = indexVal;
                         break;
@@ -487,6 +490,42 @@ public class MaschinePresetParameterArray
         } while (nextIndex != -1);
 
         return chunks;
+    }
+
+
+    /**
+     * The row of a library sample contains the bytes 01 02 01 followed by the length and the text
+     * of the path. If the length matches the high byte of the next index, 02 01 and the length look
+     * like that index. Therefore, check if they are followed by a text of exactly that length.
+     *
+     * @param inputStream The input stream which is positioned behind the potential index, the
+     *            position is not changed if it is an index
+     * @param dataBuffer The data of the row which was already read
+     * @param b0 The low byte of the potential index
+     * @param b1 The high byte of the potential index
+     * @return True if it is the length of a text and not an index
+     * @throws IOException Could not read the data
+     */
+    private static boolean isTextLength (final InputStream inputStream, final ByteArrayOutputStream dataBuffer, final int b0, final int b1) throws IOException
+    {
+        final byte [] rowData = dataBuffer.toByteArray ();
+        if (b0 != 1 || b1 == 0 || rowData.length == 0 || rowData[rowData.length - 1] != 1)
+            return false;
+
+        final byte [] text = inputStream.readNBytes (b1);
+        boolean isText = text.length == b1;
+        for (final byte character: text)
+            if ((character & 0xFF) < 0x20)
+                isText = false;
+
+        // Restore the position, either to the start of the 3 bytes (done by the caller) or behind
+        // it
+        if (!isText)
+        {
+            inputStream.reset ();
+            inputStream.skipNBytes (3);
+        }
+        return isText;
     }
 
 
@@ -519,7 +558,7 @@ public class MaschinePresetParameterArray
      * @param pattern The pattern to look for
      * @return The position of the first occurrence of the pattern or -1 if not found
      */
-    private static int indexOf (final byte [] data, final byte [] pattern)
+    static int indexOf (final byte [] data, final byte [] pattern)
     {
         final int n = data.length;
         final int m = pattern.length;

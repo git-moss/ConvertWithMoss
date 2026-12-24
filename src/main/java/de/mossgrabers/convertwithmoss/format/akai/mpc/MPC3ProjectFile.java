@@ -19,6 +19,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import de.mossgrabers.convertwithmoss.core.IInstrumentSource;
 import de.mossgrabers.convertwithmoss.core.IMultisampleSource;
+import de.mossgrabers.convertwithmoss.core.INotifier;
 import de.mossgrabers.convertwithmoss.core.SafeFileNames;
 import de.mossgrabers.convertwithmoss.core.model.IGroup;
 import de.mossgrabers.convertwithmoss.core.model.ISampleZone;
@@ -86,11 +87,12 @@ public class MPC3ProjectFile
     /**
      * Constructor.
      *
+     * @param notifier Where to report errors
      * @throws IOException Could not load or parse the templates
      */
-    public MPC3ProjectFile () throws IOException
+    public MPC3ProjectFile (final INotifier notifier) throws IOException
     {
-        this.trackFile = new MPC3TrackFile (LAYER_LIMIT);
+        this.trackFile = new MPC3TrackFile (notifier, LAYER_LIMIT);
         this.samplePrototype = this.trackFile.createSamplePrototype ();
 
         this.root = (ObjectNode) this.mapper.readTree (Functions.textFileFor (TEMPLATE));
@@ -138,6 +140,13 @@ public class MPC3ProjectFile
         for (final JsonNode sampleNode: trackSamplesNode)
             if (this.sampleNames.add (sampleNode.get ("name").asText ()))
                 this.samplesNode.add (sampleNode);
+        // Since program version 6 the program lists the samples which it needs as well
+        if (trackNode.path ("program").get ("samples") instanceof final ArrayNode programSamplesNode)
+        {
+            programSamplesNode.removeAll ();
+            for (final JsonNode sampleNode: trackSamplesNode)
+                programSamplesNode.add (sampleNode.deepCopy ());
+        }
         trackNode.put ("name", trackName);
         trackNode.put ("colour", TRACK_COLOURS[this.tracks.size () % TRACK_COLOURS.length]);
         // Only the first track is armed for recording, as in a new project

@@ -69,8 +69,9 @@ public enum ZoneChannels
                 {
                     // First iteration, store if mono or stereo
                     stereo = Boolean.valueOf (isStereo);
-                    // If it is already stereo, it cannot be split stereo
-                    if (isStereo && splitStereo == null)
+                    // If it is already stereo or not hard panned, it cannot be split stereo. A hard
+                    // panned zone needs at least one more zone, which is checked below
+                    if (isStereo || !isHardPanned (sampleZone))
                         splitStereo = Boolean.FALSE;
                 }
                 else
@@ -81,10 +82,7 @@ public enum ZoneChannels
 
                     // Check for split stereo which needs to be hard panned left or right
                     if (!isStereo && (splitStereo == null || splitStereo.booleanValue ()))
-                    {
-                        final double panning = sampleZone.getPanning ();
-                        splitStereo = Boolean.valueOf (panning <= -1 || panning >= 1);
-                    }
+                        splitStereo = Boolean.valueOf (isHardPanned (sampleZone));
                 }
             }
 
@@ -92,6 +90,19 @@ public enum ZoneChannels
             return ZoneChannels.STEREO;
 
         return splitStereo != null && splitStereo.booleanValue () ? ZoneChannels.SPLIT_STEREO : ZoneChannels.MONO;
+    }
+
+
+    /**
+     * Test if a zone is panned hard left or right.
+     *
+     * @param sampleZone The zone to test
+     * @return True if it is hard panned
+     */
+    private static boolean isHardPanned (final ISampleZone sampleZone)
+    {
+        final double panning = sampleZone.getPanning ();
+        return panning <= -1 || panning >= 1;
     }
 
 

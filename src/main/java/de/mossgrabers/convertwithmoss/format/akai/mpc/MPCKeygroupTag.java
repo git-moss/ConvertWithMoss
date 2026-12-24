@@ -51,6 +51,8 @@ public class MPCKeygroupTag
     public static final String INSTRUMENT_HIGH_NOTE                 = "HighNote";
     /** The ignore base note element of the instrument element. */
     public static final String INSTRUMENT_IGNORE_BASE_NOTE          = "IgnoreBaseNote";
+    /** The mute group element of the instrument element. */
+    public static final String INSTRUMENT_MUTE_GROUP                = "MuteGroup";
     /** The zone play element of the instrument element. */
     public static final String INSTRUMENT_ZONE_PLAY                 = "ZonePlay";
     /** The trigger mode element of the instrument element. */

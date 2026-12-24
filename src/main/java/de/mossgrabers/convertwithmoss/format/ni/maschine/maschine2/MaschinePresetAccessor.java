@@ -9,14 +9,19 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.Set;
+import java.util.TreeMap;
 
 import de.mossgrabers.convertwithmoss.core.IMultisampleSource;
 import de.mossgrabers.convertwithmoss.core.INotifier;
@@ -48,7 +53,8 @@ import de.mossgrabers.tools.ui.Functions;
 
 
 /**
- * Can read and write one Maschine sound to a Preset Chunk.
+ * Can read and write one Maschine sound to a Preset Chunk. Additionally, Maschine groups can be
+ * read.
  *
  * @author Jürgen Moßgraber
  */
@@ -64,20 +70,20 @@ public class MaschinePresetAccessor
     private static final int                      PRE_X0D_FIRST_ZONE_PLUGIN_NAME = 126;
     private static final int                      PRE_X0D_ZONE_SIZE              = 59;
 
-    private static final int                      PRE_X0D_ZONE_SAMPLE_START      = 3;                               // 114
-    private static final int                      PRE_X0D_ZONE_SAMPLE_END        = 5;                               // 116
-    private static final int                      PRE_X0D_ZONE_LOOP_ENABLED      = 13;                              // 124
-    private static final int                      PRE_X0D_ZONE_LOOP_START        = 8;                               // 119
-    private static final int                      PRE_X0D_ZONE_LOOP_END          = 10;                              // 121
-    private static final int                      PRE_X0D_ZONE_LOOP_CROSSFADE    = 16;                              // 127
-    private static final int                      PRE_X0D_ZONE_ROOT_KEY          = 25;                              // 136
-    private static final int                      PRE_X0D_ZONE_LOW_KEY           = 28;                              // 139
-    private static final int                      PRE_X0D_ZONE_HIGH_KEY          = 30;                              // 141
-    private static final int                      PRE_X0D_ZONE_VELOCITY_LOW      = 33;                              // 144
-    private static final int                      PRE_X0D_ZONE_VELOCITY_HIGH     = 35;                              // 146
-    private static final int                      PRE_X0D_ZONE_GAIN              = 38;                              // 149
-    private static final int                      PRE_X0D_ZONE_PANNING           = 41;                              // 152
-    private static final int                      PRE_X0D_ZONE_TUNE              = 44;                              // 155
+    private static final int                      PRE_X0D_ZONE_SAMPLE_START      = 3;                                                                 // 114
+    private static final int                      PRE_X0D_ZONE_SAMPLE_END        = 5;                                                                 // 116
+    private static final int                      PRE_X0D_ZONE_LOOP_ENABLED      = 13;                                                                // 124
+    private static final int                      PRE_X0D_ZONE_LOOP_START        = 8;                                                                 // 119
+    private static final int                      PRE_X0D_ZONE_LOOP_END          = 10;                                                                // 121
+    private static final int                      PRE_X0D_ZONE_LOOP_CROSSFADE    = 16;                                                                // 127
+    private static final int                      PRE_X0D_ZONE_ROOT_KEY          = 25;                                                                // 136
+    private static final int                      PRE_X0D_ZONE_LOW_KEY           = 28;                                                                // 139
+    private static final int                      PRE_X0D_ZONE_HIGH_KEY          = 30;                                                                // 141
+    private static final int                      PRE_X0D_ZONE_VELOCITY_LOW      = 33;                                                                // 144
+    private static final int                      PRE_X0D_ZONE_VELOCITY_HIGH     = 35;                                                                // 146
+    private static final int                      PRE_X0D_ZONE_GAIN              = 38;                                                                // 149
+    private static final int                      PRE_X0D_ZONE_PANNING           = 41;                                                                // 152
+    private static final int                      PRE_X0D_ZONE_TUNE              = 44;                                                                // 155
 
     @SuppressWarnings("unused")
     private static final int                      X0D_START_OF_SOUND             = 642;
@@ -88,26 +94,39 @@ public class MaschinePresetAccessor
     private static final int                      X0D_FIRST_ZONE_PLUGIN_NAME     = 682;
     private static final int                      X0D_ZONE_SIZE                  = 80;
 
-    private static final int                      X0D_ZONE_SAMPLE_START          = 4;                               // 671
-    private static final int                      X0D_ZONE_SAMPLE_END            = 7;                               // 674
-    private static final int                      X0D_ZONE_LOOP_ENABLED          = 18;                              // 685
-    private static final int                      X0D_ZONE_LOOP_START            = 11;                              // 678
-    private static final int                      X0D_ZONE_LOOP_END              = 14;                              // 681
-    private static final int                      X0D_ZONE_LOOP_CROSSFADE        = 22;                              // 689
-    private static final int                      X0D_ZONE_ROOT_KEY              = 34;                              // 701
-    private static final int                      X0D_ZONE_LOW_KEY               = 38;                              // 705
-    private static final int                      X0D_ZONE_HIGH_KEY              = 41;                              // 708
-    private static final int                      X0D_ZONE_VELOCITY_LOW          = 45;                              // 712
-    private static final int                      X0D_ZONE_VELOCITY_HIGH         = 48;                              // 715
-    private static final int                      X0D_ZONE_GAIN                  = 52;                              // 719
-    private static final int                      X0D_ZONE_PANNING               = 56;                              // 723
-    private static final int                      X0D_ZONE_TUNE                  = 60;                              // 727
-    private static final int                      X0D_ZONE_SAMPLE_LENGTH         = 75;                              // 742
-    private static final int                      X0D_ZONE_LAST_ROW              = 79;                              // 746
+    private static final int                      X0D_ZONE_SAMPLE_START          = 4;                                                                 // 671
+    private static final int                      X0D_ZONE_SAMPLE_END            = 7;                                                                 // 674
+    private static final int                      X0D_ZONE_LOOP_ENABLED          = 18;                                                                // 685
+    private static final int                      X0D_ZONE_LOOP_START            = 11;                                                                // 678
+    private static final int                      X0D_ZONE_LOOP_END              = 14;                                                                // 681
+    private static final int                      X0D_ZONE_LOOP_CROSSFADE        = 22;                                                                // 689
+    private static final int                      X0D_ZONE_ROOT_KEY              = 34;                                                                // 701
+    private static final int                      X0D_ZONE_LOW_KEY               = 38;                                                                // 705
+    private static final int                      X0D_ZONE_HIGH_KEY              = 41;                                                                // 708
+    private static final int                      X0D_ZONE_VELOCITY_LOW          = 45;                                                                // 712
+    private static final int                      X0D_ZONE_VELOCITY_HIGH         = 48;                                                                // 715
+    private static final int                      X0D_ZONE_GAIN                  = 52;                                                                // 719
+    private static final int                      X0D_ZONE_PANNING               = 56;                                                                // 723
+    private static final int                      X0D_ZONE_TUNE                  = 60;                                                                // 727
+    private static final int                      X0D_ZONE_SAMPLE_LENGTH         = 75;                                                                // 742
+    private static final int                      X0D_ZONE_LAST_ROW              = 79;                                                                // 746
 
     private static final int                      X0D_GLOBAL_PITCHBEND           = 13;
     private static final int                      X0D_GLOBAL_TUNING              = 31;
     private static final int                      X0D_GLOBAL_AMP_ENVELOPE_TYPE   = 23;
+
+    /** The MIDI note to which the first pad of a group is mapped (C1). */
+    private static final int                      GROUP_FIRST_KEY                = 36;
+    private static final int                      GROUP_NUMBER_OF_PADS           = 16;
+    /** The offset from the name of a pad to its first device. */
+    private static final int                      GROUP_DEVICE_OFFSET            = 22;
+    /** The known distances of the settings to the name are 51 (0x0E) and 575 (0x11). */
+    private static final int                      GROUP_MAX_SETTINGS_DISTANCE    = 1500;
+    private static final int                      GROUP_FIRST_PAD_SHIFT          = 4;
+    private static final int                      GROUP_PAD_VOLUME               = -38;
+    private static final int                      GROUP_PAD_PANNING              = -34;
+    private static final int                      GROUP_PAD_BASE_KEY             = 8;
+    private static final int                      GROUP_PAD_CHOKE_GROUP          = 13;
 
     private static final char []                  PLUGIN_HOST_ROW_PARAM_TYPES    =
     {
@@ -125,6 +144,7 @@ public class MaschinePresetAccessor
     private static final float                    REFERENCE_DB                   = 0.75f;
     private static final String                   PLUGIN_MASCHINE_SAMPLER        = "Sampler";
     private static final String                   PLUGIN_HOST                    = "PluginHost";
+    private static final byte []                  SAMPLER_CLASS_NAME             = "NI::MASCHINE::DATA::Sampler".getBytes (StandardCharsets.US_ASCII);
 
     private static final Map<Integer, FilterType> FILTER_TYPE_LOOKUP             = new HashMap<> ();
     private static final Map<FilterType, Integer> INV_FILTER_TYPE_LOOKUP         = new EnumMap<> (FilterType.class);
@@ -263,7 +283,7 @@ public class MaschinePresetAccessor
         assignSampleFile (sourceFile, group, filePaths, this.notifier);
 
         int readPosition = offsets.offsetFirstZone + zoneOffset;
-        readPosition = readLibraryReferences (parameterArray, readPosition);
+        readPosition = readLibraryReferences (parameterArray, readPosition, true);
         readPosition = readGlobalParameters (multisampleSource, parameterArray, readPosition, isOldFormat);
         int soundinfoIndex = findSoundinfo (parameterArrayRaw, readPosition);
         if (soundinfoIndex == -1)
@@ -283,6 +303,354 @@ public class MaschinePresetAccessor
         offsets.update (soundinfoIndex + 1);
 
         return Optional.of (multisampleSource);
+    }
+
+
+    /**
+     * Reads a Maschine 2+ preset chunk structure which contains a group. All pads (sounds) of the
+     * group which contain a Maschine Sampler are combined into one drum kit: each pad is mapped to
+     * its own key.
+     *
+     * @param sourceFolder The top source folder for the detection
+     * @param sourceFile The source file to convert
+     * @param data The preset data
+     * @return The read multi-sample source
+     * @throws IOException Could not parse the data
+     */
+    public Optional<IMultisampleSource> readMaschineGroup (final File sourceFolder, final File sourceFile, final byte [] data) throws IOException
+    {
+        final MaschinePresetParameterArray parameterArray = new MaschinePresetParameterArray (data);
+        if (parameterArray.isOldFormat ())
+        {
+            this.notifier.logError ("IDS_NI_MASCHINE_GROUP_OLD_VERSION");
+            return Optional.empty ();
+        }
+
+        final List<byte []> rows = parameterArray.getRawData ();
+        final int samplerClassID = findSamplerClassID (rows);
+        if (samplerClassID < 0)
+        {
+            this.notifier.logError ("IDS_NI_MASCHINE_GROUP_NO_SAMPLER");
+            return Optional.empty ();
+        }
+
+        final String name = FileUtils.getNameWithoutType (sourceFile);
+        final String [] parts = AudioFileUtils.createPathParts (sourceFile.getParentFile (), sourceFolder, name);
+
+        final List<IGroup> groups = new ArrayList<> ();
+        final List<GroupPad> pads = findGroupPads (rows);
+        for (int padIndex = 0; padIndex < pads.size (); padIndex++)
+        {
+            final GroupPad pad = pads.get (padIndex);
+            final byte [] deviceRow = rows.get (pad.nameRow + GROUP_DEVICE_OFFSET);
+            // Ignore empty pads
+            if (!isDeviceRow (deviceRow))
+                continue;
+
+            final String padNumber = Integer.toString (padIndex + 1);
+            if (!isSamplerRow (deviceRow, samplerClassID))
+            {
+                this.notifier.log ("IDS_NI_MASCHINE_GROUP_PAD_NO_SAMPLER", padNumber, pad.name);
+                continue;
+            }
+
+            try
+            {
+                final IGroup group = this.readGroupPad (sourceFile, parts, parameterArray, pad, GROUP_FIRST_KEY + padIndex);
+                if (group.getSampleZones ().isEmpty ())
+                    this.notifier.log ("IDS_NI_MASCHINE_GROUP_PAD_NO_ZONES", padNumber, pad.name);
+                else
+                    groups.add (group);
+            }
+            catch (final IOException ex)
+            {
+                // Do not lose the whole kit if e.g. only one sample is missing
+                this.notifier.logError ("IDS_NI_MASCHINE_GROUP_PAD_ERROR", padNumber, pad.name, ex.getMessage () == null ? ex.getClass ().getSimpleName () : ex.getMessage ());
+            }
+        }
+
+        if (groups.isEmpty ())
+            return Optional.empty ();
+
+        final IMultisampleSource multisampleSource = new DefaultMultisampleSource (sourceFile, parts, name);
+        multisampleSource.setGroups (groups);
+        return Optional.of (multisampleSource);
+    }
+
+
+    /**
+     * Reads the Sampler of one pad of a group. Only the zones which are played by the pad are used.
+     *
+     * @param sourceFile The source file to convert
+     * @param parts The file parts
+     * @param parameterArray The parameters
+     * @param pad The pad to read
+     * @param key The key to which to map the pad
+     * @return The group which contains the zones of the pad, might be empty
+     * @throws IOException Could not read the pad
+     */
+    private IGroup readGroupPad (final File sourceFile, final String [] parts, final MaschinePresetParameterArray parameterArray, final GroupPad pad, final int key) throws IOException
+    {
+        final List<byte []> rows = parameterArray.getRawData ();
+        final int deviceRow = pad.nameRow + GROUP_DEVICE_OFFSET;
+
+        // The first Sampler in the file contains additional class information
+        final boolean isFirstSampler = indexOfSamplerTag (rows.get (deviceRow)) >= 0;
+        final int numberOfZones = readNumberOfZones (rows.get (deviceRow + 1), isFirstSampler);
+
+        final IGroup group = new DefaultGroup (pad.name);
+        final List<String> filePaths = new ArrayList<> ();
+        final int firstZoneRow = deviceRow + 2;
+        for (int i = 0; i < numberOfZones; i++)
+        {
+            final int zoneRow = firstZoneRow + i * X0D_ZONE_SIZE;
+            final ByteArrayInputStream sampleInfoIn = new ByteArrayInputStream (rows.get (zoneRow));
+            if (!this.checkSample (sampleInfoIn, isFirstSampler ? i : i + 1))
+                return group;
+
+            final String samplePath = MaschinePresetParameterArray.readString (sampleInfoIn);
+            final ISampleZone zone = new DefaultSampleZone ();
+            readZoneParameters (zone, zoneRow, parameterArray, false);
+            if (pad.baseKey < zone.getKeyLow () || pad.baseKey > zone.getKeyHigh ())
+                continue;
+            filePaths.add (samplePath);
+            group.addSampleZone (zone);
+        }
+        if (filePaths.isEmpty ())
+            return group;
+
+        assignSampleFile (sourceFile, group, filePaths, this.notifier);
+
+        // Wrap the group to only apply the global parameters of the Sampler to the zones of this
+        // pad
+        final IMultisampleSource padSource = new DefaultMultisampleSource (sourceFile, parts, pad.name);
+        padSource.setGroups (Collections.singletonList (group));
+        final int libraryRow = firstZoneRow + numberOfZones * X0D_ZONE_SIZE;
+        readGlobalParameters (padSource, parameterArray, readLibraryReferences (parameterArray, libraryRow, isFirstSampler), false);
+
+        final double padGain = inputToDb (pad.volume);
+        for (final ISampleZone zone: group.getSampleZones ())
+        {
+            // Keep the pitch with which the pad plays the sample
+            final int keyRoot = key + zone.getKeyRoot () - pad.baseKey;
+            final int limitedKeyRoot = Math.clamp (keyRoot, 0, 127);
+            zone.setKeyRoot (limitedKeyRoot);
+            zone.setTuning (zone.getTuning () + limitedKeyRoot - keyRoot);
+            zone.setKeyLow (key);
+            zone.setKeyHigh (key);
+
+            zone.setGain (zone.getGain () + padGain);
+            zone.setPanning (Math.clamp (zone.getPanning () + pad.panning, -1.0, 1.0));
+            zone.setExclusiveGroup (pad.chokeGroup);
+        }
+        return group;
+    }
+
+
+    /**
+     * Read the number of zones of a Sampler in a group.
+     *
+     * @param row The row which contains the number of zones
+     * @param isFirstSampler True if it is the first Sampler in the file
+     * @return The number of zones
+     * @throws IOException Could not read the number
+     */
+    private static int readNumberOfZones (final byte [] row, final boolean isFirstSampler) throws IOException
+    {
+        int position = 0;
+        if (isFirstSampler)
+        {
+            // The number is preceded by 6 zeros. But if there is another instrument (e.g. a drum
+            // synth) in front of the first Sampler, there are only 4
+            while (position < row.length && row[position] == 0)
+                position++;
+            // The additional zero is the number itself
+            if (position % 2 == 1)
+                return 0;
+        }
+        return StreamUtils.readVariableLengthNumberLE (new ByteArrayInputStream (row, position, row.length - position));
+    }
+
+
+    /**
+     * Find all pads of a group. Each pad has a block with its settings which is stored in front of
+     * the name of the pad. The distance between the two depends on the version of the format.
+     * Therefore, look for the distance at which valid settings are found for all pads.
+     *
+     * @param rows The parameter rows
+     * @return The pads in the order of the group
+     * @throws IOException Could not find the pads
+     */
+    private static List<GroupPad> findGroupPads (final List<byte []> rows) throws IOException
+    {
+        final Map<Integer, String> names = new TreeMap<> ();
+        for (int i = 0; i < rows.size () - GROUP_DEVICE_OFFSET; i++)
+        {
+            final Optional<String> name = readRowText (rows.get (i));
+            if (name.isPresent ())
+                names.put (Integer.valueOf (i), name.get ());
+        }
+
+        for (int distance = 1; distance <= GROUP_MAX_SETTINGS_DISTANCE; distance++)
+        {
+            final List<GroupPad> pads = new ArrayList<> ();
+            final Set<Integer> padIDs = new HashSet<> ();
+            for (final Map.Entry<Integer, String> entry: names.entrySet ())
+            {
+                final int nameRow = entry.getKey ().intValue ();
+                final int settingsRow = nameRow - distance;
+                final Optional<GroupPad> pad = readPadSettings (rows, nameRow, entry.getValue (), settingsRow);
+                if (pad.isEmpty ())
+                    continue;
+                final OptionalInt padID = readRowInteger (rows, settingsRow, GROUP_NUMBER_OF_PADS - 1);
+                if (padID.isPresent () && padIDs.add (Integer.valueOf (padID.getAsInt ())))
+                    pads.add (pad.get ());
+            }
+
+            // The settings of the first pad are 4 rows further away
+            if (pads.size () != GROUP_NUMBER_OF_PADS - 1)
+                continue;
+            for (final Map.Entry<Integer, String> entry: names.entrySet ())
+            {
+                final int nameRow = entry.getKey ().intValue ();
+                if (nameRow >= pads.get (0).nameRow)
+                    break;
+                final Optional<GroupPad> pad = readPadSettings (rows, nameRow, entry.getValue (), nameRow - distance - GROUP_FIRST_PAD_SHIFT);
+                if (pad.isPresent ())
+                {
+                    pads.add (0, pad.get ());
+                    return pads;
+                }
+            }
+        }
+
+        throw new IOException (Functions.getMessage ("IDS_NI_MASCHINE_GROUP_UNKNOWN_STRUCTURE"));
+    }
+
+
+    /**
+     * Read the settings of a pad.
+     *
+     * @param rows The parameter rows
+     * @param nameRow The index of the row which contains the name of the pad
+     * @param name The name of the pad
+     * @param settingsRow The index of the row to which the offsets of the settings are relative
+     * @return The pad or empty if there are no valid pad settings at the given row
+     */
+    private static Optional<GroupPad> readPadSettings (final List<byte []> rows, final int nameRow, final String name, final int settingsRow)
+    {
+        final OptionalInt baseKey = readRowInteger (rows, settingsRow + GROUP_PAD_BASE_KEY, 127);
+        final OptionalInt chokeGroup = readRowInteger (rows, settingsRow + GROUP_PAD_CHOKE_GROUP, GROUP_NUMBER_OF_PADS);
+        if (baseKey.isEmpty () || chokeGroup.isEmpty ())
+            return Optional.empty ();
+
+        final Optional<Float> volume = readRowFloat (rows, settingsRow + GROUP_PAD_VOLUME, 0);
+        final Optional<Float> panning = readRowFloat (rows, settingsRow + GROUP_PAD_PANNING, -1);
+        if (volume.isEmpty () || panning.isEmpty ())
+            return Optional.empty ();
+
+        return Optional.of (new GroupPad (nameRow, name, baseKey.getAsInt (), chokeGroup.getAsInt (), volume.get ().floatValue (), panning.get ().floatValue ()));
+    }
+
+
+    /**
+     * Read the text of a row which contains nothing else than 1 text.
+     *
+     * @param row The row
+     * @return The text, which might be blank, or empty if the row does not only contain a text
+     * @throws IOException Could not read the text
+     */
+    private static Optional<String> readRowText (final byte [] row) throws IOException
+    {
+        // 0, number of length bytes (0 for an empty text), length, text
+        if (row.length < 2 || row[0] != 0 || row[1] < 0 || row[1] > 2 || row.length < 2 + row[1])
+            return Optional.empty ();
+        int length = 0;
+        for (int i = 0; i < row[1]; i++)
+            length |= (row[2 + i] & 0xFF) << 8 * i;
+        if (row.length != 2 + row[1] + length)
+            return Optional.empty ();
+        return Optional.of (MaschinePresetParameterArray.readString (new ByteArrayInputStream (row, 1, row.length - 1)));
+    }
+
+
+    /**
+     * Read the integer value of a row which contains a parameter.
+     *
+     * @param rows The parameter rows
+     * @param rowIndex The index of the row
+     * @param maximum The maximum valid value
+     * @return The value or empty if the row does not contain a value in the range of [0..maximum]
+     */
+    private static OptionalInt readRowInteger (final List<byte []> rows, final int rowIndex, final int maximum)
+    {
+        if (rowIndex < 0 || rowIndex >= rows.size ())
+            return OptionalInt.empty ();
+        final byte [] row = rows.get (rowIndex);
+        // All valid values fit into 1 byte
+        if (row.length < 6 || row[0] != 0 || row[1] < 0 || row[1] > 1)
+            return OptionalInt.empty ();
+        final int value = row[1] == 0 ? 0 : row[2] & 0xFF;
+        return value <= maximum ? OptionalInt.of (value) : OptionalInt.empty ();
+    }
+
+
+    /**
+     * Read the float value of a row which contains a parameter.
+     *
+     * @param rows The parameter rows
+     * @param rowIndex The index of the row
+     * @param minimum The minimum valid value
+     * @return The value or empty if the row does not contain a value in the range of [minimum..1]
+     */
+    private static Optional<Float> readRowFloat (final List<byte []> rows, final int rowIndex, final float minimum)
+    {
+        if (rowIndex < 0 || rowIndex >= rows.size ())
+            return Optional.empty ();
+        final byte [] row = rows.get (rowIndex);
+        // 3 float values and padding
+        if (row.length < 13 || row[0] != 0)
+            return Optional.empty ();
+        final float value = StreamUtils.readFloatLE (Arrays.copyOfRange (row, 1, 5));
+        return value >= minimum && value <= 1 ? Optional.of (Float.valueOf (value)) : Optional.empty ();
+    }
+
+
+    /**
+     * The name of a class is only stored with its first instance, all further instances reference
+     * it by an ID. Get the ID of the Sampler class.
+     *
+     * @param rows The parameter rows
+     * @return The ID or -1 if there is no Sampler
+     */
+    private static int findSamplerClassID (final List<byte []> rows)
+    {
+        for (final byte [] row: rows)
+        {
+            // The name is preceded by: 1, class ID, 1, length of the name
+            final int position = indexOfSamplerTag (row);
+            if (position >= 4 && row[position - 4] == 1)
+                return row[position - 3] & 0xFF;
+        }
+        return -1;
+    }
+
+
+    private static int indexOfSamplerTag (final byte [] row)
+    {
+        return MaschinePresetParameterArray.indexOf (row, SAMPLER_CLASS_NAME);
+    }
+
+
+    private static boolean isDeviceRow (final byte [] row)
+    {
+        return row.length >= 10 && row[0] == 0 && row[1] == 1;
+    }
+
+
+    private static boolean isSamplerRow (final byte [] row, final int samplerClassID)
+    {
+        return indexOfSamplerTag (row) >= 0 || row.length == 10 && row[8] == 1 && (row[9] & 0xFF) == samplerClassID;
     }
 
 
@@ -749,7 +1117,16 @@ public class MaschinePresetAccessor
     }
 
 
-    private static int readLibraryReferences (final MaschinePresetParameterArray parameterArray, final int offset)
+    /**
+     * Skips the references to other audio files, which are stored behind the zones.
+     *
+     * @param parameterArray The parameters
+     * @param offset The index of the row behind the last zone
+     * @param isFirstSampler True if it is the first Sampler in the file, which contains additional
+     *            class information
+     * @return The index of the row at which the global parameters start
+     */
+    private static int readLibraryReferences (final MaschinePresetParameterArray parameterArray, final int offset, final boolean isFirstSampler)
     {
         if (parameterArray.isOldFormat ())
             return offset;
@@ -757,8 +1134,9 @@ public class MaschinePresetAccessor
         final int newOffset = offset + 4;
         try
         {
-            final int [] references = parameterArray.readIntegers (newOffset, 10);
-            return newOffset + 32 * references[9];
+            final int countIndex = isFirstSampler ? 9 : 5;
+            final int [] references = parameterArray.readIntegers (newOffset, countIndex + 1);
+            return newOffset + 32 * references[countIndex];
         }
         catch (final IOException _)
         {
@@ -1119,7 +1497,7 @@ public class MaschinePresetAccessor
             }
             else
             {
-                sampleFile = new File (sourceFilePath, filename);
+                sampleFile = findFileInParents (sourceFilePath, filename);
                 if (!sampleFile.exists ())
                 {
                     // This should work for libraries
@@ -1156,6 +1534,28 @@ public class MaschinePresetAccessor
                 lookedupFiles.add (sampleFile);
         }
         return lookedupFiles;
+    }
+
+
+    /**
+     * The paths of library samples are relative to the root folder of the library. Therefore, check
+     * the folder of the source file and all of its parent folders.
+     *
+     * @param sourceFolderPath The path of the folder which contains the source file
+     * @param filename The relative path of the sample file
+     * @return The found file or the (not existing) file in the source folder
+     */
+    private static File findFileInParents (final String sourceFolderPath, final String filename)
+    {
+        File folder = new File (sourceFolderPath);
+        while (folder != null)
+        {
+            final File file = new File (folder, filename);
+            if (file.exists ())
+                return file;
+            folder = folder.getParentFile ();
+        }
+        return new File (sourceFolderPath, filename);
     }
 
 
@@ -1456,6 +1856,22 @@ public class MaschinePresetAccessor
             return outputs[i - 1] * Math.pow (outputs[i] / outputs[i - 1], position);
         }
         return outputs[outputs.length - 1];
+    }
+
+
+    /**
+     * The settings of one pad of a group.
+     *
+     * @param nameRow The index of the row which contains the name of the pad
+     * @param name The name of the pad
+     * @param baseKey The key which is played by the pad
+     * @param chokeGroup The choke group or 0 if not assigned to any
+     * @param volume The volume in the range of [0..1]
+     * @param panning The panning in the range of [-1..1]
+     */
+    private record GroupPad (int nameRow, String name, int baseKey, int chokeGroup, float volume, float panning)
+    {
+        // Intentionally empty
     }
 
 

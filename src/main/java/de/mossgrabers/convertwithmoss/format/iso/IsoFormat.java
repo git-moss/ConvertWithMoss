@@ -33,6 +33,8 @@ public enum IsoFormat
     ROLAND_S5XX,
     /** The format used by Roland S7xx and compatible samplers. */
     ROLAND_S7XX,
+    /** The hard disk format of the Yamaha A4000/A5000. */
+    YAMAHA_A_SERIES,
     /** Unknown format. */
     UNKNOWN;
 
@@ -49,6 +51,7 @@ public enum IsoFormat
         NAMES.put (ISO_9660, "ISO 9660");
         NAMES.put (ROLAND_S5XX, "Roland S5xx");
         NAMES.put (ROLAND_S7XX, "Roland S7xx");
+        NAMES.put (YAMAHA_A_SERIES, "Yamaha A4000/A5000");
         NAMES.put (UNKNOWN, "Unknown Format");
     }
 

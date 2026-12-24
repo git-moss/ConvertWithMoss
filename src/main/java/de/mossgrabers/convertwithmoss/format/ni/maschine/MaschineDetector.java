@@ -20,20 +20,22 @@ import de.mossgrabers.tools.ui.Functions;
 
 
 /**
- * Detector for Native Instruments Maschine Sound (mxsnd) files.
+ * Detector for Native Instruments Maschine Sound (mxsnd, msnd) and Group (mxgrp) files.
  *
  * @author Jürgen Moßgraber
  */
 public class MaschineDetector extends AbstractDetector<MaschineDetectorUI>
 {
-    private static final String [] ENDINGS_ALL        =
+    private static final String [] ENDINGS_ALL            =
     {
         ".mxsnd",
+        ".mxgrp",
         ".msnd"
     };
-    private static final String [] ENDINGS_ONLY_MXSND =
+    private static final String [] ENDINGS_ONLY_MASCHINE2 =
     {
-        ".mxsnd"
+        ".mxsnd",
+        ".mxgrp"
     };
 
 
@@ -52,7 +54,7 @@ public class MaschineDetector extends AbstractDetector<MaschineDetectorUI>
     @Override
     protected void configureFileEndings (final boolean detectPerformances)
     {
-        this.fileEndings = this.settingsConfiguration.scanForMsnd () ? ENDINGS_ALL : ENDINGS_ONLY_MXSND;
+        this.fileEndings = this.settingsConfiguration.scanForMsnd () ? ENDINGS_ALL : ENDINGS_ONLY_MASCHINE2;
     }
 
 
