@@ -1,5 +1,10 @@
 # Changes
 
+## 22.2.0 (work-in-progress)
+
+* Fairlight CMI
+  * Fixed: Written Series III voices did not load correctly in QasarBeach: the first sub-voice could not be read, sub-voices were out of tune and sample loops did not work. The files are now also written with the same version number as the original voices (thanks to PythonBlue).
+
 ## 22.1.0
 
 * New: Added support for Akai S612, S700 and X7000 QuickDisk images (*.qd, HxC/FlashFloppy format), read only. Each disk becomes a multi-sample. S700/X7000: the sample's loop, sample rate, root key, key range (first program in which it is used), loudness, filter, release and vibrato. S612: start, end, loop (forward or alternating), transposition, fine tuning, filter, decay and vibrato.
