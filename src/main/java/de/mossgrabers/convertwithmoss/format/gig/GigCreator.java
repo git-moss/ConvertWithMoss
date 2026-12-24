@@ -82,8 +82,7 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
      *
      * @param zone The zone
      * @param sampleData The sample data of the zone
-     * @param channels The number of channels to write, 2 for a mono sample is written as 2
-     *            identical channels
+     * @param channels The number of channels of the sample
      * @param isRelease True if the zone is triggered on release
      * @param velocityLow The lower end of the velocity range
      * @param velocityHigh The upper end of the velocity range
@@ -281,8 +280,6 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
                 bendRange = Math.max (bendRange, Math.abs (zone.getBendUp ()));
             }
 
-        matchChannels (entries);
-
         final Set<String> warnings = new LinkedHashSet<> ();
         final int [] keySwitchRange = getKeySwitchRange (entries, version, warnings);
 
@@ -319,44 +316,6 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
         if (keySwitchRange[2] > 0)
             instrument.setKeyswitchRange (keySwitchRange[0], keySwitchRange[0] + keySwitchRange[1] - 1);
         return instrument;
-    }
-
-
-    /**
-     * GigaStudio does not support mono and stereo samples on the same keys. Therefore, the mono
-     * samples which share keys with a stereo sample are written as stereo samples with 2 identical
-     * channels.
-     *
-     * @param entries All zones of the instrument, the mono ones might be replaced
-     */
-    private static void matchChannels (final List<ZoneEntry> entries)
-    {
-        // A replaced zone might share further keys with other mono zones
-        boolean hasChanged = true;
-        while (hasChanged)
-        {
-            final boolean [] stereoKeys = new boolean [128];
-            for (final ZoneEntry entry: entries)
-                if (entry.isStereo ())
-                    for (int key = Math.clamp (entry.zone ().getKeyLow (), 0, 127); key <= Math.clamp (entry.zone ().getKeyHigh (), 0, 127); key++)
-                        stereoKeys[key] = true;
-
-            hasChanged = false;
-            for (int i = 0; i < entries.size (); i++)
-            {
-                final ZoneEntry entry = entries.get (i);
-                if (entry.isStereo ())
-                    continue;
-                boolean sharesKeys = false;
-                for (int key = Math.clamp (entry.zone ().getKeyLow (), 0, 127); key <= Math.clamp (entry.zone ().getKeyHigh (), 0, 127); key++)
-                    sharesKeys |= stereoKeys[key];
-                if (sharesKeys)
-                {
-                    entries.set (i, new ZoneEntry (entry.zone (), entry.sampleData (), 2, entry.isRelease (), entry.velocityLow (), entry.velocityHigh (), entry.keySwitch ()));
-                    hasChanged = true;
-                }
-            }
-        }
     }
 
 
@@ -536,6 +495,10 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
             else
                 velocityZones = mergeVelocityZones (velocityZones);
 
+        // GigaStudio does not support mono and stereo samples on the same keys. Therefore, the mono
+        // samples are written with 2 identical channels if there is a stereo sample in the region
+        final int channels = hasStereo ? 2 : 1;
+
         // Create the dimension definitions
         final List<GigDimensionDefinition> definitions = new ArrayList<> ();
         int bitPosition = 0;
@@ -615,7 +578,7 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
                 {
                     final ZoneEntry entry = activeZones.get (layer);
                     fillDimensionRegion (dimensionRegion, entry.zone ());
-                    sampleIndex = this.getSampleIndex (entry, version, samples, sampleIndices);
+                    sampleIndex = this.getSampleIndex (entry, channels, version, samples, sampleIndices);
                     writtenEntries.add (entry);
                     if (keyGroup == 0)
                         keyGroup = Math.max (0, entry.zone ().getExclusiveGroup ());
@@ -634,24 +597,26 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
      * pool when it is used the first time. Only samples of zones which are written are added.
      *
      * @param entry The zone
+     * @param channels The number of channels to write, a mono sample is written as 2 identical
+     *            channels if it is 2
      * @param version The version of the format to write
      * @param samples The samples of the wave pool
      * @param sampleIndices The indices of the samples in the wave pool
      * @return The index
      */
-    private int getSampleIndex (final ZoneEntry entry, final int version, final List<IGigSampleProvider> samples, final Map<ISampleData, Map<Integer, Integer>> sampleIndices)
+    private int getSampleIndex (final ZoneEntry entry, final int channels, final int version, final List<IGigSampleProvider> samples, final Map<ISampleData, Map<Integer, Integer>> sampleIndices)
     {
         // The same sample might be needed with 1 and with 2 channels
         final Map<Integer, Integer> indicesByChannels = sampleIndices.computeIfAbsent (entry.sampleData (), _ -> new HashMap<> ());
-        final Integer sampleIndex = indicesByChannels.get (Integer.valueOf (entry.channels ()));
+        final Integer sampleIndex = indicesByChannels.get (Integer.valueOf (channels));
         if (sampleIndex != null)
             return sampleIndex.intValue ();
 
         final DestinationAudioFormat destinationFormat = version >= 3 ? DESTINATION_FORMAT_16_24 : DESTINATION_FORMAT_16;
         this.logResampling (entry.zone (), destinationFormat);
         final int newIndex = samples.size ();
-        indicesByChannels.put (Integer.valueOf (entry.channels ()), Integer.valueOf (newIndex));
-        samples.add (new ZoneSampleProvider (entry.zone (), entry.sampleData (), entry.channels (), destinationFormat));
+        indicesByChannels.put (Integer.valueOf (channels), Integer.valueOf (newIndex));
+        samples.add (new ZoneSampleProvider (entry.zone (), entry.sampleData (), channels, destinationFormat));
         return newIndex;
     }
 

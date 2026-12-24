@@ -179,16 +179,16 @@ import de.mossgrabers.tools.ui.Functions;
  */
 public class ConverterBackend
 {
-    private static final String            IDS_NOTIFY_ANALYZE_OK       = "IDS_NOTIFY_ANALYZE_OK";
-    private static final String            IDS_NOTIFY_SAVE_FAILED      = "IDS_NOTIFY_SAVE_FAILED";
+    private static final String                                 IDS_NOTIFY_ANALYZE_OK       = "IDS_NOTIFY_ANALYZE_OK";
+    private static final String                                 IDS_NOTIFY_SAVE_FAILED      = "IDS_NOTIFY_SAVE_FAILED";
 
     /** The MIDI note at the middle of the keyboard. */
-    private static final int               MIDDLE_KEY                  = 60;
+    private static final int                                    MIDDLE_KEY                  = 60;
     /** The largest fixed transposition which the processing options offer, in semitones. */
-    private static final int               MAXIMUM_TRANSPOSE           = 24;
+    private static final int                                    MAXIMUM_TRANSPOSE           = 24;
     /** Samples which sound at least this many semitones from their root keys are reported. */
-    private static final double            MINIMUM_PITCH_OFFSET        = 0.5;
-    private static final String []         NOTE_NAMES                  =
+    private static final double                                 MINIMUM_PITCH_OFFSET        = 0.5;
+    private static final String []                              NOTE_NAMES                  =
     {
         "C",
         "C#",
@@ -204,25 +204,25 @@ public class ConverterBackend
         "B"
     };
 
-    protected INotifier                    notifier;
-    protected final List<IDetector<?>>     detectors;
-    protected final List<ICreator<?>>      creators;
+    protected INotifier                                         notifier;
+    protected final List<IDetector<?>>                          detectors;
+    protected final List<ICreator<?>>                           creators;
 
-    private IDetector<?>                   detector;
-    private ICreator<?>                    creator;
-    private DetectSettings                 detectionSettings;
-    private boolean                        onlyAnalyse;
-    private boolean                        onlyContents;
-    private int                            indexInFile;
-    private File                           currentSourceFile;
+    private IDetector<?>                                        detector;
+    private ICreator<?>                                         creator;
+    private DetectSettings                                      detectionSettings;
+    private boolean                                             onlyAnalyse;
+    private boolean                                             onlyContents;
+    private int                                                 indexInFile;
+    private File                                                currentSourceFile;
 
-    private final List<IMultisampleSource> collectedPresetSources      = new ArrayList<> ();
-    private final List<IPerformanceSource> collectedPerformanceSources = new ArrayList<> ();
-    private final List<ContentsEntry>      contentsEntries             = new ArrayList<> ();
+    private final List<IMultisampleSource>                      collectedPresetSources      = new ArrayList<> ();
+    private final List<IPerformanceSource>                      collectedPerformanceSources = new ArrayList<> ();
+    private final List<ContentsEntry>                           contentsEntries             = new ArrayList<> ();
     /** The names of the presets which were created in each destination folder during a run. */
-    private final Map<File, Set<String>>   createdPresetNames          = new HashMap<> ();
+    private final Map<File, Set<String>>                        createdPresetNames          = new HashMap<> ();
     /** The processed samples, identical ones are shared between all multi-samples. */
-    private final Map<String, WeakReference<WavFileSampleData>> processedSampleData = new HashMap<> ();
+    private final Map<String, WeakReference<WavFileSampleData>> processedSampleData         = new HashMap<> ();
 
 
     /**
