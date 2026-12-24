@@ -319,7 +319,33 @@ public class MPCKeygroupCreator extends AbstractWavCreator<MPCKeygroupCreatorUI>
             this.notifier.logError (IDS_MPC_MORE_THAN_128_KEYGROUPS, Integer.toString (size));
         XMLUtils.addTextElement (document, programElement, MPCKeygroupTag.PROGRAM_NUM_KEYGROUPS, Integer.toString (size));
 
-        return this.createXMLString (document);
+        return this.createXMLString (document).map (MPCKeygroupCreator::indentByTwoSpaces);
+    }
+
+
+    /**
+     * The MPC reads the program name without parsing the XML from a line which starts with exactly
+     * 4 spaces followed by the program name tag. Therefore, the elements are indented by 2 instead
+     * of 4 spaces for each level, like in the files written by the MPC.
+     *
+     * @param xml The XML text indented by 4 spaces for each level
+     * @return The XML text indented by 2 spaces for each level
+     */
+    private static String indentByTwoSpaces (final String xml)
+    {
+        final StringBuilder result = new StringBuilder (xml.length ());
+        boolean isFirst = true;
+        for (final String line: xml.split ("\n", -1))
+        {
+            if (!isFirst)
+                result.append ('\n');
+            isFirst = false;
+            int spaces = 0;
+            while (spaces < line.length () && line.charAt (spaces) == ' ')
+                spaces++;
+            result.append (line, spaces - spaces / 2, line.length ());
+        }
+        return result.toString ();
     }
 
 

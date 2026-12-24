@@ -23,6 +23,7 @@ import de.mossgrabers.convertwithmoss.core.model.IEnvelopeModulator;
 import de.mossgrabers.convertwithmoss.core.model.IFilter;
 import de.mossgrabers.convertwithmoss.core.model.IGroup;
 import de.mossgrabers.convertwithmoss.core.model.ILfo;
+import de.mossgrabers.convertwithmoss.core.model.ISampleData;
 import de.mossgrabers.convertwithmoss.core.model.ISampleLoop;
 import de.mossgrabers.convertwithmoss.core.model.ISampleZone;
 import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultLfo;
@@ -43,7 +44,9 @@ import de.mossgrabers.tools.ui.Functions;
  * times normalized logarithmically between 1 millisecond and 100 seconds, curves and the panorama
  * are stored in the range of [0..1], layer volumes are objects holding the gain coefficient, the
  * key-group pitch bend range is stored both as a fraction of an octave and as semitone integers,
- * and the root note of a sample lives in the metadata of its sample list entry.
+ * the root note of a layer is stored one higher than the MIDI note (0 uses the root note of the
+ * sample) while the sample list entry stores the MIDI note, and the played region of a layer is the
+ * one of its slice information.
  *
  * @author Jürgen Moßgraber
  */
@@ -218,8 +221,8 @@ public class MPC3TrackFile
                 sampleNode.put ("name", zoneName);
                 sampleNode.put ("path", zoneName + ".WAV");
                 final ObjectNode metadataNode = (ObjectNode) sampleNode.get ("metadata");
-                // The root note is strangely one more than the lower upper keys!
-                metadataNode.put ("rootNote", limitToDefault (zone.getKeyRoot (), limitToDefault (zone.getKeyLow (), 0)) + 1);
+                // Unlike the root note of a layer, the one of a sample is the MIDI note
+                metadataNode.put ("rootNote", limitToDefault (zone.getKeyRoot (), limitToDefault (zone.getKeyLow (), 0)));
                 metadataNode.put ("tune", 0.0);
                 samplesNode.add (sampleNode);
                 return sampleNode;
@@ -289,14 +292,18 @@ public class MPC3TrackFile
         layerNode.put ("pan", (Math.clamp (zone.getPanning (), -1.0d, 1.0d) + 1.0d) / 2.0d);
 
         // Ensure that a root note is set, if this is not the case it is read from the WAV file
-        // which is not forced to contain a SMPL chunk!
-        // The root note is strangely one more than the lower upper keys!
+        // which is not forced to contain a SMPL chunk! The root note of a layer is stored one
+        // higher than the MIDI note since 0 means to use the root note of the sample.
         layerNode.put ("rootNote", limitToDefault (zone.getKeyRoot (), limitToDefault (zone.getKeyLow (), 0)) + 1);
 
-        final double tuneSemitones = zone.getTuning ();
+        // The pitch in semitones needs to be consistent with the coarse (-36..36 semitones) and
+        // fine (-99..99 cents) tuning
+        final double tuneSemitones = Math.clamp (zone.getTuning (), -36.0, 36.0);
         final int coarseTune = (int) Math.round (tuneSemitones);
+        final int fineTune = (int) Math.round ((tuneSemitones - coarseTune) * 100.0);
         layerNode.put ("coarseTune", coarseTune);
-        layerNode.put ("fineTune", (int) Math.round ((tuneSemitones - coarseTune) * 100.0));
+        layerNode.put ("fineTune", fineTune);
+        layerNode.put ("pitch", coarseTune + fineTune / 100.0);
 
         layerNode.put ("velocityStart", limitToDefault (zone.getVelocityLow (), 1));
         layerNode.put ("velocityEnd", limitToDefault (zone.getVelocityHigh (), 127));
@@ -305,10 +312,13 @@ public class MPC3TrackFile
         layerNode.put ("direction", zone.isReversed () ? 1 : 0);
         layerNode.put ("keyTrackEnable", zone.getKeyTracking () != 0);
 
+        // The MPC plays the region of the slice information (128 = the whole region of the
+        // sample), 'sampleStart' and 'sampleEnd' are not used for playback
+        layerNode.put ("sliceIndex", 128);
         final List<ISampleLoop> loops = zone.getLoops ();
         final ObjectNode sliceInfoNode = (ObjectNode) layerNode.get ("sliceInfo");
-        sliceInfoNode.put ("Start", zone.getStart ());
-        sliceInfoNode.put ("End", zone.getStop ());
+        sliceInfoNode.put ("Start", Math.max (0, zone.getStart ()));
+        sliceInfoNode.put ("End", getStop (zone));
         if (loops.isEmpty ())
             return;
 
@@ -453,6 +463,32 @@ public class MPC3TrackFile
     private static double normalizeLogarithmicEnvTimeValue (final double value, final double minimum, final double maximum)
     {
         return Math.log (Math.clamp (value, minimum, maximum) / minimum) / Math.log (maximum / minimum);
+    }
+
+
+    /**
+     * Get the end of the played region of a zone. If it is not set, the length of the sample is
+     * used.
+     *
+     * @param zone The sample zone
+     * @return The end of the played region in sample frames
+     */
+    private static int getStop (final ISampleZone zone)
+    {
+        final int stop = zone.getStop ();
+        if (stop > 0)
+            return stop;
+        final Optional<ISampleData> sampleData = zone.getSampleData ();
+        if (sampleData.isPresent ())
+            try
+            {
+                return Math.max (0, sampleData.get ().getAudioMetadata ().getNumberOfSamples ());
+            }
+            catch (final IOException _)
+            {
+                // Fall through
+            }
+        return 0;
     }
 
 
