@@ -2,8 +2,30 @@
 
 ## 22.2.0 (work-in-progress)
 
+* Akai MPC / Force (checked against the format documentation of the inMusic MPC SDK)
+  * New: MPC 3 programs (XPM in JSON format, MPC 3.11 or later) of type drum are read, each pad becomes a zone on the MIDI note of the pad note map, including its trigger mode (e.g. one-shot) and whether its layers are cycled or chosen randomly. Other program types (plugin, MIDI, CV, audio) are reported as unsupported.
+  * New: Drum tracks are read from track files (*.xtd) and projects (*.xpj), also as the instruments of a performance.
+  * New: Uncompressed MPC 3 files (XPM, XTY, XPJ) are read as well, the MPC itself also loads them.
+  * New: The mute groups are read and written (XPM, XTY, XPJ, XTD read only), e.g. a closed hi-hat which stops the open one.
+  * Fixed: The tuning of layers in written XTY/XPJ files was cut off at 36 semitones up and down. The exceeding semitones are now stored in the root note, also in written XPM files, which contained values outside of the range of the MPC.
+  * Fixed: The root note of a layer which uses the root note of its sample (0) was read 1 semitone too low, the root note in the sample list is the MIDI note (e.g. 60), only the one of a layer is stored 1 higher. Written XTY/XPJ files stored the root note of the sample list 1 higher as well.
+  * Fixed: The samples of MPC 3 programs (since program version 6) and of track files (since track version 6) are listed in the program, they were only looked up in the sample list of the file. The layers are matched to the sample list by the file path, the name is only a fallback.
+  * Fixed: The played region of a layer is read from its slice information, the MPC ignores the sample start/end of the layer.
+  * Fixed: Only the first 'numKeygroups' instruments of a key-group program are read.
+  * Fixed: Keygroups of MPC 3 files (XTY, XPJ) which ignore the base note were read with key tracking, they always play at their own pitch.
+  * Fixed: The trigger mode (one-shot, note-off) and the cycle/random setting of the layers of MPC 3 files (XTY, XPJ) were not read.
+  * Fixed: Some written XPJ projects could not be opened in MPC 3.11 (no error message was shown), depending on how their data happened to be compressed.
+  * Fixed: Round robin, random and release-triggered zones were written to XTY/XPJ files as normal layers, all of them played at once. They are now stored as cycled, random and note-off keygroups.
+  * Fixed: No error was shown if a multi-sample needs more than the 128 keygroups of a XTY/XPJ track, the other keygroups were silently left out.
+  * Fixed: Written XTY layers ignored the start and end of the zone and always played the full sample.
+  * Fixed: The end of the played region of written XTY/XPJ layers is set to the sample length if the zone has no end and the pitch of a layer is stored consistent with its coarse and fine tuning. Written projects list the samples of each track in its program as well.
+  * Fixed: Legacy XML programs (XPM) are recognized by their first character '<' and the program type is matched case-insensitively ('Clip' programs are read as drum programs).
+  * Fixed: The order of cycled layers in legacy XML programs (XPM) was not read, e.g. all layers of a keygroup played at once in a written SFZ.
+  * Fixed: Written legacy XML programs (XPM) are indented by 2 spaces, the MPC reads the program name from a line which starts with exactly 4 spaces.
 * Fairlight CMI
   * Fixed: Written Series III voices did not load correctly in QasarBeach: the first sub-voice could not be read, sub-voices were out of tune and sample loops did not work. The files are now also written with the same version number as the original voices (thanks to PythonBlue).
+* SFZ
+  * Fixed: The tuning of a region (transpose and tune) was cut off at 36 semitones up and down when reading, it is now read up to 127 semitones.
 
 ## 22.1.0
 
@@ -17,16 +39,6 @@
   * Fixed: The polyphony of the programs was read 1 voice too low (e.g. 15 instead of 16 voices), on the S3000 it was additionally limited to 16 instead of 32 voices.
   * Fixed: Volumes with more than 341 files lost all files from the 342nd file on, programs referenced samples which could not be found ('Referenced sample missing') and some programs were missing completely, e.g. 139 sample references on disc A of the Spectrasonics BackBeat CD-ROM. The directory of an S3000 volume continues seamlessly from its first into its second block, the 342nd entry starts in the last 8 bytes of the first block.
   * Fixed: Only the first 9 partitions of an image were read, e.g. partitions J-M of disc B of the Spectrasonics BackBeat CD-ROM (13 partitions) were skipped. All partitions are read now.
-* Akai MPC / Force (checked against the format documentation of the inMusic MPC SDK)
-  * New: MPC 3 programs (XPM in JSON format, MPC 3.11 or later) of type drum are read, each pad becomes a zone on the MIDI note of the pad note map. Other program types (plugin, MIDI, CV, audio) are reported as unsupported.
-  * New: Uncompressed MPC 3 files (XPM, XTY, XPJ) are read as well, the MPC itself also loads them.
-  * Fixed: The root note of a layer which uses the root note of its sample (0) was read 1 semitone too low, the root note in the sample list is the MIDI note (e.g. 60), only the one of a layer is stored 1 higher. Written XTY/XPJ files stored the root note of the sample list 1 higher as well.
-  * Fixed: The samples of MPC 3 programs (since program version 6) and of track files (since track version 6) are listed in the program, they were only looked up in the sample list of the file. The layers are matched to the sample list by the file path, the name is only a fallback.
-  * Fixed: The played region of a layer is read from its slice information, the MPC ignores the sample start/end of the layer.
-  * Fixed: Only the first 'numKeygroups' instruments of a key-group program are read.
-  * Fixed: Written XTY/XPJ layers now play the whole region of the sample (slice index 128, the layers of projects used the slice of the pad) with the end of the region set to the sample length if the zone has no end, and store the pitch of the layer consistent with its coarse and fine tuning. Written projects list the samples of each track in its program as well.
-  * Fixed: Legacy XML programs (XPM) are recognized by their first character '<' and the program type is matched case-insensitively ('Clip' programs are read as drum programs).
-  * Fixed: Written legacy XML programs (XPM) are indented by 2 spaces, the MPC reads the program name from a line which starts with exactly 4 spaces.
 * E-mu Emulator X
   * New: The pitch bend range of a voice is read and written (2 semitones up and down in the factory banks), before it was always 2 semitones.
   * New: The sample offset of a voice is read as the start of the zone and the start of a zone is written as the sample offset.

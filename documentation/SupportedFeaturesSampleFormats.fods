@@ -2424,7 +2424,7 @@
       <text:p>Read</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
-      <text:p>XPM / XTY / XPJ (read)</text:p>
+      <text:p>XPM / XTY / XTD (read) / XPJ (read)</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
       <text:p>XPJ (write, up to 128 tracks)</text:p>
@@ -2501,7 +2501,9 @@
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>TriggerMode (one-shot)</text:p>
      </table:table-cell>
-     <table:table-cell table:style-name="ce44"/>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
+      <text:p>MuteGroup</text:p>
+     </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -2615,7 +2617,9 @@
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>TriggerMode (one-shot)</text:p>
      </table:table-cell>
-     <table:table-cell table:style-name="ce44"/>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
+      <text:p>MuteGroup</text:p>
+     </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:covered-table-cell table:style-name="ce24"/>
@@ -15283,7 +15287,7 @@
       <text:p>Read</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string">
-      <text:p>XPJ / XTY</text:p>
+      <text:p>XPJ / XTY / XTD</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-spanned="1" table:number-rows-spanned="2"/>
      <table:table-cell office:value-type="float" office:value="128" calcext:value-type="float">

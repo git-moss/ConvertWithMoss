@@ -258,14 +258,16 @@ The Akai MESA S3P format is a computer-side representation of Akai S-series prog
 
 ### Keygroups / Drum
 
-A MPC Keygroup or MPC Drum setup is stored in a folder. It contains a description file (.xpm) and the sample files (.WAV). Both keygroup and drum types are supported.
+A MPC Keygroup or MPC Drum setup is stored in a folder. It contains a description file (.xpm) and the sample files (.WAV). Both keygroup and drum types are supported. Each pad of a drum program is mapped to the MIDI note which is set for the pad.
+
+There are 2 different formats of the description file, both can be read: MPC 2 programs are XML files with the samples in the same folder. MPC 3 programs (written by MPC 3.11 or later) have the same structure as the program of a track, see below, and their samples are in a folder which ends with '_\[ProgramData\]'. Plugin, MIDI, CV and audio programs contain no samples and are not supported.
 
 ### Akai MPC Project/Track
 
-A track file (*.xty) is a MPC v3 specific file that saves all settings, samples, macros, FX and MIDI data associated with a track. A track consists of two elements; the track file itself and a trackData folder containing the samples used within the track (ending with '_\[TrackData\]'). If the track contains a keygroup it is extracted as a multi-sample source.
-A project file (*.xpj) contains all track and project settings. All tracks which contain a keygroup are extracted as a multi-sample source.
+A track file (*.xty for keygroup tracks, *.xtd for drum tracks) is a MPC v3 specific file that saves all settings, samples, macros, FX and MIDI data associated with a track. A track consists of two elements; the track file itself and a trackData folder containing the samples used within the track (ending with '_\[TrackData\]'). The keygroup or drum kit of the track is extracted as a multi-sample source.
+A project file (*.xpj) contains all track and project settings. All tracks which contain a keygroup or a drum kit with samples are extracted as a multi-sample source, its samples are in a folder which ends with '_\[ProjectData\]'. Uncompressed MPC 3 files can be read as well.
 
-If 'Performance' is selected as the source type, project and track files are read as performances: each track which contains a keygroup becomes one instrument with the MIDI input channel ('All' or 1-16), the volume and panorama of the track mixer and the transposition of the keygroup.
+If 'Performance' is selected as the source type, project and track files are read as performances: each track which contains a keygroup or a drum kit with samples becomes one instrument with the MIDI input channel ('All' or 1-16), the volume and panorama of the track mixer and the transposition of the keygroup (drum kits are not transposed).
 
 ### Source Options
 
@@ -273,15 +275,18 @@ If 'Performance' is selected as the source type, project and track files are rea
 
 ### Destination Options
 
-* Output Format (only shown if 'Preset' is selected as the destination type): Writes either a MPC 2 keygroup - a folder with the description file (.xpm) and the samples - or a MPC 3 track file (.xty) with its sample folder (ending with '_\[TrackData\]'). The track files replicate the complete 'SerialisableTrackData' structure of files written by MPC firmware 3.7 - all 128 instrument slots with their layers, the key-group performance controls and the sample list - but have not been verified in the MPC 3 software itself yet; reports welcome.
+* Output Format (only shown if 'Preset' is selected as the destination type): Writes either a MPC 2 keygroup - a folder with the description file (.xpm) and the samples - or a MPC 3 track file (.xty) with its sample folder (ending with '_\[TrackData\]'). The track files replicate the complete 'SerialisableTrackData' structure of files written by MPC firmware 3.7 - all 128 instrument slots with their layers, the key-group performance controls and the sample list. They were tested with the MPC 3.11 desktop software.
 * If 'Performance' is selected as the destination type, a MPC 3 project file (.xpj) is written with its sample folder (ending with '_\[ProjectData\]'), independent of the Output Format. Each instrument becomes one keygroup track with its MIDI input channel, volume, panorama and transposition.
-* If 'Preset Library' is selected as the destination type, all multi-samples are written as keygroup tracks into one MPC 3 project file (.xpj) with its sample folder, independent of the Output Format. The tracks receive on all MIDI channels. The projects are based on an empty project written by the MPC 3.10 software and require MPC firmware/software 3.10 or later.
+* If 'Preset Library' is selected as the destination type, all multi-samples are written as keygroup tracks into one MPC 3 project file (.xpj) with its sample folder, independent of the Output Format. The tracks receive on all MIDI channels. The projects are based on an empty project written by the MPC 3.10 software and require MPC firmware/software 3.10 or later. They were tested with the MPC 3.11 desktop software.
 * Limit layers to (only shown if 'Preset' is selected as the destination type): MPC Firmware 3.4 increased the number of possible layers in a keygroup to 8. This option allows you to choose between 4 (for older firmware revisions) or 8. Projects (Preset Library, Performance) always use 8 layers since they require MPC 3.10.
 
 ### Destination Restrictions
 
-* A round robin or random keygroup can only contain up to 4/8 layers (groups), since the MPC picks one of the layers of a keygroup. An error is displayed in this case but the file is converted anyway.
-* Only 128 keygroups are allowed. An error is displayed in this case but the file is written anyway but might not be loadable.
+* A round robin or random keygroup can only contain up to 4/8 layers (groups), since the MPC picks one of the layers of a keygroup. An error is displayed in this case and the additional layers are left out.
+* Only 128 keygroups are allowed. An error is displayed if there are more. XTY and XPJ files only contain the first 128 keygroups. XPM files contain all of them but might not be loadable.
+* The trigger mode (one-shot, note-off, note-on) is a setting of the whole keygroup. In XTY and XPJ files zones with different trigger modes are therefore written to different keygroups, even if they have the same key range.
+* The mute group (exclusive group) is a setting of the whole keygroup as well. There are 32 mute groups; if the numbers of the source are higher, they are numbered consecutively. If there are more than 32 different groups, the additional ones are not written.
+* The tuning of a layer is limited to 36 semitones up and down. Larger values are stored by moving the root note. If this is not possible (the sample does not follow the keyboard or the root note would leave the MIDI range), the tuning is limited and an error is displayed.
 * A project contains up to 128 keygroup tracks; further instruments are not written. A track has no fine tuning, it is added to the tuning of the samples.
 
 ## Akai MPC60

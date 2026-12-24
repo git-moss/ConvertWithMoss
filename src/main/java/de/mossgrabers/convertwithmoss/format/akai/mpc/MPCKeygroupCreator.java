@@ -183,7 +183,7 @@ public class MPCKeygroupCreator extends AbstractWavCreator<MPCKeygroupCreatorUI>
         final File projectDataFolder = new File (destinationFolder, projectFileName.substring (0, projectFileName.length () - ".xpj".length ()) + MPC3ProjectFile.PROJECT_DATA_SUFFIX);
         safeCreateDirectory (projectDataFolder);
 
-        final MPC3ProjectFile project = new MPC3ProjectFile ();
+        final MPC3ProjectFile project = new MPC3ProjectFile (this.notifier);
         for (final IInstrumentSource instrumentSource: instruments)
         {
             if (this.isCancelled ())
@@ -218,7 +218,7 @@ public class MPCKeygroupCreator extends AbstractWavCreator<MPCKeygroupCreatorUI>
         final String sampleName = SafeFileNames.create (multisampleSource.getName ());
         final File multiFile = this.createUniqueFilename (destinationFolder, sampleName, "xty");
 
-        final MPC3TrackFile.TrackDocument document = new MPC3TrackFile (this.settingsConfiguration.getLayerLimit ()).create (multisampleSource, sampleName);
+        final MPC3TrackFile.TrackDocument document = new MPC3TrackFile (this.notifier, this.settingsConfiguration.getLayerLimit ()).create (multisampleSource, sampleName);
         if (document.numKeygroups () > 128)
             this.notifier.logError (IDS_MPC_MORE_THAN_128_KEYGROUPS, Integer.toString (document.numKeygroups ()));
 
@@ -237,7 +237,9 @@ public class MPCKeygroupCreator extends AbstractWavCreator<MPCKeygroupCreatorUI>
 
     /**
      * Write a MPC 3 JSON file (track or project): a GZIP compressed text with 5 header lines
-     * followed by the JSON document.
+     * followed by the JSON document. The compressed data is flushed after the header and at the end,
+     * as in the files written by the MPC. Without it MPC 3.11 fails to open some of the files,
+     * depending on how their data happens to be compressed.
      *
      * @param file The file to write
      * @param dataType The data type of the header
@@ -248,7 +250,7 @@ public class MPCKeygroupCreator extends AbstractWavCreator<MPCKeygroupCreatorUI>
      */
     private static void writeJsonFile (final File file, final String dataType, final String version, final String platform, final String json) throws IOException
     {
-        try (final Writer writer = new OutputStreamWriter (new GZIPOutputStream (new FileOutputStream (file)), StandardCharsets.UTF_8))
+        try (final Writer writer = new OutputStreamWriter (new GZIPOutputStream (new FileOutputStream (file), 8192, true), StandardCharsets.UTF_8))
         {
             writer.write (MPC3TrackFile.HEADER_MAGIC);
             writer.write ('\n');
@@ -260,7 +262,9 @@ public class MPCKeygroupCreator extends AbstractWavCreator<MPCKeygroupCreatorUI>
             writer.write ('\n');
             writer.write (platform);
             writer.write ('\n');
+            writer.flush ();
             writer.write (json);
+            writer.flush ();
         }
     }
 
@@ -294,6 +298,7 @@ public class MPCKeygroupCreator extends AbstractWavCreator<MPCKeygroupCreatorUI>
         programElement.appendChild (instrumentsElement);
 
         final Map<String, List<MPCKeygroup>> keygroupsMap = new HashMap<> ();
+        final MPCMuteGroups muteGroups = new MPCMuteGroups (multisampleSource);
 
         // Need to stack the parts of groups in key ranges
         for (final IGroup group: multisampleSource.getGroups ())
@@ -302,7 +307,7 @@ public class MPCKeygroupCreator extends AbstractWavCreator<MPCKeygroupCreatorUI>
 
             for (final ISampleZone sampleMetadata: group.getSampleZones ())
             {
-                final Optional<MPCKeygroup> keygroupOpt = this.getKeygroup (keygroupsMap, sampleMetadata, document, instrumentsElement, trigger, hasLfo);
+                final Optional<MPCKeygroup> keygroupOpt = this.getKeygroup (keygroupsMap, sampleMetadata, document, instrumentsElement, trigger, muteGroups.getMuteGroup (sampleMetadata), hasLfo);
                 if (keygroupOpt.isEmpty ())
                 {
                     this.notifier.logError ("IDS_MPC_MORE_THAN_N_LAYERS", Integer.toString (this.settingsConfiguration.getLayerLimit ()), Integer.toString (sampleMetadata.getKeyLow ()), Integer.toString (sampleMetadata.getKeyHigh ()), Integer.toString (sampleMetadata.getVelocityLow ()), Integer.toString (sampleMetadata.getVelocityHigh ()));
@@ -310,7 +315,7 @@ public class MPCKeygroupCreator extends AbstractWavCreator<MPCKeygroupCreatorUI>
                 }
 
                 final MPCKeygroup keygroup = keygroupOpt.get ();
-                keygroup.addLayer (createLayerElement (document, keygroup.getLayerCount (), sampleMetadata, sampleName));
+                keygroup.addLayer (this.createLayerElement (document, keygroup.getLayerCount (), sampleMetadata, sampleName));
             }
         }
 
@@ -390,7 +395,7 @@ public class MPCKeygroupCreator extends AbstractWavCreator<MPCKeygroupCreatorUI>
      * @param sampleName The name of the sample
      * @return The created layer
      */
-    private static Element createLayerElement (final Document document, final int layerIndex, final ISampleZone zone, final String sampleName)
+    private Element createLayerElement (final Document document, final int layerIndex, final ISampleZone zone, final String sampleName)
     {
         final Element layerElement = document.createElement ("Layer");
         layerElement.setAttribute ("number", Integer.toString (layerIndex + 1));
@@ -401,7 +406,8 @@ public class MPCKeygroupCreator extends AbstractWavCreator<MPCKeygroupCreatorUI>
         final double pan = (Math.clamp (zone.getPanning (), -1.0d, 1.0d) + 1.0d) / 2.0d;
         XMLUtils.addTextElement (document, layerElement, MPCKeygroupTag.LAYER_PAN, String.format (Locale.US, "%.6f", Double.valueOf (pan)));
 
-        final double tuneCent = zone.getTuning ();
+        final MPCLayerTuning layerTuning = MPCLayerTuning.create (zone, this.notifier);
+        final double tuneCent = layerTuning.tuning ();
         XMLUtils.addTextElement (document, layerElement, MPCKeygroupTag.LAYER_PITCH, Double.toString (tuneCent));
         // Values need to be identical to the pitch element!
         final int tuneCentInteger = (int) Math.round (tuneCent);
@@ -427,7 +433,7 @@ public class MPCKeygroupCreator extends AbstractWavCreator<MPCKeygroupCreatorUI>
         XMLUtils.addTextElement (document, layerElement, MPCKeygroupTag.LAYER_LOOP_CROSSFADE, "0");
         XMLUtils.addTextElement (document, layerElement, MPCKeygroupTag.LAYER_LOOP_TUNE, "0");
         // The root note is strangely one more than the lower upper keys!
-        XMLUtils.addTextElement (document, layerElement, MPCKeygroupTag.LAYER_ROOT_NOTE, Integer.toString (limitToDefault (zone.getKeyRoot (), limitToDefault (zone.getKeyLow (), 0)) + 1));
+        XMLUtils.addTextElement (document, layerElement, MPCKeygroupTag.LAYER_ROOT_NOTE, Integer.toString (layerTuning.rootNote () + 1));
         XMLUtils.addTextElement (document, layerElement, MPCKeygroupTag.LAYER_KEY_TRACK, zone.getKeyTracking () == 0 ? TAG_FALSE : "True");
         XMLUtils.addTextElement (document, layerElement, MPCKeygroupTag.LAYER_SAMPLE_NAME, zoneName);
         XMLUtils.addTextElement (document, layerElement, MPCKeygroupTag.LAYER_PITCH_RANDOM, MPCKeygroupConstants.DOUBLE_ZERO);
@@ -505,11 +511,12 @@ public class MPCKeygroupCreator extends AbstractWavCreator<MPCKeygroupCreatorUI>
     }
 
 
-    private Optional<MPCKeygroup> getKeygroup (final Map<String, List<MPCKeygroup>> keygroupsMap, final ISampleZone zone, final Document document, final Element instrumentsElement, final TriggerType trigger, final boolean hasLfo)
+    private Optional<MPCKeygroup> getKeygroup (final Map<String, List<MPCKeygroup>> keygroupsMap, final ISampleZone zone, final Document document, final Element instrumentsElement, final TriggerType trigger, final int muteGroup, final boolean hasLfo)
     {
         final int keyLow = limitToDefault (zone.getKeyLow (), 0);
         final int keyHigh = limitToDefault (zone.getKeyHigh (), 127);
-        final String rangeKey = keyLow + "-" + keyHigh;
+        // The mute group can only be set for the whole key-group
+        final String rangeKey = keyLow + "-" + keyHigh + "-" + muteGroup;
         // Round robin and random zones are both stacked into 1 key-group: the MPC picks one of the
         // layers of a key-group, therefore they must not be spread across several key-groups
         final boolean isSequence = zone.getPlayLogic () != PlayLogic.ALWAYS;
@@ -623,6 +630,9 @@ public class MPCKeygroupCreator extends AbstractWavCreator<MPCKeygroupCreatorUI>
             setEnvelopeCurveAttribute (document, instrumentElement, MPCKeygroupTag.INSTRUMENT_PITCH_DECAY_CURVE, pitchEnvelope.getDecaySlope ());
             setEnvelopeCurveAttribute (document, instrumentElement, MPCKeygroupTag.INSTRUMENT_PITCH_RELEASE_CURVE, pitchEnvelope.getReleaseSlope ());
         }
+
+        if (muteGroup > 0)
+            XMLUtils.addTextElement (document, instrumentElement, MPCKeygroupTag.INSTRUMENT_MUTE_GROUP, Integer.toString (muteGroup));
 
         XMLUtils.addTextElement (document, instrumentElement, MPCKeygroupTag.INSTRUMENT_ZONE_PLAY, ZonePlay.from (zone.getPlayLogic ()).getID ());
 

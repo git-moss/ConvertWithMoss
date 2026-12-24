@@ -64,14 +64,14 @@ import de.mossgrabers.tools.XMLUtils;
 
 /**
  * Detects recursively MPC Keygroup (in XML and JSON format) files in folders. Files must end with
- * <i>.xpm</i>. Also detects recursively MPC Key-group tracks v3. Files must end with <i>.xty</i>. A
- * track file is an MPC3-specific file that saves all settings, samples, macros, FX and MIDI data
- * associated with a track. A track consists of two elements; the track file itself and a trackData
- * folder containing the samples used within the track. It's a complete snapshot of an entire
- * sequencer track, and reloading this to a track will exactly recreate the original track. As
- * performances the key-group tracks of a MPC 3 project (<i>.xpj</i>) or of a track file are read as
- * instruments with the MIDI input channel, the mixer volume and panorama and the transposition of
- * their track.
+ * <i>.xpm</i>. Also detects recursively MPC Key-group and Drum tracks v3. Files must end with
+ * <i>.xty</i> (Key-group) or <i>.xtd</i> (Drum). A track file is an MPC3-specific file that saves
+ * all settings, samples, macros, FX and MIDI data associated with a track. A track consists of two
+ * elements; the track file itself and a trackData folder containing the samples used within the
+ * track. It's a complete snapshot of an entire sequencer track, and reloading this to a track will
+ * exactly recreate the original track. As performances the key-group and drum tracks of a MPC 3
+ * project (<i>.xpj</i>) or of a track file are read as instruments with the MIDI input channel, the
+ * mixer volume and panorama and the transposition of their track.
  *
  * @author Jürgen Moßgraber
  */
@@ -93,18 +93,22 @@ public class MPCModernDetector extends AbstractDetector<MPCKeygroupDetectorUI>
     private static final int       PROGRAM_TYPE_DRUM                   = 0;
     /** The removed program type of MPC 2 which is loaded as a drum program. */
     private static final String    TYPE_CLIP                           = "Clip";
+    /** The zone play type of an instrument which cross-fades its layers. */
+    private static final int       ZONE_PLAY_CROSSFADE                 = 3;
 
     private static final String [] ENDINGS_PRESET                      =
     {
         ".xpm",
         ".xpj",
-        ".xty"
+        ".xty",
+        ".xtd"
     };
 
     private static final String [] ENDINGS_PERFORMANCES                =
     {
         ".xpj",
-        ".xty"
+        ".xty",
+        ".xtd"
     };
 
     private final ObjectMapper     mapper                              = new ObjectMapper ();
@@ -358,6 +362,9 @@ public class MPCModernDetector extends AbstractDetector<MPCKeygroupDetectorUI>
         if (layersElement == null)
             return;
 
+        final int muteGroup = XMLUtils.getChildElementIntegerContent (instrumentElement, MPCKeygroupTag.INSTRUMENT_MUTE_GROUP, 0);
+
+        int sequencePosition = 0;
         for (final Element layerElement: XMLUtils.getChildElementsByName (layersElement, MPCKeygroupTag.LAYERS_LAYER))
         {
             final int velStart = XMLUtils.getChildElementIntegerContent (layerElement, MPCKeygroupTag.LAYER_VEL_START, 0);
@@ -368,6 +375,14 @@ public class MPCModernDetector extends AbstractDetector<MPCKeygroupDetectorUI>
                 continue;
             final ISampleZone zone = zoneOpt.get ();
             zones.add (zone);
+            zone.setExclusiveGroup (Math.clamp (muteGroup, 0, MPCMuteGroups.MAX_MUTE_GROUPS));
+
+            // The layers are cycled in their order
+            if (zonePlay != PlayLogic.ALWAYS)
+            {
+                sequencePosition++;
+                zone.setSequencePosition (sequencePosition);
+            }
 
             // -----------------------------------------------------------
             // Amplitude
@@ -813,7 +828,7 @@ public class MPCModernDetector extends AbstractDetector<MPCKeygroupDetectorUI>
 
             final IPerformanceSource performanceSource = new DefaultPerformanceSource ();
             performanceSource.setName (FileUtils.getNameWithoutType (sourceFile));
-            for (final JsonNode trackNode: collectKeygroupTrackNodes (dataNode, document.get ().jsonFormat ()))
+            for (final JsonNode trackNode: collectSampleTrackNodes (dataNode, document.get ().jsonFormat ()))
             {
                 if (this.waitForDelivery ())
                     return Collections.emptyList ();
@@ -832,7 +847,9 @@ public class MPCModernDetector extends AbstractDetector<MPCKeygroupDetectorUI>
                 instrumentSource.setPanning (Math.clamp (mixableNode.path ("pan").asDouble (0.5) * 2.0 - 1.0, -1.0, 1.0));
                 instrumentSource.setMute (mixableNode.path ("mute").asBoolean (false));
                 instrumentSource.setSolo (mixableNode.path ("solo").asBoolean (false));
-                instrumentSource.setTranspose (programNode.path (TAG_TRANSPOSE).asInt (0) + programNode.path ("keygroup").path (TAG_TRANSPOSE).asInt (0));
+                // The notes of a drum program select the pads, a transposition would move the pads
+                if (programNode.path ("type").asInt (-1) != PROGRAM_TYPE_DRUM)
+                    instrumentSource.setTranspose (programNode.path (TAG_TRANSPOSE).asInt (0) + programNode.path ("keygroup").path (TAG_TRANSPOSE).asInt (0));
                 performanceSource.addInstrument (instrumentSource);
             }
 
@@ -968,7 +985,7 @@ public class MPCModernDetector extends AbstractDetector<MPCKeygroupDetectorUI>
 
 
     /**
-     * Read a key-group program of the JSON description file.
+     * Read a key-group or drum program of the JSON description file.
      *
      * @param multiSampleFile The file
      * @param dataNode The data node of the JSON structure which contains the sample list
@@ -1044,6 +1061,9 @@ public class MPCModernDetector extends AbstractDetector<MPCKeygroupDetectorUI>
                 highNote = lowNote;
             }
 
+            final PlayLogic zonePlay = this.readJsonZonePlay (instrumentNode);
+            int sequencePosition = 0;
+
             final Iterator<JsonNode> layersNodes = instrumentNode.get ("layersv").elements ();
             while (layersNodes.hasNext ())
             {
@@ -1051,9 +1071,21 @@ public class MPCModernDetector extends AbstractDetector<MPCKeygroupDetectorUI>
                 if (sampleZone.isPresent ())
                 {
                     final ISampleZone zone = sampleZone.get ();
-                    // Pads without key tracking play the sample at its own pitch
-                    if (isDrum && zone.getKeyTracking () == 0)
+                    // The note only selects the pad, the sample always plays at its own pitch.
+                    // Some factory kits have the key tracking of the layers enabled nevertheless
+                    if (isDrum)
+                    {
+                        zone.setKeyTracking (0);
                         zone.setKeyRoot (lowNote);
+                    }
+                    if (zonePlay != PlayLogic.ALWAYS)
+                    {
+                        zone.setPlayLogic (zonePlay);
+                        sequencePosition++;
+                        zone.setSequencePosition (sequencePosition);
+                    }
+                    readJsonTriggerMode (instrumentNode, zone);
+                    zone.setExclusiveGroup (Math.clamp (instrumentNode.path ("whichMuteGroup").asInt (0), 0, MPCMuteGroups.MAX_MUTE_GROUPS));
                     group.addSampleZone (zone);
                 }
             }
@@ -1063,6 +1095,52 @@ public class MPCModernDetector extends AbstractDetector<MPCKeygroupDetectorUI>
             multisampleSource.getMetadata ().setCategory ("Drums");
 
         return multisampleSource;
+    }
+
+
+    /**
+     * Read how the layers of an instrument are chosen: 0 = cycle, 1 = velocity, 2 = random and 3 =
+     * cross-fade.
+     *
+     * @param instrumentNode The instrument node
+     * @return The play logic
+     */
+    private PlayLogic readJsonZonePlay (final JsonNode instrumentNode)
+    {
+        // The name 'zonePlayTime' is a typo in the format, it is the zone play type
+        final int zonePlayType = instrumentNode.path ("zonePlayTime").asInt (ZonePlay.VELOCITY.ordinal ());
+        // There is no play logic for cross-fading the layers
+        if (zonePlayType == ZONE_PLAY_CROSSFADE)
+            return PlayLogic.ALWAYS;
+
+        final ZonePlay [] zonePlays = ZonePlay.values ();
+        if (zonePlayType >= 0 && zonePlayType < zonePlays.length)
+            return zonePlays[zonePlayType].to ();
+
+        this.notifier.logError (IDS_MPC_COULD_NOT_PARSE_ZONE_PLAY);
+        return PlayLogic.ALWAYS;
+    }
+
+
+    /**
+     * Read the trigger mode of an instrument: 0 = one-shot, 1 = note-off, 2 = note-on and 3 =
+     * toggle. Instruments before version 3 only have a one-shot flag.
+     *
+     * @param instrumentNode The instrument node
+     * @param zone Where to store the data
+     */
+    private static void readJsonTriggerMode (final JsonNode instrumentNode, final ISampleZone zone)
+    {
+        final JsonNode triggerModeNode = instrumentNode.get ("triggerMode");
+        final int triggerMode = triggerModeNode == null ? -1 : triggerModeNode.asInt ();
+        if (triggerMode == 0 || triggerModeNode == null && instrumentNode.path ("oneShot").asBoolean (false))
+        {
+            zone.setOneShot (true);
+            // No loop if it is a one-shot
+            zone.getLoops ().clear ();
+        }
+        else if (triggerMode == 1)
+            zone.setTrigger (TriggerType.RELEASE);
     }
 
 
@@ -1098,27 +1176,27 @@ public class MPCModernDetector extends AbstractDetector<MPCKeygroupDetectorUI>
             return Collections.singletonList (dataNode);
 
         final List<JsonNode> programNodes = new ArrayList<> ();
-        for (final JsonNode trackNode: collectKeygroupTrackNodes (dataNode, jsonFormat))
+        for (final JsonNode trackNode: collectSampleTrackNodes (dataNode, jsonFormat))
             programNodes.add (trackNode.get (TAG_PROGRAM));
         return programNodes;
     }
 
 
     /**
-     * Collect the tracks which contain a key-group program. A track file contains one track, which
-     * is the data node itself, a project contains a list of tracks.
+     * Collect the tracks which contain a key-group or a drum program. A track file contains one
+     * track, which is the data node itself, a project contains a list of tracks.
      *
      * @param dataNode The data node of the JSON structure
      * @param jsonFormat The JSON format
      * @return The track nodes, empty for a program file
      */
-    private static List<JsonNode> collectKeygroupTrackNodes (final JsonNode dataNode, final JSONFormat jsonFormat)
+    private static List<JsonNode> collectSampleTrackNodes (final JsonNode dataNode, final JSONFormat jsonFormat)
     {
         if (jsonFormat == JSONFormat.PROGRAM)
             return Collections.emptyList ();
 
         if (jsonFormat == JSONFormat.TRACK)
-            return isKeygroupTrack (dataNode) ? Collections.singletonList (dataNode) : Collections.emptyList ();
+            return isSampleTrack (dataNode) ? Collections.singletonList (dataNode) : Collections.emptyList ();
 
         // jsonFormat == JSONFormat.PROJECT
         final JsonNode tracksNode = dataNode.get ("tracks");
@@ -1130,17 +1208,34 @@ public class MPCModernDetector extends AbstractDetector<MPCKeygroupDetectorUI>
         while (trackNodesIterator.hasNext ())
         {
             final JsonNode trackNode = trackNodesIterator.next ();
-            if (isKeygroupTrack (trackNode))
+            if (isSampleTrack (trackNode))
                 trackNodes.add (trackNode);
         }
         return trackNodes;
     }
 
 
-    private static boolean isKeygroupTrack (final JsonNode trackNode)
+    /**
+     * Check if a track plays samples which can be converted: all key-group tracks and the drum
+     * tracks which contain at least 1 sample. Unused drum tracks are common in projects.
+     *
+     * @param trackNode The track node
+     * @return True if it is a key-group or a used drum track
+     */
+    private static boolean isSampleTrack (final JsonNode trackNode)
     {
-        final JsonNode programNode = trackNode.get (TAG_PROGRAM);
-        return programNode != null && programNode.get ("type").asInt () == PROGRAM_TYPE_KEYGROUP;
+        final JsonNode programNode = trackNode.path (TAG_PROGRAM);
+        final int programType = programNode.path ("type").asInt (-1);
+        if (programType == PROGRAM_TYPE_KEYGROUP)
+            return true;
+        if (programType != PROGRAM_TYPE_DRUM)
+            return false;
+
+        for (final JsonNode instrumentNode: programNode.path ("drum").path ("instruments"))
+            for (final JsonNode layerNode: instrumentNode.path ("layersv"))
+                if (layerNode.path ("active").asBoolean (false) && !layerNode.path ("sampleFile").asText ("").isBlank ())
+                    return true;
+        return false;
     }
 
 
@@ -1215,7 +1310,9 @@ public class MPCModernDetector extends AbstractDetector<MPCKeygroupDetectorUI>
 
         sampleZone.setReversed (layerNode.get ("direction").asInt () > 0);
 
-        sampleZone.setKeyTracking (layerNode.get ("keyTrackEnable").asBoolean () ? 1.0 : 0);
+        // If the base note is ignored, the sample always plays at its own pitch
+        final boolean ignoreBaseNote = instrumentNode.path ("ignoreBaseNote").asBoolean (false);
+        sampleZone.setKeyTracking (!ignoreBaseNote && layerNode.get ("keyTrackEnable").asBoolean () ? 1.0 : 0);
 
         final JsonNode overrideSliceLoopModeNode = layerNode.get ("layerLoopModeOverridesSliceLoopMode");
         if (overrideSliceLoopModeNode != null && overrideSliceLoopModeNode.asBoolean ())
