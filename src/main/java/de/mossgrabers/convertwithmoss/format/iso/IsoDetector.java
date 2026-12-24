@@ -21,6 +21,7 @@ import de.mossgrabers.convertwithmoss.format.emu.emulator4.Emulator4Detector;
 import de.mossgrabers.convertwithmoss.format.ensoniq.epsasr.EnsoniqEpsAsrDetector;
 import de.mossgrabers.convertwithmoss.format.roland.s5xx.S5xxDetector;
 import de.mossgrabers.convertwithmoss.format.roland.s7xx.S770Detector;
+import de.mossgrabers.convertwithmoss.format.yamaha.aseries.ASeriesDetector;
 
 
 /**
@@ -38,6 +39,7 @@ public class IsoDetector extends AbstractIsoDetector<AkaiS1000DetectorUI>
     private final Emulator4Detector     emulator4Detector;
     private final S5xxDetector          rolandS5xxDetector;
     private final S770Detector          rolandS7xxDetector;
+    private final ASeriesDetector       yamahaASeriesDetector;
 
 
     /**
@@ -54,6 +56,7 @@ public class IsoDetector extends AbstractIsoDetector<AkaiS1000DetectorUI>
         this.ensoniqDetector = new EnsoniqEpsAsrDetector (notifier);
         this.rolandS5xxDetector = new S5xxDetector (notifier);
         this.rolandS7xxDetector = new S770Detector (notifier);
+        this.yamahaASeriesDetector = new ASeriesDetector (notifier);
     }
 
 
@@ -96,6 +99,12 @@ public class IsoDetector extends AbstractIsoDetector<AkaiS1000DetectorUI>
                 this.notifier.log (IDS_ISO_PROCESSING_FORMAT, IsoFormat.getName (isoFormat));
                 this.rolandS7xxDetector.setSourceFolder (this.sourceFolder);
                 return this.rolandS7xxDetector.readPresetFile (sourceFile);
+
+            case YAMAHA_A_SERIES:
+                this.notifier.log (IDS_ISO_PROCESSING_FORMAT, IsoFormat.getName (isoFormat));
+                this.yamahaASeriesDetector.setSourceFolder (this.sourceFolder);
+                this.yamahaASeriesDetector.setSettings (this.settingsConfiguration);
+                return this.yamahaASeriesDetector.readDiskImage (sourceFile);
 
             case UNKNOWN:
             default:

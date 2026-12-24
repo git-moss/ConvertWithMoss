@@ -164,6 +164,8 @@ import de.mossgrabers.convertwithmoss.format.waldorf.qpat.WaldorfQpatCreator;
 import de.mossgrabers.convertwithmoss.format.waldorf.qpat.WaldorfQpatDetector;
 import de.mossgrabers.convertwithmoss.format.wav.WavCreator;
 import de.mossgrabers.convertwithmoss.format.wav.WavFileSampleData;
+import de.mossgrabers.convertwithmoss.format.yamaha.aseries.ASeriesCreator;
+import de.mossgrabers.convertwithmoss.format.yamaha.aseries.ASeriesDetector;
 import de.mossgrabers.convertwithmoss.format.yamaha.ysfc.YamahaYsfcCreator;
 import de.mossgrabers.convertwithmoss.format.yamaha.ysfc.YamahaYsfcDetector;
 import de.mossgrabers.tools.ui.Functions;
@@ -300,6 +302,7 @@ public class ConverterBackend
         this.detectors.add (new OpXyDetector (notifier));
         this.detectors.add (new TALSamplerDetector (notifier));
         this.detectors.add (new WaldorfQpatDetector (notifier));
+        this.detectors.add (new ASeriesDetector (notifier));
         this.detectors.add (new YamahaYsfcDetector (notifier));
 
         this.creators = new ArrayList<> ();
@@ -356,6 +359,7 @@ public class ConverterBackend
         this.creators.add (new OpXyCreator (notifier));
         this.creators.add (new TALSamplerCreator (notifier));
         this.creators.add (new WaldorfQpatCreator (notifier));
+        this.creators.add (new ASeriesCreator (notifier));
         this.creators.add (new YamahaYsfcCreator (notifier));
     }
 
