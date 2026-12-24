@@ -171,7 +171,7 @@ original key together with the key range, which the key limits then restrict.
 | Location | Content |
 | -------- | ------- |
 | sector 0 and 1 | `YAMAHA_dev3`; A0: sectors of the disk, A8: first sector of the first partition (3), AC: its sectors |
-| sector 2 | 8 character disk id |
+| sector 2 | 8 character disk id (hex digits); the sampler mounts only one of several disks with the same id, so each disk needs its own |
 | partition sector +0 and +2 | `YAMAHA_dev3`; 40: name (16); 90: size in 1KB blocks; 9C: block of the 2nd bitmap; A4: block of the inode table; 11C: sectors of the partition; 14C: sectors of the disk |
 
 Blocks are 1KB, counted from the start of the partition. With B = blocks / 8192 (rounded up), the

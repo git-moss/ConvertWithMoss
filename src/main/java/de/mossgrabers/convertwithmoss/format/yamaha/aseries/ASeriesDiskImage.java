@@ -8,6 +8,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -23,6 +24,8 @@ import de.mossgrabers.convertwithmoss.core.INotifier;
  * <ul>
  * <li>Sector 0 and 1: the disk header ('YAMAHA_dev3', the number of sectors of the disk at 0xA0, the
  * first sector of the first partition at 0xA8 and its number of sectors at 0xAC).</li>
+ * <li>Sector 2: the ID of the disk (8 hex digits). The sampler mounts only one of several disks which
+ * have the same ID, therefore each disk needs its own.</li>
  * <li>A partition starts with 2 copies of its header (partition sector +0 and +2: 'YAMAHA_dev3', the
  * name of the partition at 0x40, its size in 1KB blocks at 0x90, the block of the 2nd bitmap at
  * 0x9C, the block of the inode table at 0xA4 and its number of sectors at 0x11C). Blocks are 1KB and
@@ -518,7 +521,7 @@ public class ASeriesDiskImage
             ASeriesFile.writeInt32 (diskHeader, 0xAC, partitionSectors);
             this.writeAt (0, diskHeader);
             this.writeAt (SECTOR, diskHeader);
-            this.writeAt (2L * SECTOR, "0931de20".getBytes (StandardCharsets.US_ASCII));
+            this.writeAt (2L * SECTOR, String.format ("%08x", Integer.valueOf (new SecureRandom ().nextInt ())).getBytes (StandardCharsets.US_ASCII));
 
             final byte [] partitionHeader = new byte [SECTOR];
             writeRuns (partitionHeader, PARTITION_HEADER);
