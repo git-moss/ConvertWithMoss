@@ -13,6 +13,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import de.mossgrabers.convertwithmoss.core.INotifier;
+
 
 /**
  * The file system of the hard disks of the Yamaha A4000/A5000 ('SFS'), which the DISK-Format
@@ -50,6 +52,9 @@ public class ASeriesDiskImage
     private static final int    INODES_PER_BLOCK     = 14;
     private static final int    INODE_SIZE           = 72;
     private static final int    MAX_INODES           = INODE_TABLE_BLOCKS * INODES_PER_BLOCK;
+    /** The inode of the root directory, the inodes 0 to 2 are used by the file system. */
+    private static final int    INODE_ROOT           = 1;
+    private static final int    FIRST_FREE_INODE     = 3;
     private static final int    MODE_DIRECTORY       = 0x94;
     private static final int    MODE_FILE            = 0x9E;
     /** The mode bit of a file whose extents are kept in a block of their own. */
@@ -57,10 +62,12 @@ public class ASeriesDiskImage
     private static final int    FIRST_PARTITION      = 3;
     private static final int    MAX_PARTITIONS       = 16;
 
-    /** The smallest disk which is written, in MB. */
-    private static final int    MIN_DISK_MB          = 64;
-    /** The largest disk which is written, in MB. */
-    public static final int     MAX_DISK_MB          = 2047;
+    /**
+     * The largest disk which is written, in MB. A partition has at most 1GB, the disks are written
+     * with one partition.
+     */
+    private static final int    MAX_DISK_MB          = 1024;
+    private static final int    BLOCKS_PER_MB        = 1024;
 
     // The non-zero bytes of the disk and partition headers which the DISK-Format command of the
     // A4000 wrote onto a 64MB disk (offset, bytes), the size fields are set for the disk to write
@@ -144,13 +151,15 @@ public class ASeriesDiskImage
 
     /**
      * Read the volumes of all partitions of a disk image. The content of the files is read when it
-     * is needed.
+     * is needed, therefore a damaged file has no effect on the others. A damaged directory is
+     * logged and skipped.
      *
      * @param file The disk image
+     * @param notifier Where to report errors
      * @return The volumes
      * @throws IOException Could not read the image
      */
-    public static List<ASeriesVolume> readVolumes (final File file) throws IOException
+    public static List<ASeriesVolume> readVolumes (final File file, final INotifier notifier) throws IOException
     {
         final List<ASeriesVolume> volumes = new ArrayList<> ();
         try (final RandomAccessFile raf = new RandomAccessFile (file, "r"))
@@ -164,9 +173,8 @@ public class ASeriesDiskImage
                     break;
                 final Partition p = new Partition (file, partition, ASeriesFile.readInt32 (header, 0x90), ASeriesFile.readInt32 (header, 0xA4));
                 final String partitionName = ASeriesFile.readName (header, 0x40, 16);
-                for (final DirEntry entry: p.list (raf, 1))
-                    if (entry.isDirectory)
-                        volumes.add (p.readVolume (raf, entry, partitionName));
+                for (final DirEntry entry: p.list (raf, new DirEntry (partitionName, INODE_ROOT), notifier))
+                    volumes.add (p.readVolume (raf, entry, partitionName, notifier));
                 final long length = ASeriesFile.readInt32 (header, 0x11C) & 0xFFFFFFFFL;
                 if (length == 0)
                     break;
@@ -178,41 +186,64 @@ public class ASeriesDiskImage
 
 
     /**
-     * Write volumes into a new disk image with one partition.
+     * Test if volumes fit on one disk, which is limited by the number of files and by the size.
+     *
+     * @param volumes The volumes
+     * @return True if they fit
+     * @throws IOException Could not read the content of a file
+     */
+    public static boolean fitsOnDisk (final List<ASeriesVolume> volumes) throws IOException
+    {
+        int numInodes = FIRST_FREE_INODE;
+        for (final ASeriesVolume volume: volumes)
+        {
+            numInodes += 1 + VOLUME_FOLDERS.length;
+            for (final String folder: VOLUME_FOLDERS)
+                numInodes += volume.getFiles (folder).size ();
+        }
+        return numInodes <= MAX_INODES && calculateSize (volumes) <= MAX_DISK_MB;
+    }
+
+
+    /**
+     * Calculate the size of the disk which the volumes need.
+     *
+     * @param volumes The volumes
+     * @return The size in MB
+     * @throws IOException Could not read the content of a file
+     */
+    private static long calculateSize (final List<ASeriesVolume> volumes) throws IOException
+    {
+        long numBlocks = roundToBlocks (volumes.size () * 32L + 128);
+        for (final ASeriesVolume volume: volumes)
+        {
+            numBlocks += roundToBlocks (VOLUME_FOLDERS.length * 32L + 64);
+            for (final String folder: VOLUME_FOLDERS)
+            {
+                final Map<String, ASeriesVolume.FileReader> files = volume.getFiles (folder);
+                numBlocks += roundToBlocks (files.size () * 32L + 64);
+                for (final ASeriesVolume.FileReader content: files.values ())
+                    numBlocks += roundToBlocks (content.read ().length);
+            }
+        }
+        // The inode table, the bitmaps and the headers need less than 1MB
+        return 1 + Math.ceilDiv (numBlocks, BLOCKS_PER_MB);
+    }
+
+
+    /**
+     * Write volumes into a new disk image with one partition. The disk is as small as possible with
+     * some free space (1MB and 1/16 of the size) for changes on the device.
      *
      * @param file The file to write
      * @param partitionName The name of the partition
-     * @param volumes The volumes to write
-     * @throws IOException Could not write the image or the content does not fit
+     * @param volumes The volumes to write, which must fit on a disk
+     * @throws IOException Could not write the image
      */
     public static void writeVolumes (final File file, final String partitionName, final List<ASeriesVolume> volumes) throws IOException
     {
-        // Calculate the size: 2 blocks at least for each file and directory
-        long neededBlocks = 0;
-        int neededInodes = 3;
-        for (final ASeriesVolume volume: volumes)
-        {
-            neededInodes += 1 + VOLUME_FOLDERS.length;
-            neededBlocks += 2 + VOLUME_FOLDERS.length * 2L;
-            for (final String folder: VOLUME_FOLDERS)
-            {
-                final Map<String, ASeriesVolume.FileContent> files = volume.getFiles (folder);
-                neededInodes += files.size ();
-                neededBlocks += roundToBlocks (files.size () * 32L + 64);
-                for (final ASeriesVolume.FileContent content: files.values ())
-                    neededBlocks += roundToBlocks (content.size ());
-            }
-            neededBlocks += roundToBlocks (VOLUME_FOLDERS.length * 32L + 64);
-        }
-        neededBlocks += roundToBlocks (volumes.size () * 32L + 128);
-        if (neededInodes > MAX_INODES)
-            throw new IOException ("Too many files for one disk: " + neededInodes);
-
-        final long neededMB = (neededBlocks * BLOCK + 8L * 1024 * 1024) / (1024 * 1024) + 1;
-        final int diskMB = (int) Math.max (MIN_DISK_MB, neededMB + neededMB / 16);
-        if (diskMB > MAX_DISK_MB)
-            throw new IOException ("The content does not fit on a disk of " + MAX_DISK_MB + "MB.");
-
+        final long size = calculateSize (volumes);
+        final int diskMB = (int) Math.min (size + 1 + size / 16, MAX_DISK_MB);
         try (final Builder builder = new Builder (file, diskMB, partitionName))
         {
             final int [] volumeInodes = new int [volumes.size ()];
@@ -224,11 +255,11 @@ public class ASeriesDiskImage
                 final int [] folderInodes = new int [VOLUME_FOLDERS.length];
                 for (int f = 0; f < VOLUME_FOLDERS.length; f++)
                 {
-                    final Map<String, ASeriesVolume.FileContent> files = volume.getFiles (VOLUME_FOLDERS[f]);
+                    final Map<String, ASeriesVolume.FileReader> files = volume.getFiles (VOLUME_FOLDERS[f]);
                     final List<String> names = new ArrayList<> ();
                     final int [] inodes = new int [files.size ()];
                     int index = 0;
-                    for (final Map.Entry<String, ASeriesVolume.FileContent> e: files.entrySet ())
+                    for (final Map.Entry<String, ASeriesVolume.FileReader> e: files.entrySet ())
                     {
                         names.add (padName (e.getKey ()));
                         inodes[index++] = builder.writeFile (e.getValue ().read ());
@@ -268,20 +299,28 @@ public class ASeriesDiskImage
     private static byte [] read (final RandomAccessFile raf, final long position, final int length) throws IOException
     {
         final byte [] data = new byte [length];
-        raf.seek (position);
-        raf.readFully (data);
+        read (raf, position, data, 0, length);
         return data;
     }
 
 
+    private static void read (final RandomAccessFile raf, final long position, final byte [] data, final int offset, final int length) throws IOException
+    {
+        if (position + length > raf.length ())
+            throw new IOException ("The disk image is too short.");
+        raf.seek (position);
+        raf.readFully (data, offset, length);
+    }
+
+
     /** An entry of a directory. */
-    private record DirEntry (String name, int inode, boolean isDirectory, long size)
+    private record DirEntry (String name, int inode)
     {
     }
 
 
     /** An inode. */
-    private record Inode (long size, long [] [] extents, int mode)
+    private record Inode (long size, long [] [] extents, boolean hasFurtherExtents, int mode)
     {
     }
 
@@ -322,35 +361,39 @@ public class ASeriesDiskImage
             for (int k = 0; k < 4; k++)
                 for (int j = 0; j < 3; j++)
                     extents[k][j] = ASeriesFile.readInt32 (data, 8 + 12 * k + 4 * j) & 0xFFFFFFFFL;
+            boolean hasFurtherExtents = false;
             for (int i = 0; i < 8; i++)
-                if (data[0x38 + i] != (byte) 0xFF)
-                    throw new IOException ("Inode " + number + " has more than 4 extents, which are not supported.");
-            return new Inode (ASeriesFile.readInt32 (data, 4) & 0xFFFFFFFFL, extents, data[0x40] & 0xFF);
+                hasFurtherExtents |= data[0x38 + i] != (byte) 0xFF;
+            return new Inode (ASeriesFile.readInt32 (data, 4) & 0xFFFFFFFFL, extents, hasFurtherExtents, data[0x40] & 0xFF);
         }
 
 
         byte [] readFile (final RandomAccessFile raf, final int number) throws IOException
         {
             final Inode inode = this.readInode (raf, number);
-            if (inode.size > Integer.MAX_VALUE - 16)
-                throw new IOException ("File too large.");
+            if (inode.hasFurtherExtents)
+                throw new IOException ("Inode " + number + " is damaged or has more than 4 extents, which are not supported.");
+
+            // Check the extents first, the size of a damaged inode might be anything
+            final long [] [] extents = this.getExtents (raf, inode);
+            long missing = inode.size;
+            for (int i = 0; i < extents.length && missing > 0; i++)
+            {
+                if (extents[i][0] + extents[i][1] > this.numBlocks || extents[i][2] > extents[i][1] * BLOCK)
+                    throw new IOException ("Extent out of range in inode " + number + ".");
+                missing -= extents[i][2];
+            }
+            if (missing > 0 || inode.size > Math.min (raf.length (), Integer.MAX_VALUE - 16))
+                throw new IOException ("The extents of inode " + number + " do not match the size of the file.");
+
             final byte [] data = new byte [(int) inode.size];
             int pos = 0;
-            for (final long [] extent: this.getExtents (raf, inode))
+            for (int i = 0; i < extents.length && pos < data.length; i++)
             {
-                if (pos >= data.length)
-                    break;
-                if (extent[1] == 0)
-                    continue;
-                if (extent[0] + extent[1] > this.numBlocks || extent[2] > extent[1] * BLOCK)
-                    throw new IOException ("Extent out of range in inode " + number);
-                final int length = (int) Math.min (extent[2], (long) data.length - pos);
-                raf.seek (this.blockPosition (extent[0]));
-                raf.readFully (data, pos, length);
+                final int length = (int) Math.min (extents[i][2], (long) data.length - pos);
+                read (raf, this.blockPosition (extents[i][0]), data, pos, length);
                 pos += length;
             }
-            if (pos != data.length)
-                throw new IOException ("The extents of inode " + number + " are shorter than the file.");
             return data;
         }
 
@@ -374,7 +417,7 @@ public class ASeriesDiskImage
                 throw new IOException ("The block with the extents is out of range.");
             final byte [] data = read (raf, this.blockPosition (block), BLOCK);
             final int count = ASeriesFile.readInt32 (data, 0);
-            if (count < 0 || 12 + count * 12 > BLOCK)
+            if (count < 0 || count > (BLOCK - 12) / 12)
                 throw new IOException ("Invalid number of extents: " + count);
             final long [] [] extents = new long [count] [3];
             for (int k = 0; k < count; k++)
@@ -384,42 +427,52 @@ public class ASeriesDiskImage
         }
 
 
-        List<DirEntry> list (final RandomAccessFile raf, final int directory) throws IOException
+        /**
+         * List the entries of a directory.
+         *
+         * @param raf The disk image
+         * @param directory The entry of the directory
+         * @param notifier Where to report a damaged directory
+         * @return The entries, empty if the directory is damaged
+         */
+        List<DirEntry> list (final RandomAccessFile raf, final DirEntry directory, final INotifier notifier)
         {
-            final byte [] data = this.readFile (raf, directory);
             final List<DirEntry> entries = new ArrayList<> ();
-            for (int offset = 0; offset + 32 <= data.length; offset += 32)
+            try
             {
-                final int nameLength = ASeriesFile.readUnsigned16 (data, offset + 2);
-                if (nameLength < 2 || nameLength > 25)
-                    continue;
-                final String name = new String (data, offset + 8, nameLength - 1, StandardCharsets.ISO_8859_1);
-                if (".".equals (name) || "..".equals (name) || name.startsWith ("sfserr"))
-                    continue;
-                final int inodeNumber = ASeriesFile.readInt32 (data, offset + 4);
-                final Inode inode = this.readInode (raf, inodeNumber);
-                entries.add (new DirEntry (name.stripTrailing (), inodeNumber, inode.mode == MODE_DIRECTORY, inode.size));
+                if (this.readInode (raf, directory.inode).mode != MODE_DIRECTORY)
+                    throw new IOException ("Not a directory.");
+                final byte [] data = this.readFile (raf, directory.inode);
+                for (int offset = 0; offset + 32 <= data.length; offset += 32)
+                {
+                    final int nameLength = ASeriesFile.readUnsigned16 (data, offset + 2);
+                    if (nameLength < 2 || nameLength > 25)
+                        continue;
+                    final String name = ASeriesFile.readName (data, offset + 8, nameLength - 1);
+                    if (".".equals (name) || "..".equals (name) || name.startsWith ("sfserr"))
+                        continue;
+                    entries.add (new DirEntry (name, ASeriesFile.readInt32 (data, offset + 4)));
+                }
+            }
+            catch (final IOException ex)
+            {
+                notifier.logError ("IDS_ASERIES_BROKEN_FILE", directory.name, ex.getMessage ());
             }
             return entries;
         }
 
 
-        ASeriesVolume readVolume (final RandomAccessFile raf, final DirEntry volumeEntry, final String partitionName) throws IOException
+        ASeriesVolume readVolume (final RandomAccessFile raf, final DirEntry volumeEntry, final String partitionName, final INotifier notifier)
         {
             final ASeriesVolume volume = new ASeriesVolume (volumeEntry.name, partitionName);
-            for (final DirEntry folder: this.list (raf, volumeEntry.inode))
-                if (folder.isDirectory)
-                    for (final DirEntry entry: this.list (raf, folder.inode))
-                        if (!entry.isDirectory)
+            for (final DirEntry folder: this.list (raf, volumeEntry, notifier))
+                for (final DirEntry entry: this.list (raf, folder, notifier))
+                    volume.addFile (folder.name, entry.name, () -> {
+                        try (final RandomAccessFile in = new RandomAccessFile (this.file, "r"))
                         {
-                            final int inode = entry.inode;
-                            volume.addFile (folder.name, entry.name, entry.size, () -> {
-                                try (final RandomAccessFile in = new RandomAccessFile (this.file, "r"))
-                                {
-                                    return this.readFile (in, inode);
-                                }
-                            });
+                            return this.readFile (in, entry.inode);
                         }
+                    });
             return volume;
         }
     }
@@ -440,7 +493,7 @@ public class ASeriesDiskImage
         private final byte []          inodes;
         private final Map<Integer, Long> directoryOffsets = new HashMap<> ();
         private int                    nextBlock;
-        private int                    nextInode        = 3;
+        private int                    nextInode        = FIRST_FREE_INODE;
 
 
         Builder (final File file, final int diskMB, final String partitionName) throws IOException
@@ -479,12 +532,12 @@ public class ASeriesDiskImage
             this.writeAt ((long) FIRST_PARTITION * SECTOR, partitionHeader);
             this.writeAt ((long) (FIRST_PARTITION + 2) * SECTOR, partitionHeader);
 
-            // Inode 0 'sfserram' with one block per bitmap block; inode 2 'sfserrlog' is empty, its
+            // Inode 0 'sfserram' with one bit per block; inode 2 'sfserrlog' is empty, its
             // flag is set to 1 since the disk contains files (otherwise the A4000 hangs when it
             // lists the disk); the root (inode 1) is written last when its size is known
             this.nextBlock = this.inodeTable + INODE_TABLE_BLOCKS;
             final int ramStart = this.allocate (this.bitmapBlocks);
-            this.writeInode (0, this.bitmapBlocks, this.bitmapBlocks * BLOCK, ramStart, MODE_DIRECTORY, 1);
+            this.writeInode (0, this.bitmapBlocks, Math.ceilDiv (this.numBlocks, 8), ramStart, MODE_DIRECTORY, 1);
             this.writeInode (2, 0, 0, 0, MODE_DIRECTORY, 1);
         }
 
@@ -577,7 +630,7 @@ public class ASeriesDiskImage
          */
         int writeDirectory (final List<String> names, final int [] childInodes, final int links, final boolean isRoot) throws IOException
         {
-            final int inode = isRoot ? 1 : this.nextInode++;
+            final int inode = isRoot ? INODE_ROOT : this.nextInode++;
             if (inode >= MAX_INODES)
                 throw new IOException ("Too many files for one disk.");
             final int numEntries = 2 + names.size () + (isRoot ? 2 : 0);

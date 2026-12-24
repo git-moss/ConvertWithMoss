@@ -11,17 +11,22 @@ package de.mossgrabers.convertwithmoss.format.yamaha.aseries;
  * the full level in 19.5 x 2^(-rate / 8) seconds. Decay and release fall linearly in dB, by 60dB in
  * 122.4 x 2^(-rate / 8) seconds.</li>
  * <li>Level and sustain level (0..127): the amplitude is (value / 127)^2.</li>
+ * <li>Filter gain (-31..31): changes the amplitude by the factors 1/4 to 4, also if the filter is
+ * bypassed.</li>
  * <li>Velocity sensitivity (-127..127): the level falls by sensitivity / 127 x 40 x log10(velocity
  * / 127) dB, i.e. the full sensitivity applies the square of the velocity.</li>
  * <li>Pitch and filter envelope: the pitch or cutoff moves linearly between the levels, a move over
  * 127 levels takes 47.5 x 2^(-rate / 8) seconds for a pitch envelope with a range of 12 semi-tones
  * (the pitch moves with a constant speed, the time scales with the range) and 47.2 x 2^(-rate / 8)
  * seconds for the filter envelope. A pitch level of 127 is the range of the envelope in semi-tones,
- * a filter level is one step of the cutoff; the cutoff with the filter envelope goes no higher than
- * 102. After the attack the device moves on to the decay once it has reached the attack level (it
- * looks every 10ms).</li>
- * <li>Filter cutoff: 16 steps are one octave. The corner frequency at the cutoff 64 depends on the
- * filter type.</li>
+ * a filter level is one step of the cutoff. After the attack the device moves on to the decay once
+ * it has reached the attack level (it looks every 10ms).</li>
+ * <li>Filter cutoff (0..127): 16 steps are about one octave, fewer at the upper end. The device
+ * limits the cutoff (including the envelope), with a low resonance the filter does not open
+ * completely.</li>
+ * <li>Filter resonance (0..31): 8 steps raise the peak by 6dB for each 2 poles of the filter. The
+ * setting is the width of the band pass and the band rejection filter: a band pass gets wider, a
+ * band rejection narrower with higher values.</li>
  * <li>LFO: the speeds 0-63 run at 0.0844 Hz per step, 64-127 at 0.675 Hz per step above 64. The
  * delay is about 5.15 x 2^((delay - 127) / 18) seconds, followed by a fade-in of the same length (at
  * most 2.4 seconds). A pitch depth step is 4.72 cent (up and down), an amplitude depth step lowers
@@ -32,40 +37,71 @@ package de.mossgrabers.convertwithmoss.format.yamaha.aseries;
  */
 public final class ASeriesLaws
 {
-    private static final double ATTACK_TIME_AT_0 = 19.5;
-    private static final double T60_AT_0         = 122.4;
-    private static final double DB_RANGE         = 60.0;
+    private static final double    ATTACK_TIME_AT_0      = 19.5;
+    private static final double    T60_AT_0              = 122.4;
+    private static final double    DB_RANGE              = 60.0;
 
     /** The time of a move over 127 levels of a pitch envelope with a range of 12 at rate 0. */
-    public static final double PITCH_ENVELOPE_TIME  = 47.5;
+    public static final double     PITCH_ENVELOPE_TIME   = 47.5;
     /** The time of a move over 127 levels of the filter envelope at rate 0. */
-    public static final double FILTER_ENVELOPE_TIME = 47.2;
-    /** Cents per step of the cutoff and of a filter envelope level. */
-    public static final double CENTS_PER_CUTOFF_STEP = 75.0;
+    public static final double     FILTER_ENVELOPE_TIME  = 47.2;
+    /** Cents per step of the fine tuning. */
+    public static final double     CENTS_PER_FINE_STEP   = 1.2;
+    /** Cents per step of the cutoff (the average of the range). */
+    public static final double     CENTS_PER_CUTOFF_STEP = 75.0;
+    /** From this corner frequency on, bypassing a low pass is closer to it than any setting. */
+    public static final double     OPEN_LOW_PASS         = 16000.0;
+    /** Up to this corner frequency, bypassing a high pass is closer to it than any setting. */
+    public static final double     OPEN_HIGH_PASS        = 40.0;
     /** Cents per step of the pitch depth of the LFO. */
-    public static final double LFO_PITCH_CENTS      = 4.72;
+    public static final double     LFO_PITCH_CENTS       = 4.72;
     /** dB per step of the amplitude depth of the LFO (peak to peak). */
-    public static final double LFO_AMPLITUDE_DB     = 0.734;
+    public static final double     LFO_AMPLITUDE_DB      = 0.734;
     /** Cutoff steps per step of the cutoff depth of the LFO (peak to peak). */
-    public static final double LFO_CUTOFF_STEPS     = 0.57;
+    public static final double     LFO_CUTOFF_STEPS      = 0.57;
 
-    private static final double LFO_SLOW_STEP       = 0.0844;
-    private static final double LFO_FAST_STEP       = 0.675;
-    private static final double LFO_DELAY_AT_127    = 5.15;
-    private static final double LFO_MAX_FADE_IN     = 2.4;
+    /** The maximum filter gain. */
+    public static final int        MAX_FILTER_GAIN       = 31;
+    private static final int       MAX_RESONANCE         = 31;
 
-    /** The corner frequency at the cutoff 64 for the filter types 0-7. */
-    private static final double [] CUTOFF_AT_64     =
+    private static final double    LFO_SLOW_STEP         = 0.0844;
+    private static final double    LFO_FAST_STEP         = 0.675;
+    private static final double    LFO_DELAY_AT_127      = 5.15;
+    private static final double    LFO_MAX_FADE_IN       = 2.4;
+
+    //@formatter:off
+    /** The amplitudes of the filter gains -31 to 31 in 1/64. */
+    private static final int []    FILTER_GAINS          =
     {
-        820,
-        820,
-        620,
-        525,
-        1050,
-        950,
-        620,
-        620
+        16, 18, 19, 20, 22, 23, 24, 25, 27, 28, 29, 30, 31, 32, 34, 36, 38, 40, 42, 44, 46, 48, 50, 50, 52, 54, 56, 58, 58, 60, 62,
+        64,
+        72, 76, 84, 88, 92, 96, 104, 108, 112, 116, 120, 124, 128, 136, 144, 152, 160, 168, 176, 184, 192, 200, 200, 208, 216, 224, 232, 240, 240, 248, 256
     };
+
+    /** The frequencies in Hertz of the low and band pass filters at every 8th cutoff (0-112). */
+    private static final double [] LOW_PASS_FREQUENCIES  =
+    {
+        57, 84, 123, 170, 228, 347, 496, 690, 940, 1450, 2150, 3100, 4500, 8200, 16500
+    };
+
+    /** The frequencies in Hertz of the high pass and band rejection filters. */
+    private static final double [] HIGH_PASS_FREQUENCIES =
+    {
+        57, 84, 120, 165, 225, 330, 480, 650, 880, 1330, 1900, 2700, 3600, 6000, 16500
+    };
+
+    /**
+     * The resonance setting of the filter types 1-7: the value without resonance and the number of
+     * steps for 40dB.
+     */
+    private static final int [] [] RESONANCE_STEPS       =
+    {
+        { 3, 56 }, { 3, 28 }, { 3, 56 }, { 3, 28 }, { 6, -40 }, { 5, 56 }, { 3, 28 }
+    };
+    //@formatter:on
+
+    private static final int       CUTOFF_TABLE_STEP     = 8;
+    private static final int       OPEN_CUTOFF           = (LOW_PASS_FREQUENCIES.length - 1) * CUTOFF_TABLE_STEP;
 
 
     /**
@@ -205,6 +241,34 @@ public final class ASeriesLaws
     }
 
 
+    /**
+     * Convert a filter gain to a gain in dB.
+     *
+     * @param filterGain The filter gain -31..31
+     * @return The gain in dB
+     */
+    public static double filterGainToDb (final int filterGain)
+    {
+        final int index = Math.clamp (filterGain, -MAX_FILTER_GAIN, MAX_FILTER_GAIN) + MAX_FILTER_GAIN;
+        return 20.0 * Math.log10 (FILTER_GAINS[index] / 64.0);
+    }
+
+
+    /**
+     * Get the smallest filter gain which raises the level by at least the given gain. The level,
+     * which has the finer resolution, can then be lowered by the difference.
+     *
+     * @param dB The gain in dB
+     * @return The filter gain 0..31
+     */
+    public static int dbToFilterGain (final double dB)
+    {
+        int filterGain = 0;
+        while (filterGain < MAX_FILTER_GAIN && filterGainToDb (filterGain) < dB)
+            filterGain++;
+        return filterGain;
+    }
+
 
     /**
      * Get the time of an envelope stage which moves between 2 levels.
@@ -237,31 +301,107 @@ public final class ASeriesLaws
 
 
     /**
-     * Convert a cutoff value to the corner frequency.
+     * Convert a cutoff value to the corner or center frequency.
      *
-     * @param cutoff The cutoff 0..127
-     * @param filterType The filter type
+     * @param filterType The filter type, one of the ASeriesSample.FILTER_* constants
+     * @param cutoff The cutoff, may be outside of the range of the device, e.g. with an envelope
      * @return The frequency in Hertz
      */
-    public static double cutoffToFrequency (final int cutoff, final int filterType)
+    public static double cutoffToFrequency (final int filterType, final int cutoff)
     {
-        return CUTOFF_AT_64[Math.clamp (filterType, 0, CUTOFF_AT_64.length - 1)] * Math.pow (2, (cutoff - 64) / 16.0);
+        final double [] frequencies = getFrequencies (filterType);
+        if (cutoff < 0)
+            return frequencies[0] * centsToFactor (cutoff * CENTS_PER_CUTOFF_STEP);
+        if (cutoff >= OPEN_CUTOFF)
+            return frequencies[frequencies.length - 1] * centsToFactor ((cutoff - OPEN_CUTOFF) * CENTS_PER_CUTOFF_STEP);
+        final int index = cutoff / CUTOFF_TABLE_STEP;
+        final double position = (double) (cutoff % CUTOFF_TABLE_STEP) / CUTOFF_TABLE_STEP;
+        return frequencies[index] * Math.pow (frequencies[index + 1] / frequencies[index], position);
     }
 
 
     /**
-     * Convert a corner frequency to the cutoff value.
+     * Convert a corner or center frequency to the cutoff value.
      *
+     * @param filterType The filter type, one of the ASeriesSample.FILTER_* constants
      * @param frequency The frequency in Hertz
-     * @param filterType The filter type
-     * @return The cutoff 0..127
+     * @return The cutoff, not limited to the range of the device (0..127)
      */
-    public static int frequencyToCutoff (final double frequency, final int filterType)
+    public static int frequencyToCutoff (final int filterType, final double frequency)
     {
-        if (frequency <= 0)
-            return 0;
-        final double base = CUTOFF_AT_64[Math.clamp (filterType, 0, CUTOFF_AT_64.length - 1)];
-        return (int) Math.clamp (Math.round (64 + 16 * Math.log (frequency / base) / Math.log (2)), 0, 127);
+        final double [] frequencies = getFrequencies (filterType);
+        final int last = frequencies.length - 1;
+        final double value;
+        if (frequency <= frequencies[0])
+            value = factorToCents (Math.max (frequency, 1) / frequencies[0]) / CENTS_PER_CUTOFF_STEP;
+        else if (frequency >= frequencies[last])
+            value = OPEN_CUTOFF + factorToCents (frequency / frequencies[last]) / CENTS_PER_CUTOFF_STEP;
+        else
+        {
+            int index = 0;
+            while (frequency >= frequencies[index + 1])
+                index++;
+            value = CUTOFF_TABLE_STEP * (index + factorToCents (frequency / frequencies[index]) / factorToCents (frequencies[index + 1] / frequencies[index]));
+        }
+        return (int) Math.round (value);
+    }
+
+
+    private static double [] getFrequencies (final int filterType)
+    {
+        return switch (filterType)
+        {
+            case ASeriesSample.FILTER_HIGH_PASS_12, ASeriesSample.FILTER_HIGH_PASS_24, ASeriesSample.FILTER_BAND_REJECTION -> HIGH_PASS_FREQUENCIES;
+            default -> LOW_PASS_FREQUENCIES;
+        };
+    }
+
+
+    /**
+     * Get the highest cutoff which the device plays. It depends on the filter type and on the
+     * resonance.
+     *
+     * @param filterType The filter type, one of the ASeriesSample.FILTER_* constants
+     * @param resonance The resonance 0..31
+     * @return The cutoff, 112 stands for a filter which opens completely
+     */
+    public static int getMaximumCutoff (final int filterType, final int resonance)
+    {
+        final int limit = switch (filterType)
+        {
+            case ASeriesSample.FILTER_LOW_PASS_12, ASeriesSample.FILTER_HIGH_PASS_12 -> resonance < 2 ? 102 + resonance : 100 + 3 * resonance;
+            case ASeriesSample.FILTER_BAND_PASS -> OPEN_CUTOFF;
+            default -> 108 + 2 * resonance;
+        };
+        return Math.min (limit, OPEN_CUTOFF);
+    }
+
+
+    /**
+     * Convert a resonance to the resonance (or width) setting of a filter type.
+     *
+     * @param filterType The filter type 1-7
+     * @param resonance The resonance 0..1, 1 represents 40dB
+     * @return The setting 0..31
+     */
+    public static int resonanceToSetting (final int filterType, final double resonance)
+    {
+        final int [] steps = RESONANCE_STEPS[filterType - 1];
+        return (int) Math.clamp (Math.round (steps[0] + steps[1] * resonance), 0, MAX_RESONANCE);
+    }
+
+
+    /**
+     * Convert the resonance (or width) setting of a filter type to the resonance.
+     *
+     * @param filterType The filter type 1-7
+     * @param setting The setting 0..31
+     * @return The resonance 0..1, 1 represents 40dB
+     */
+    public static double settingToResonance (final int filterType, final int setting)
+    {
+        final int [] steps = RESONANCE_STEPS[filterType - 1];
+        return Math.clamp ((setting - steps[0]) / (double) steps[1], 0, 1);
     }
 
 
@@ -326,6 +466,30 @@ public final class ASeriesLaws
         if (seconds <= 0.01)
             return 0;
         return (int) Math.clamp (Math.round (127 + 18 * Math.log (seconds / LFO_DELAY_AT_127) / Math.log (2)), 1, 127);
+    }
+
+
+    /**
+     * Convert a frequency ratio to cents.
+     *
+     * @param factor The ratio
+     * @return The cents
+     */
+    public static double factorToCents (final double factor)
+    {
+        return 1200.0 * Math.log (factor) / Math.log (2);
+    }
+
+
+    /**
+     * Convert cents to a frequency ratio.
+     *
+     * @param cents The cents
+     * @return The ratio
+     */
+    public static double centsToFactor (final double cents)
+    {
+        return Math.pow (2, cents / 1200.0);
     }
 
 

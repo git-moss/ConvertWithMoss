@@ -10,20 +10,25 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.IntToDoubleFunction;
 
 import de.mossgrabers.convertwithmoss.core.IMultisampleSource;
 import de.mossgrabers.convertwithmoss.core.INotifier;
 import de.mossgrabers.convertwithmoss.core.detector.AbstractDetector;
+import de.mossgrabers.convertwithmoss.core.model.IAudioMetadata;
 import de.mossgrabers.convertwithmoss.core.model.IEnvelope;
 import de.mossgrabers.convertwithmoss.core.model.IEnvelopeModulator;
 import de.mossgrabers.convertwithmoss.core.model.IFilter;
 import de.mossgrabers.convertwithmoss.core.model.IGroup;
 import de.mossgrabers.convertwithmoss.core.model.ILfo;
 import de.mossgrabers.convertwithmoss.core.model.ILfoModulator;
+import de.mossgrabers.convertwithmoss.core.model.ISampleData;
 import de.mossgrabers.convertwithmoss.core.model.ISampleLoop;
 import de.mossgrabers.convertwithmoss.core.model.ISampleZone;
 import de.mossgrabers.convertwithmoss.core.model.enumeration.FilterType;
@@ -48,6 +53,32 @@ import de.mossgrabers.convertwithmoss.core.settings.MetadataSettingsUI;
  */
 public class ASeriesDetector extends AbstractDetector<MetadataSettingsUI>
 {
+    /**
+     * Creates an object from the content of its file.
+     *
+     * @param <T> The type of the object
+     */
+    @FunctionalInterface
+    private interface ObjectParser<T>
+    {
+        /**
+         * Create the object.
+         *
+         * @param data The content of the file
+         * @return The object
+         * @throws IOException The content is not valid
+         */
+        T parse (byte [] data) throws IOException;
+    }
+
+
+    /** The audio of a wave (mono) or 2 waves (stereo). */
+    private record Audio (ISampleData sampleData, int numFrames)
+    {
+        // Intentionally empty
+    }
+
+
     /**
      * Constructor.
      *
@@ -108,24 +139,16 @@ public class ASeriesDetector extends AbstractDetector<MetadataSettingsUI>
         if (this.waitForDelivery ())
             return Collections.emptyList ();
 
-        try
-        {
-            if (sourceFile.isDirectory ())
-                return this.readVolume (sourceFile, ASeriesVolume.readFolder (sourceFile), null);
+        if (sourceFile.isDirectory ())
+            return this.readVolume (sourceFile, ASeriesVolume.readFolder (sourceFile), null);
 
-            if (isProgramFile (sourceFile))
-            {
-                final File volumeFolder = sourceFile.getParentFile ().getParentFile ();
-                return this.readVolume (sourceFile, ASeriesVolume.readFolder (volumeFolder), sourceFile.getName ());
-            }
-
-            return this.readDiskImage (sourceFile);
-        }
-        catch (final IOException ex)
+        if (isProgramFile (sourceFile))
         {
-            this.notifier.logError ("IDS_NOTIFY_ERR_LOAD_FILE", ex);
-            return Collections.emptyList ();
+            final File volumeFolder = sourceFile.getParentFile ().getParentFile ();
+            return this.readVolume (sourceFile, ASeriesVolume.readFolder (volumeFolder), ASeriesVolume.getObjectName (sourceFile));
         }
+
+        return this.readDiskImage (sourceFile);
     }
 
 
@@ -145,7 +168,7 @@ public class ASeriesDetector extends AbstractDetector<MetadataSettingsUI>
         try
         {
             final List<IMultisampleSource> results = new ArrayList<> ();
-            for (final ASeriesVolume volume: ASeriesDiskImage.readVolumes (sourceFile))
+            for (final ASeriesVolume volume: ASeriesDiskImage.readVolumes (sourceFile, this.notifier))
             {
                 if (this.isCancelled ())
                     break;
@@ -166,45 +189,35 @@ public class ASeriesDetector extends AbstractDetector<MetadataSettingsUI>
      *
      * @param sourceFile The source file or folder
      * @param volume The volume
-     * @param onlyProgram The name of the file of the only program to read, null to read all
+     * @param onlyProgram The object name of the only program to read, null to read all
      * @return The multi-samples
-     * @throws IOException Could not read a file
      */
-    List<IMultisampleSource> readVolume (final File sourceFile, final ASeriesVolume volume, final String onlyProgram) throws IOException
+    private List<IMultisampleSource> readVolume (final File sourceFile, final ASeriesVolume volume, final String onlyProgram)
     {
         this.notifier.log ("IDS_ASERIES_READING_VOLUME", volume.getName ());
 
+        // The samples of all programs of the volume which play the same waves share their audio
+        final Map<List<String>, Optional<Audio>> audioCache = new HashMap<> ();
         final List<IMultisampleSource> results = new ArrayList<> ();
-        final Map<String, ASeriesVolume.FileContent> programs = volume.getFiles (ASeriesFile.KIND_PROGRAM);
-        for (final Map.Entry<String, ASeriesVolume.FileContent> programFile: programs.entrySet ())
+        final Set<String> programNames = volume.getFiles (ASeriesFile.KIND_PROGRAM).keySet ();
+        for (final String programName: programNames)
         {
             if (this.isCancelled ())
                 break;
-            if (onlyProgram != null && !onlyProgram.equalsIgnoreCase (programFile.getKey ()))
+            if (onlyProgram != null && !onlyProgram.equals (programName))
                 continue;
 
-            final ASeriesProgram program;
-            try
-            {
-                program = ASeriesProgram.read (programFile.getValue ().read ());
-            }
-            catch (final IOException ex)
-            {
-                this.notifier.logError ("IDS_ASERIES_BROKEN_FILE", programFile.getKey (), ex.getMessage ());
+            final Optional<ASeriesProgram> program = this.readObject (volume, ASeriesFile.KIND_PROGRAM, programName, ASeriesProgram::read);
+            if (program.isEmpty ())
                 continue;
-            }
 
-            String name = program.getName ();
+            String name = program.get ().getName ();
             if (name.isBlank ())
-                name = volume.getName () + " " + programFile.getKey ();
+                name = volume.getName () + " " + programName;
 
             final IGroup group = new DefaultGroup (name);
-            for (final ASeriesProgram.Entry entry: program.getEntries ())
-                if (entry.type () == ASeriesProgram.TYPE_SAMPLE_BANK)
-                    for (final String member: this.readBankMembers (volume, entry.name ()))
-                        this.addZone (group, volume, member, entry);
-                else
-                    this.addZone (group, volume, entry.name (), entry);
+            for (final ASeriesProgram.Entry entry: program.get ().getEntries ())
+                this.addZones (group, volume, entry, audioCache);
 
             if (group.getSampleZones ().isEmpty ())
             {
@@ -215,11 +228,11 @@ public class ASeriesDetector extends AbstractDetector<MetadataSettingsUI>
         }
 
         // A volume of samples without any program
-        if (programs.isEmpty () && onlyProgram == null)
+        if (programNames.isEmpty () && onlyProgram == null)
         {
             final IGroup group = new DefaultGroup (volume.getName ());
             for (final String sampleName: volume.getFiles (ASeriesFile.KIND_SAMPLE).keySet ())
-                this.addZone (group, volume, sampleName, new ASeriesProgram.Entry (sampleName));
+                this.addZones (group, volume, new ASeriesProgram.Entry (sampleName), audioCache);
             if (!group.getSampleZones ().isEmpty ())
                 results.add (this.createSource (sourceFile, volume, volume.getName (), group));
         }
@@ -244,31 +257,64 @@ public class ASeriesDetector extends AbstractDetector<MetadataSettingsUI>
 
 
     /**
-     * Read the names of the samples of a sample bank.
+     * Read an object of a volume. An error is logged if this is not possible, the other objects of
+     * the volume are not affected by it.
      *
+     * @param <T> The type of the object
      * @param volume The volume
-     * @param bankName The name of the sample bank
-     * @return The names of the samples
-     * @throws IOException Could not read the file
+     * @param kind The kind of the object
+     * @param objectName The name of the object
+     * @param parser Creates the object
+     * @return The object, empty if it is missing or damaged
      */
-    private List<String> readBankMembers (final ASeriesVolume volume, final String bankName) throws IOException
+    private <T> Optional<T> readObject (final ASeriesVolume volume, final String kind, final String objectName, final ObjectParser<T> parser)
     {
-        final byte [] data = volume.readFile (ASeriesFile.KIND_SAMPLE_BANK, bankName);
-        final List<String> members = new ArrayList<> ();
-        if (data == null || !ASeriesFile.KIND_SAMPLE_BANK.equals (ASeriesFile.getKind (data)) || data.length < 0x170)
+        try
         {
-            this.notifier.logError ("IDS_ASERIES_MISSING_OBJECT", bankName);
-            return members;
+            final byte [] data = volume.readFile (kind, objectName);
+            if (data != null)
+                return Optional.of (parser.parse (data));
+            this.notifier.logError ("IDS_ASERIES_MISSING_OBJECT", objectName);
         }
-        final int count = data[0x168] & 0xFF;
-        for (int i = 0; i < count; i++)
+        catch (final IOException ex)
         {
-            final int offset = 0x170 + 20 * i;
-            if (offset + 16 > data.length)
-                break;
-            members.add (ASeriesFile.readName (data, offset, ASeriesFile.NAME_LENGTH));
+            this.notifier.logError ("IDS_ASERIES_BROKEN_FILE", objectName, ex.getMessage ());
         }
-        return members;
+        return Optional.empty ();
+    }
+
+
+    /**
+     * Create the zones of a sample or of all samples of a sample bank which is assigned to a
+     * program.
+     *
+     * @param group The group to which to add the zones
+     * @param volume The volume
+     * @param entry The assignment of the program
+     * @param audioCache The audio of the volume which was already read
+     */
+    private void addZones (final IGroup group, final ASeriesVolume volume, final ASeriesProgram.Entry entry, final Map<List<String>, Optional<Audio>> audioCache)
+    {
+        if (!entry.isSampleBank ())
+        {
+            final Optional<ASeriesSample> sample = this.readObject (volume, ASeriesFile.KIND_SAMPLE, entry.getName (), ASeriesSample::read);
+            if (sample.isPresent ())
+                this.addZone (group, volume, sample.get (), entry, audioCache);
+            return;
+        }
+
+        final Optional<ASeriesSampleBank> bank = this.readObject (volume, ASeriesFile.KIND_SAMPLE_BANK, entry.getName (), ASeriesSampleBank::read);
+        if (bank.isEmpty ())
+            return;
+        for (final String sampleName: bank.get ().getSampleNames ())
+        {
+            final Optional<ASeriesSample> sample = this.readObject (volume, ASeriesFile.KIND_SAMPLE, sampleName, ASeriesSample::read);
+            if (sample.isPresent ())
+            {
+                bank.get ().applyTo (sample.get ());
+                this.addZone (group, volume, sample.get (), entry, audioCache);
+            }
+        }
     }
 
 
@@ -277,53 +323,44 @@ public class ASeriesDetector extends AbstractDetector<MetadataSettingsUI>
      *
      * @param group The group to which to add the zone
      * @param volume The volume
-     * @param sampleName The name of the sample
+     * @param sample The sample
      * @param entry The settings of the program for the sample
-     * @throws IOException Could not read a file
+     * @param audioCache The audio of the volume which was already read
      */
-    private void addZone (final IGroup group, final ASeriesVolume volume, final String sampleName, final ASeriesProgram.Entry entry) throws IOException
+    private void addZone (final IGroup group, final ASeriesVolume volume, final ASeriesSample sample, final ASeriesProgram.Entry entry, final Map<List<String>, Optional<Audio>> audioCache)
     {
-        final byte [] sampleData = volume.readFile (ASeriesFile.KIND_SAMPLE, sampleName);
-        if (sampleData == null)
-        {
-            this.notifier.logError ("IDS_ASERIES_MISSING_OBJECT", sampleName);
-            return;
-        }
-        final ASeriesSample sample;
-        try
-        {
-            sample = ASeriesSample.read (sampleData);
-        }
-        catch (final IOException ex)
-        {
-            this.notifier.logError ("IDS_ASERIES_BROKEN_FILE", sampleName, ex.getMessage ());
-            return;
-        }
-
-        final int keyLow = Math.max (sample.getKeyLow (), entry.keyLow ());
-        final int keyHigh = Math.min (sample.getKeyHigh (), entry.keyHigh ());
-        final int velocityLow = Math.max (Math.max (sample.getVelocityLow (), entry.velocityLow ()), 1);
-        final int velocityHigh = Math.min (sample.getVelocityHigh (), entry.velocityHigh ());
+        // The program moves the key range together with the original key and then limits it
+        final int keyShift = entry.getKeyShift ();
+        final int keyLow = Math.max (sample.getKeyLow () + keyShift, entry.getKeyLow ());
+        final int keyHigh = Math.min (sample.getKeyHigh () + keyShift, entry.getKeyHigh ());
+        final int velocityLow = Math.max (Math.max (sample.getVelocityLow (), entry.getVelocityLow ()), 1);
+        final int velocityHigh = Math.min (sample.getVelocityHigh (), entry.getVelocityHigh ());
         if (keyLow > keyHigh || velocityLow > velocityHigh)
             return;
 
-        final Optional<InMemorySampleData> audio = this.readAudio (volume, sample);
+        final Optional<Audio> audio = this.readAudio (volume, sample, audioCache);
         if (audio.isEmpty ())
             return;
-        final int numFrames = audio.get ().getAudioMetadata ().getNumberOfSamples ();
+        final int numFrames = audio.get ().numFrames ();
+
+        entry.applyTo (sample);
 
         final ISampleZone zone = new DefaultSampleZone (sample.getName (), keyLow, keyHigh);
-        zone.setSampleData (audio.get ());
-        zone.setKeyRoot (sample.getOriginalKey ());
+        zone.setSampleData (audio.get ().sampleData ());
         if (sample.isFixedPitch ())
             zone.setKeyTracking (0);
         zone.setVelocityLow (velocityLow);
         zone.setVelocityHigh (velocityHigh);
-        zone.setTuning (sample.getCoarseTune () + sample.getFineTuning () + entry.coarseOffset () + entry.keyShift () + entry.fineOffset () * 1.2 / 100.0);
 
-        final int level = Math.clamp ((long) sample.getLevel () + entry.levelOffset (), 0, 127);
-        zone.setGain (ASeriesLaws.levelToDb (level));
-        zone.setPanning (Math.clamp ((sample.getPan () + entry.panOffset ()) / 64.0, -1.0, 1.0));
+        // An original key which was moved out of the MIDI range is replaced by the tuning
+        final int originalKey = sample.getOriginalKey () + keyShift;
+        final int keyRoot = Math.clamp (originalKey, 0, 127);
+        zone.setKeyRoot (keyRoot);
+        zone.setTuning (sample.getCoarseTune () + sample.getFineTuning () + entry.getTuning () + keyRoot - originalKey);
+
+        zone.setGain (ASeriesLaws.levelToDb (sample.getLevel ()) + ASeriesLaws.filterGainToDb (sample.getFilterGain ()));
+        final int pan = sample.getPan ();
+        zone.setPanning (pan <= ASeriesSample.PAN_RANDOM ? 0 : Math.clamp (pan / 63.0, -1.0, 1.0));
         zone.getAmplitudeVelocityModulator ().setDepth (Math.clamp (sample.getVelocitySensitivity () / 127.0, -1.0, 1.0));
         zone.setExclusiveGroup (sample.getAlternateGroup ());
         final int bendRange = sample.getBendRange ();
@@ -331,7 +368,7 @@ public class ASeriesDetector extends AbstractDetector<MetadataSettingsUI>
         zone.setBendDown (-bendRange * 100);
 
         // Play range and loop
-        final int start = Math.clamp (sample.getStart (), 0, numFrames);
+        final int start = Math.clamp (sample.getStart (), 0, numFrames - 1);
         final int end = sample.getEnd () <= start ? numFrames : Math.min (sample.getEnd (), numFrames);
         zone.setStart (start);
         zone.setStop (end);
@@ -339,13 +376,19 @@ public class ASeriesDetector extends AbstractDetector<MetadataSettingsUI>
         switch (loopMode)
         {
             case ASeriesSample.LOOP_MODE_LOOP, ASeriesSample.LOOP_MODE_LOOP_THEN_END:
-                final int loopStart = sample.getLoopStart ();
-                final int loopEnd = loopStart + sample.getLoopLength () - 1;
-                if (loopStart >= 0 && loopEnd > loopStart && loopEnd < numFrames)
+                int loopStart = sample.getLoopStart ();
+                int loopEnd = loopStart + sample.getLoopLength ();
+                // The device repeats the whole play range if the loop is not a part of it
+                if (loopStart < start || loopEnd > end || loopEnd <= loopStart)
+                {
+                    loopStart = start;
+                    loopEnd = end;
+                }
+                if (loopEnd - loopStart > 1)
                 {
                     final ISampleLoop loop = new DefaultSampleLoop ();
                     loop.setStart (loopStart);
-                    loop.setEnd (loopEnd);
+                    loop.setEnd (loopEnd - 1);
                     loop.setLoopUntilRelease (loopMode == ASeriesSample.LOOP_MODE_LOOP_THEN_END);
                     zone.addLoop (loop);
                 }
@@ -395,27 +438,31 @@ public class ASeriesDetector extends AbstractDetector<MetadataSettingsUI>
         final int poles;
         switch (type)
         {
-            case 1:
-                filterType = FilterType.LOW_PASS;
-                poles = 1;
-                break;
-            case 2, 7:
+            case ASeriesSample.FILTER_LOW_PASS_12:
                 filterType = FilterType.LOW_PASS;
                 poles = 2;
                 break;
-            case 3:
-                filterType = FilterType.HIGH_PASS;
-                poles = 1;
+            case ASeriesSample.FILTER_LOW_PASS_18:
+                filterType = FilterType.LOW_PASS;
+                poles = 3;
                 break;
-            case 4:
+            case ASeriesSample.FILTER_LOW_PASS_24:
+                filterType = FilterType.LOW_PASS;
+                poles = 4;
+                break;
+            case ASeriesSample.FILTER_HIGH_PASS_12:
                 filterType = FilterType.HIGH_PASS;
                 poles = 2;
                 break;
-            case 5:
+            case ASeriesSample.FILTER_HIGH_PASS_24:
+                filterType = FilterType.HIGH_PASS;
+                poles = 4;
+                break;
+            case ASeriesSample.FILTER_BAND_PASS:
                 filterType = FilterType.BAND_PASS;
                 poles = 2;
                 break;
-            case 6:
+            case ASeriesSample.FILTER_BAND_REJECTION:
                 filterType = FilterType.BAND_REJECTION;
                 poles = 2;
                 break;
@@ -423,14 +470,21 @@ public class ASeriesDetector extends AbstractDetector<MetadataSettingsUI>
                 // Bypass or a peak/dip filter (equalizer)
                 return null;
         }
-        final double cutoff = ASeriesLaws.cutoffToFrequency (sample.getCutoff (), type);
-        final IFilter filter = new DefaultFilter (filterType, poles, cutoff, Math.clamp (sample.getResonance () / 31.0, 0, 1));
 
-        // The levels of the filter envelope are steps of the cutoff
-        final int [] feg = sample.getFilterEnvelope ();
+        final int cutoff = sample.getCutoff ();
+        final int maximum = ASeriesLaws.getMaximumCutoff (type, sample.getResonance ());
+        final double frequency = ASeriesLaws.cutoffToFrequency (type, Math.min (cutoff, maximum));
+        final IFilter filter = new DefaultFilter (filterType, poles, frequency, ASeriesLaws.settingToResonance (type, sample.getResonance ()));
+
+        // The levels of the filter envelope are steps of the cutoff. Levels above the maximum are
+        // only limited if the filter is already open, otherwise the times would not match anymore
         final IEnvelopeModulator cutoffModulator = filter.getCutoffEnvelopeModulator ();
-        final double depth = createEnvelope (feg, ASeriesLaws.FILTER_ENVELOPE_TIME, cutoffModulator.getSource ());
-        cutoffModulator.setDepth (depth * ASeriesLaws.CENTS_PER_CUTOFF_STEP / IEnvelope.MAX_ENVELOPE_DEPTH);
+        final IntToDoubleFunction toCents = level -> {
+            final int value = cutoff < maximum ? cutoff + level : Math.min (cutoff + level, maximum);
+            return ASeriesLaws.factorToCents (ASeriesLaws.cutoffToFrequency (type, value) / frequency);
+        };
+        final double depth = createEnvelope (sample.getFilterEnvelope (), ASeriesLaws.FILTER_ENVELOPE_TIME, toCents, cutoffModulator.getSource ());
+        cutoffModulator.setDepth (Math.clamp (depth / IEnvelope.MAX_ENVELOPE_DEPTH, -1.0, 1.0));
 
         zone.setFilter (filter);
         return filter;
@@ -451,8 +505,9 @@ public class ASeriesDetector extends AbstractDetector<MetadataSettingsUI>
         final IEnvelopeModulator pitchModulator = zone.getPitchEnvelopeModulator ();
         // The pitch moves with a constant speed: the time of a move over 127 levels is that of a
         // range of 12 semi-tones scaled to the range
-        final double depth = createEnvelope (sample.getPitchEnvelope (), ASeriesLaws.PITCH_ENVELOPE_TIME * Math.abs (range) / 12.0, pitchModulator.getSource ());
-        pitchModulator.setDepth (Math.clamp (depth / 127.0 * range * 100.0 / IEnvelope.MAX_ENVELOPE_DEPTH, -1.0, 1.0));
+        final double timeAt0 = ASeriesLaws.PITCH_ENVELOPE_TIME * Math.abs (range) / 12.0;
+        final double depth = createEnvelope (sample.getPitchEnvelope (), timeAt0, level -> level / 127.0 * range * 100.0, pitchModulator.getSource ());
+        pitchModulator.setDepth (Math.clamp (depth / IEnvelope.MAX_ENVELOPE_DEPTH, -1.0, 1.0));
     }
 
 
@@ -465,37 +520,43 @@ public class ASeriesDetector extends AbstractDetector<MetadataSettingsUI>
      * @param values The attack, decay and release rate, the initial, attack, sustain and release
      *            level
      * @param timeAt0 The time of a move over 127 levels at rate 0
+     * @param toCents Converts a level to the change of the pitch or cutoff in cents
      * @param envelope The envelope to fill
-     * @return The largest level with its sign, 0 if all levels are 0
+     * @return The largest change in cents with its sign, 0 if the envelope has no effect
      */
-    private static double createEnvelope (final int [] values, final double timeAt0, final IEnvelope envelope)
+    private static double createEnvelope (final int [] values, final double timeAt0, final IntToDoubleFunction toCents, final IEnvelope envelope)
     {
-        int largest = 0;
-        for (int i = 3; i < 7; i++)
-            if (Math.abs (values[i]) > Math.abs (largest))
-                largest = values[i];
-        if (largest == 0)
+        final double [] levels = new double [4];
+        double largest = 0;
+        for (int i = 0; i < levels.length; i++)
+        {
+            levels[i] = toCents.applyAsDouble (values[3 + i]);
+            if (Math.abs (levels[i]) > Math.abs (largest))
+                largest = levels[i];
+        }
+        if (Math.abs (largest) < 1)
             return 0;
+        for (int i = 0; i < levels.length; i++)
+            levels[i] = Math.max (0, levels[i] / largest);
 
         // An attack which ends at the sustain level is a decay from the initial level, which more
         // formats can express than an attack which falls
         if (values[4] == values[5] && Math.abs (values[3]) > Math.abs (values[4]))
         {
-            envelope.setStartLevel (Math.max (0, values[3] / (double) largest));
             envelope.setAttackTime (0);
-            envelope.setHoldLevel (Math.max (0, values[3] / (double) largest));
+            envelope.setHoldLevel (levels[0]);
             envelope.setDecayTime (ASeriesLaws.envelopeRateToTime (values[0], values[4] - values[3], timeAt0));
         }
         else
         {
-            envelope.setStartLevel (Math.max (0, values[3] / (double) largest));
             envelope.setAttackTime (ASeriesLaws.envelopeRateToTime (values[0], values[4] - values[3], timeAt0));
-            envelope.setHoldLevel (Math.max (0, values[4] / (double) largest));
+            envelope.setHoldLevel (levels[1]);
             envelope.setDecayTime (ASeriesLaws.envelopeRateToTime (values[1], values[5] - values[4], timeAt0));
         }
-        envelope.setSustainLevel (Math.max (0, values[5] / (double) largest));
+        envelope.setStartLevel (levels[0]);
+        envelope.setSustainLevel (levels[2]);
         envelope.setReleaseTime (ASeriesLaws.envelopeRateToTime (values[2], values[6] - values[5], timeAt0));
-        envelope.setEndLevel (Math.max (0, values[6] / (double) largest));
+        envelope.setEndLevel (levels[3]);
         return largest;
     }
 
@@ -553,72 +614,67 @@ public class ASeriesDetector extends AbstractDetector<MetadataSettingsUI>
 
 
     /**
-     * Read the audio of a sample: one wave (mono) or 2 waves (stereo).
+     * Read the audio of a sample: one wave (mono) or 2 waves (stereo). If only one of the waves of a
+     * stereo sample can be read, the sample becomes mono.
      *
      * @param volume The volume
      * @param sample The sample
-     * @return The audio, empty if a wave is missing
-     * @throws IOException Could not read a file
+     * @param audioCache The audio which was already read by the names of its waves, empty if it
+     *            cannot be read
+     * @return The audio, empty if it cannot be read
      */
-    private Optional<InMemorySampleData> readAudio (final ASeriesVolume volume, final ASeriesSample sample) throws IOException
+    private Optional<Audio> readAudio (final ASeriesVolume volume, final ASeriesSample sample, final Map<List<String>, Optional<Audio>> audioCache)
     {
-        final ASeriesWave left = this.readWave (volume, sample.getLeftWaveName ());
-        if (left == null)
-            return Optional.empty ();
-        final String rightName = sample.getRightWaveName ();
-        final ASeriesWave right = rightName.isBlank () ? null : this.readWave (volume, rightName);
+        final List<String> waveNames = new ArrayList<> ();
+        waveNames.add (sample.getLeftWaveName ());
+        if (!sample.getRightWaveName ().isBlank ())
+            waveNames.add (sample.getRightWaveName ());
 
-        final int sampleRate = left.getSampleRate () > 0 ? left.getSampleRate () : sample.getSampleRate ();
-        final byte [] leftAudio = left.getAudio ();
-        if (right == null)
-        {
-            final int numFrames = leftAudio.length / 2;
-            final byte [] pcm = new byte [numFrames * 2];
-            for (int i = 0; i < numFrames; i++)
-            {
-                pcm[2 * i] = leftAudio[2 * i + 1];
-                pcm[2 * i + 1] = leftAudio[2 * i];
-            }
-            return Optional.of (new InMemorySampleData (new DefaultAudioMetadata (1, sampleRate, 16, numFrames), pcm));
-        }
-
-        final byte [] rightAudio = right.getAudio ();
-        final int numFrames = Math.min (leftAudio.length, rightAudio.length) / 2;
-        final byte [] pcm = new byte [numFrames * 4];
-        for (int i = 0; i < numFrames; i++)
-        {
-            pcm[4 * i] = leftAudio[2 * i + 1];
-            pcm[4 * i + 1] = leftAudio[2 * i];
-            pcm[4 * i + 2] = rightAudio[2 * i + 1];
-            pcm[4 * i + 3] = rightAudio[2 * i];
-        }
-        return Optional.of (new InMemorySampleData (new DefaultAudioMetadata (2, sampleRate, 16, numFrames), pcm));
+        return audioCache.computeIfAbsent (waveNames, _ -> {
+            final List<ASeriesWave> waves = new ArrayList<> ();
+            for (final String waveName: waveNames)
+                this.readObject (volume, ASeriesFile.KIND_WAVE, waveName, ASeriesWave::read).ifPresent (waves::add);
+            return waves.isEmpty () ? Optional.empty () : Optional.of (createAudio (waves, sample.getSampleRate ()));
+        });
     }
 
 
-    private ASeriesWave readWave (final ASeriesVolume volume, final String waveName) throws IOException
+    /**
+     * Interleave the audio of the waves.
+     *
+     * @param waves The wave of each channel
+     * @param defaultSampleRate The sample rate to use if the waves do not contain it
+     * @return The audio
+     */
+    private static Audio createAudio (final List<ASeriesWave> waves, final int defaultSampleRate)
     {
-        final byte [] data = volume.readFile (ASeriesFile.KIND_WAVE, waveName);
-        if (data == null)
+        final int numChannels = waves.size ();
+        int numFrames = Integer.MAX_VALUE;
+        for (final ASeriesWave wave: waves)
+            numFrames = Math.min (numFrames, wave.getAudio ().length / 2);
+
+        // The device stores the audio big-endian
+        final byte [] pcm = new byte [numFrames * numChannels * 2];
+        for (int channel = 0; channel < numChannels; channel++)
         {
-            this.notifier.logError ("IDS_ASERIES_MISSING_OBJECT", waveName);
-            return null;
+            final byte [] audio = waves.get (channel).getAudio ();
+            for (int i = 0; i < numFrames; i++)
+            {
+                final int offset = (i * numChannels + channel) * 2;
+                pcm[offset] = audio[2 * i + 1];
+                pcm[offset + 1] = audio[2 * i];
+            }
         }
-        try
-        {
-            return ASeriesWave.read (data);
-        }
-        catch (final IOException ex)
-        {
-            this.notifier.logError ("IDS_ASERIES_BROKEN_FILE", waveName, ex.getMessage ());
-            return null;
-        }
+
+        final int sampleRate = waves.get (0).getSampleRate ();
+        final IAudioMetadata audioMetadata = new DefaultAudioMetadata (numChannels, sampleRate > 0 ? sampleRate : defaultSampleRate, 16, numFrames);
+        return new Audio (new InMemorySampleData (audioMetadata, pcm), numFrames);
     }
 
 
     private static boolean isProgramFile (final File file)
     {
-        if (!file.isFile ())
+        if (!ASeriesVolume.isObjectFile (file))
             return false;
         final File parent = file.getParentFile ();
         return parent != null && ASeriesFile.KIND_PROGRAM.equals (parent.getName ().toUpperCase (Locale.US)) && parent.getParentFile () != null && ASeriesVolume.isVolumeFolder (parent.getParentFile ());

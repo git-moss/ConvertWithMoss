@@ -6,6 +6,7 @@ package de.mossgrabers.convertwithmoss.format.yamaha.aseries;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 
@@ -21,14 +22,15 @@ import java.util.List;
  */
 public class ASeriesProgram
 {
-    /** The object type of a sample. */
-    public static final int     TYPE_SAMPLE         = 16;
-    /** The object type of a sample bank. */
-    public static final int     TYPE_SAMPLE_BANK    = 17;
     /** The maximum number of programs in a volume. */
     public static final int     MAX_PROGRAMS        = 128;
     /** The length of a program name. */
     public static final int     PROGRAM_NAME_LENGTH = 8;
+
+    /** The object type of a sample. */
+    private static final int    TYPE_SAMPLE         = 16;
+    /** The object type of a sample bank. */
+    private static final int    TYPE_SAMPLE_BANK    = 17;
 
     private static final int    OFFSET_SHORT_NAME   = 0x6C;
     private static final int    OFFSET_NAME         = 0x78;
@@ -45,6 +47,7 @@ public class ASeriesProgram
     // Offsets in an entry
     private static final int    E_TYPE              = 20;
     private static final int    E_LEVEL             = 22;
+    private static final int    E_VELOCITY_SENS     = 23;
     private static final int    E_PAN               = 24;
     private static final int    E_FINE              = 26;
     private static final int    E_COARSE            = 28;
@@ -53,39 +56,168 @@ public class ASeriesProgram
     private static final int    E_KEY_SHIFT         = 32;
     private static final int    E_VELOCITY_HIGH     = 33;
     private static final int    E_VELOCITY_LOW      = 34;
+    private static final int    E_ALTERNATE_GROUP   = 36;
+    private static final int    E_AEG_ATTACK        = 37;
+    private static final int    E_AEG_DECAY         = 38;
+    private static final int    E_AEG_RELEASE       = 39;
+    private static final int    E_CUTOFF            = 41;
+    private static final int    E_FILTER_GAIN       = 42;
+    private static final int    E_RESONANCE         = 43;
 
 
     /**
      * A sample or sample bank which is assigned to the program, with the settings which the program
      * applies to it.
-     *
-     * @param name The name of the sample or sample bank
-     * @param type The type, TYPE_SAMPLE or TYPE_SAMPLE_BANK
-     * @param keyLow The lowest key which plays it
-     * @param keyHigh The highest key which plays it
-     * @param velocityLow The lowest velocity which plays it
-     * @param velocityHigh The highest velocity which plays it
-     * @param levelOffset The offset to the level
-     * @param panOffset The offset to the panning
-     * @param coarseOffset The offset to the coarse tuning in semi-tones
-     * @param fineOffset The offset to the fine tuning
-     * @param keyShift The transposition in semi-tones
      */
-    public record Entry (String name, int type, int keyLow, int keyHigh, int velocityLow, int velocityHigh, int levelOffset, int panOffset, int coarseOffset, int fineOffset, int keyShift)
+    public static class Entry
     {
+        private final byte [] data;
+
+
         /**
-         * Constructor for an entry without any program settings.
+         * Constructor for a sample without any program settings.
          *
          * @param name The name of the sample
          */
         public Entry (final String name)
         {
-            this (name, TYPE_SAMPLE, 0, 127, 0, 127, 0, 0, 0, 0, 0);
+            this (ASeriesFile.fromHex (ENTRY_TEMPLATE));
+            ASeriesFile.writeName (this.data, 0, ASeriesFile.NAME_LENGTH, name);
+            this.data[E_TYPE] = TYPE_SAMPLE;
+        }
+
+
+        /**
+         * Constructor.
+         *
+         * @param data The 56 bytes of the entry
+         */
+        private Entry (final byte [] data)
+        {
+            this.data = data;
+        }
+
+
+        /**
+         * Get the name of the sample or sample bank.
+         *
+         * @return The name
+         */
+        public String getName ()
+        {
+            return ASeriesFile.readName (this.data, 0, ASeriesFile.NAME_LENGTH);
+        }
+
+
+        /**
+         * Is a sample bank assigned?
+         *
+         * @return True for a sample bank, false for a sample
+         */
+        public boolean isSampleBank ()
+        {
+            return this.data[E_TYPE] == TYPE_SAMPLE_BANK;
+        }
+
+
+        /**
+         * Get the number of semi-tones by which the key range of the sample is moved together with
+         * its original key.
+         *
+         * @return The number of semi-tones
+         */
+        public int getKeyShift ()
+        {
+            return this.data[E_KEY_SHIFT];
+        }
+
+
+        /**
+         * Get the lowest key which plays the sample.
+         *
+         * @return The MIDI note
+         */
+        public int getKeyLow ()
+        {
+            return this.data[E_KEY_LOW] & 0x7F;
+        }
+
+
+        /**
+         * Get the highest key which plays the sample.
+         *
+         * @return The MIDI note
+         */
+        public int getKeyHigh ()
+        {
+            return this.data[E_KEY_HIGH] & 0x7F;
+        }
+
+
+        /**
+         * Get the lowest velocity which plays the sample.
+         *
+         * @return The velocity
+         */
+        public int getVelocityLow ()
+        {
+            return this.data[E_VELOCITY_LOW] & 0x7F;
+        }
+
+
+        /**
+         * Get the highest velocity which plays the sample.
+         *
+         * @return The velocity
+         */
+        public int getVelocityHigh ()
+        {
+            return this.data[E_VELOCITY_HIGH] & 0x7F;
+        }
+
+
+        /**
+         * Get the offset to the tuning of the sample.
+         *
+         * @return The offset in semi-tones
+         */
+        public double getTuning ()
+        {
+            return this.data[E_COARSE] + this.data[E_FINE] * ASeriesLaws.CENTS_PER_FINE_STEP / 100.0;
+        }
+
+
+        /**
+         * Apply the settings of the program to the parameters of a sample. All of them are offsets
+         * which the device adds to the parameter and limits to its range, except for the alternate
+         * group which replaces the one of the sample.
+         *
+         * @param sample The sample
+         */
+        public void applyTo (final ASeriesSample sample)
+        {
+            sample.setLevel (Math.clamp (sample.getLevel () + this.data[E_LEVEL], 0, 127));
+            sample.setVelocitySensitivity (Math.clamp (sample.getVelocitySensitivity () + this.data[E_VELOCITY_SENS], -127, 127));
+            if (sample.getPan () > ASeriesSample.PAN_RANDOM)
+                sample.setPan (Math.clamp (sample.getPan () + this.data[E_PAN], -63, 63));
+            if (this.data[E_ALTERNATE_GROUP] >= 0)
+                sample.setAlternateGroup (this.data[E_ALTERNATE_GROUP]);
+
+            final int [] envelope = sample.getAmplitudeEnvelope ();
+            final int attack = Math.clamp (envelope[0] + this.data[E_AEG_ATTACK], 0, 127);
+            final int decay = Math.clamp (envelope[1] + this.data[E_AEG_DECAY], 0, 127);
+            final int release = Math.clamp (envelope[2] + this.data[E_AEG_RELEASE], 0, 127);
+            sample.setAmplitudeEnvelope (attack, decay, envelope[3], release);
+
+            final int cutoff = Math.clamp (sample.getCutoff () + this.data[E_CUTOFF], 0, 127);
+            final int resonance = Math.clamp (sample.getResonance () + this.data[E_RESONANCE], 0, 31);
+            sample.setFilter (sample.getFilterType (), cutoff, resonance);
+            sample.setFilterGain (Math.clamp (sample.getFilterGain () + this.data[E_FILTER_GAIN], -ASeriesLaws.MAX_FILTER_GAIN, ASeriesLaws.MAX_FILTER_GAIN));
         }
     }
 
 
-    private String            name;
+    private final String      name;
     private final List<Entry> entries = new ArrayList<> ();
 
 
@@ -119,11 +251,9 @@ public class ASeriesProgram
             final int offset = OFFSET_ENTRIES + i * ENTRY_SIZE;
             if (offset + ENTRY_SIZE > data.length)
                 break;
-            final int type = data[offset + E_TYPE] & 0xFF;
-            if (type != TYPE_SAMPLE && type != TYPE_SAMPLE_BANK)
-                continue;
-            final String entryName = ASeriesFile.readName (data, offset, ASeriesFile.NAME_LENGTH);
-            program.entries.add (new Entry (entryName, type, data[offset + E_KEY_LOW] & 0x7F, data[offset + E_KEY_HIGH] & 0x7F, data[offset + E_VELOCITY_LOW] & 0x7F, data[offset + E_VELOCITY_HIGH] & 0x7F, data[offset + E_LEVEL], data[offset + E_PAN], data[offset + E_COARSE], data[offset + E_FINE], data[offset + E_KEY_SHIFT]));
+            final int type = data[offset + E_TYPE];
+            if (type == TYPE_SAMPLE || type == TYPE_SAMPLE_BANK)
+                program.entries.add (new Entry (Arrays.copyOfRange (data, offset, offset + ENTRY_SIZE)));
         }
         return program;
     }
@@ -153,26 +283,9 @@ public class ASeriesProgram
         data[OFFSET_SHORT_NAME + 3] = 0x60;
         ASeriesFile.writeUnsigned16 (data, OFFSET_COUNT, this.entries.size ());
 
-        final byte [] entryTemplate = ASeriesFile.fromHex (ENTRY_TEMPLATE);
+        final byte [] unusedEntry = ASeriesFile.fromHex (ENTRY_TEMPLATE);
         for (int i = 0; i < numEntries; i++)
-        {
-            final int offset = OFFSET_ENTRIES + i * ENTRY_SIZE;
-            System.arraycopy (entryTemplate, 0, data, offset, ENTRY_SIZE);
-            if (i >= this.entries.size ())
-                continue;
-            final Entry entry = this.entries.get (i);
-            ASeriesFile.writeName (data, offset, ASeriesFile.NAME_LENGTH, entry.name ());
-            data[offset + E_TYPE] = (byte) entry.type ();
-            data[offset + E_LEVEL] = (byte) entry.levelOffset ();
-            data[offset + E_PAN] = (byte) entry.panOffset ();
-            data[offset + E_FINE] = (byte) entry.fineOffset ();
-            data[offset + E_COARSE] = (byte) entry.coarseOffset ();
-            data[offset + E_KEY_LOW] = (byte) entry.keyLow ();
-            data[offset + E_KEY_HIGH] = (byte) entry.keyHigh ();
-            data[offset + E_KEY_SHIFT] = (byte) entry.keyShift ();
-            data[offset + E_VELOCITY_LOW] = (byte) entry.velocityLow ();
-            data[offset + E_VELOCITY_HIGH] = (byte) entry.velocityHigh ();
-        }
+            System.arraycopy (i < this.entries.size () ? this.entries.get (i).data : unusedEntry, 0, data, OFFSET_ENTRIES + i * ENTRY_SIZE, ENTRY_SIZE);
 
         final byte [] tail = ASeriesFile.fromHex (TAIL_TEMPLATE);
         System.arraycopy (tail, 0, data, size - TAIL_SIZE, TAIL_SIZE);
@@ -200,17 +313,6 @@ public class ASeriesProgram
     public String getName ()
     {
         return this.name;
-    }
-
-
-    /**
-     * Set the name.
-     *
-     * @param name The name
-     */
-    public void setName (final String name)
-    {
-        this.name = name;
     }
 
 

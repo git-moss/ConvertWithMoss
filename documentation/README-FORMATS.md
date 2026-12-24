@@ -746,7 +746,7 @@ Searches for files ending with *.ISO, *.IMG or *.HDA. Currently, the following f
 * [Ensoniq EPS/ASR](#ensoniq-epseps16asr-10) (only *.ISO)
 * [Roland S-50 series](#roland-s-50-series)
 * [Roland S-770 series](#roland-s-770-series)
-* [Yamaha A4000/A5000](#yamaha-a4000a5000) (hard disk images)
+* [Yamaha A4000/A5000](#yamaha-a4000a5000) (hard disk images, use the Yamaha A4000/A5000 source for *.HDS files)
 
 ## Korg KSC/KMP/KSF
 
@@ -1323,20 +1323,22 @@ The A4000 and A5000 are rack samplers from Yamaha. Both store their data in volu
 
 The following sources are supported:
 
-* Hard disk images (*.hds, *.img) with all their partitions and volumes, e.g. the internal disk of an emulator of the sampler or the image of a SCSI disk. Such images are also read by the [ISO/IMG](#isoimg-files) source.
+* Hard disk images (*.hds, *.img) with all their partitions and volumes, e.g. the internal disk of an emulator of the sampler or the image of a SCSI disk. Images which end with *.img are also read by the [ISO/IMG](#isoimg-files) source.
 * Folders which contain volumes, i.e. a folder with the sub-folders PROG, SBNK and SMPL, e.g. copied from a disk. A single program file (in the PROG folder) can be selected as well.
 
-Each program becomes a multi-sample with a zone for every assigned sample (the samples of a sample bank each get their own zone). A volume without any program becomes one multi-sample with all of its samples. The following parameters are converted:
+A file which is damaged or missing is logged and only what needs it is left out, e.g. the zones which play a damaged wave.
 
-* The key and velocity range of the sample, limited by the key and velocity limits which the program applies to it.
-* The original key, the coarse and the fine tuning (one step of the fine tuning is 1.2 cent) and the tuning offsets and the key shift of the program. A sample with a fixed pitch is read without key tracking.
-* The level (the amplitude is the square of level / 127) plus the level offset of the program, the panning plus the pan offset of the program and the velocity sensitivity (at its maximum, the level follows the square of the velocity).
-* The start and end of the sample and the loop modes: loop (forward), loop until the key is released and then play to the end, reverse, one-shot and reverse one-shot.
-* The amplitude envelope: the rates are converted with the times measured on the sampler. Every 8 steps of a rate halve the time: the attack reaches the full level in 19.5 x 2^(-rate / 8) seconds, the decay and the release fall by 60dB in 122.4 x 2^(-rate / 8) seconds. The sustain level is an amplitude of (level / 127)^2.
-* The pitch bend range and the alternate group (as an exclusive group).
-* The filter type (2 low-pass, 2 high-pass, band-pass and band-elimination types; the peak and dip types are equalizers and are not converted), cutoff and resonance. 16 steps of the cutoff are one octave, the corner frequency at the cutoff 64 depends on the type (e.g. 820Hz for LowPass1, 620Hz for LowPass2).
+Each program becomes a multi-sample with a zone for every assigned sample (the samples of a sample bank each get their own zone). The parameters which are enabled in a sample bank replace those of its samples, the program adds its offsets. A volume without any program becomes one multi-sample with all of its samples. The following parameters are converted:
+
+* The key and velocity range of the sample, limited by the key and velocity limits which the program applies to it. The key range shift of the program moves the key range together with the original key.
+* The original key, the coarse and the fine tuning (one step of the fine tuning is 1.2 cent) and the tuning offsets of the program. A sample with a fixed pitch is read without key tracking.
+* The level (the amplitude is the square of level / 127), the filter gain (up to 12dB, also without a filter), the panning (random panning is read as centered) and the velocity sensitivity (at its maximum, the level follows the square of the velocity), incl. the offsets of the program.
+* The start and end of the sample and the loop modes: loop (forward), loop until the key is released and then play to the end, reverse, one-shot and reverse one-shot. The sampler repeats everything from the start to the end if the loop starts before the start or ends after the end of the sample; it is read this way.
+* The amplitude envelope: the rates are converted with the times measured with the firmware of the sampler. Every 8 steps of a rate halve the time: the attack reaches the full level in 19.5 x 2^(-rate / 8) seconds, the decay and the release fall by 60dB in 122.4 x 2^(-rate / 8) seconds. The sustain level is an amplitude of (level / 127)^2. The program can change the rates.
+* The pitch bend range and the alternate group (as an exclusive group), which the program can replace.
+* The filter type (low-pass with 12, 18 or 24dB per octave, high-pass with 12 or 24dB per octave, band-pass and band-elimination; the peak and dip types are equalizers, they are not converted, neither are the types which combine 2 filters), cutoff and resonance, incl. the offsets of the program. 16 steps of the cutoff are about one octave, the corner frequency is 57Hz at the cutoff 0, about 900Hz at 64 and 16.5kHz at 112. The sampler limits the cutoff (also together with the envelope) to 102 (7kHz) with a 12dB and to 108 (11.6kHz) with an 18 or 24dB filter without resonance and to 112 with a high resonance; a higher cutoff is read as this limit.
 * The pitch envelope: a level of 127 is the range of the envelope in semi-tones, the pitch moves linearly between the levels with a constant speed: a move over 127 levels takes 47.5 x 2^(-rate / 8) seconds with a range of 12 semi-tones and proportionally less with a smaller range.
-* The filter envelope: a level is one step of the cutoff, a move over 127 levels takes 47.2 x 2^(-rate / 8) seconds. The sampler does not raise the cutoff with the envelope above 102.
+* The filter envelope: a level is one step of the cutoff, a move over 127 levels takes 47.2 x 2^(-rate / 8) seconds.
 * The LFO with its wave (saw, triangle, square, sample and hold), speed (0.0844Hz per step up to 63, 0.675Hz per step counted from 64 for 64-127), delay, key sync and the depth of the pitch (4.72 cent per step), amplitude and cutoff modulation. The amplitude and cutoff modulation of the sampler only lower the level and the cutoff, half of their range is used as the depth.
 
 The envelopes of the sampler have bipolar levels, those of the converted envelopes are unipolar: a level with the opposite sign of the largest one is converted as 0. The level and filter key scaling, the controllers, the outputs and the effects of the program are not converted. Volumes of the A3000 (8.3 file names on floppy disks) and the factory CD-ROMs in ISO 9660 format are not supported as images; the folders of a factory CD-ROM which is mounted on the computer are read with the names from their index files (0000).
@@ -1345,11 +1347,17 @@ The envelopes of the sampler have bipolar levels, those of the converted envelop
 
 Each multi-sample becomes a volume, named like the multi-sample, with one program (001) which plays one sample for each zone. A library becomes one volume with a program for each multi-sample; since a volume holds up to 128 programs, larger libraries are split into several volumes. Program names have up to 8, volume and sample names up to 16 characters.
 
+A disk image is only as large as its content plus some free space for changes on the sampler (1MB and 1/16 of the size). A disk holds up to 1GB and 5009 files, i.e. about 2500 mono samples with their waves. A library which needs more is written into several images (e.g. *MyLibrary.hds* and *MyLibrary 2.hds*). A single program which does not fit on a disk is left out, which is logged.
+
 The samples are written with 16 bit and their own sample rate, sample rates above 48kHz are reduced to 48kHz. Stereo zones become stereo samples with a left and a right wave. Zones which play the same audio with the same loop share their waves, also between the programs of a volume. Like the sampler does, the 8 frames which follow the end of a loop are filled with the continuation of the loop and 4 frames are added at the end of each wave, which the sampler does not play.
+
+* The sampler only loops forwards. Alternating and backwards loops are written as forward loops, which is logged.
+* The level of a sample only lowers the amplitude. Zones with a positive gain are raised with the filter gain by up to 12dB. If a zone needs more, all zones of the program are lowered to keep their balance.
+* Low-pass filters with 1 or 2 poles are written with 12dB, with 3 poles with 18dB and with 4 poles with 24dB per octave, high-pass filters with 12 or 24dB per octave. The filters of the sampler do not open completely: low-pass and band-rejection filters which stay above 16kHz and high-pass filters which stay below 40Hz (incl. their envelope and LFO) are therefore written as bypass.
 
 #### Destination Options
 
-* Output: a hard disk image (*.hds) with all volumes, which the A4000/A5000 (or an emulator of it) mounts as a SCSI disk, or the folders of the volumes (PROG, SBNK, SMPL, ...), which a disk emulator or an emulator of the sampler turns into a disk. On the command line: `ASeriesOutputFormat=image` or `ASeriesOutputFormat=folder`.
+* Output: a hard disk image (*.hds) with all volumes, which the A4000/A5000 (or an emulator of it) mounts as a SCSI disk, or the folders of the volumes (PROG, SBNK, SMPL, ...), which a disk emulator or an emulator of the sampler turns into a disk. Characters and names which are not possible as file names (on any operating system) are escaped as %XX. On the command line: `ASeriesOutputFormat=image` or `ASeriesOutputFormat=folder`.
 * Sample output: the samples are sent to the stereo output (no effect) or to effect 1 of the program, so that an effect which is selected on the EfSetupA page (PLAY - F4 EFFECT) is applied right away. On the command line: `ASeriesSampleOutput=stereo` or `ASeriesSampleOutput=effect1`.
 
 ## Yamaha YSFC

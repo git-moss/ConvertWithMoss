@@ -12,7 +12,7 @@ import java.io.IOException;
  * waves (stereo). The file consists of a 56 byte file header, the 56 byte object header (name, the
  * names of the waves) and the 224 byte sample parameter block at 0xA8, which is the same block as in
  * the sample bulk dump of the MIDI data format. Parameters of the left and right wave are stored
- * twice. The file of a sample bank (kind SBAC) contains the same parameter block at 0x78.
+ * twice.
  *
  * @author Jürgen Moßgraber
  */
@@ -36,15 +36,37 @@ public class ASeriesSample
     /** The output 1 value which sends the sample to effect 1. */
     public static final int     OUTPUT_EFFECT_1              = 2;
 
+    /** No filter. */
+    public static final int     FILTER_BYPASS                = 0;
+    /** Low pass with 12dB per octave ('LowPass1'). */
+    public static final int     FILTER_LOW_PASS_12           = 1;
+    /** Low pass with 24dB per octave ('LowPass2'). */
+    public static final int     FILTER_LOW_PASS_24           = 2;
+    /** High pass with 12dB per octave ('HiPass1'). */
+    public static final int     FILTER_HIGH_PASS_12          = 3;
+    /** High pass with 24dB per octave ('HiPass2'). */
+    public static final int     FILTER_HIGH_PASS_24          = 4;
+    /** Band pass. */
+    public static final int     FILTER_BAND_PASS             = 5;
+    /** Band rejection ('BandElim'). */
+    public static final int     FILTER_BAND_REJECTION        = 6;
+    /** Low pass with 18dB per octave ('LowPass3'). */
+    public static final int     FILTER_LOW_PASS_18           = 7;
+
+    /** The panning which plays each note at a random position. */
+    public static final int     PAN_RANDOM                   = -64;
+
     /** The number of frames which the device does not play at the end of a wave. */
     public static final int     END_GUARD                    = 4;
 
-    /** The offset of the parameter block in a sample file. */
-    public static final int     BLOCK_SAMPLE                 = 0xA8;
-    /** The offset of the parameter block in a sample bank file. */
-    public static final int     BLOCK_SAMPLE_BANK            = 0x78;
+    /**
+     * The size of the first part of the parameter block, which contains all parameters but the
+     * controllers and outputs.
+     */
+    static final int            MAIN_PARAMETERS_SIZE         = 188;
 
-    private static final int    FILE_SIZE                    = 392;
+    /** The offset of the parameter block. */
+    private static final int    BLOCK                        = 0xA8;
     private static final int    OFFSET_SHORT_NAME            = 0x6C;
     private static final int    OFFSET_WAVE_LEFT             = 0x78;
     private static final int    OFFSET_WAVE_RIGHT            = 0x88;
@@ -89,6 +111,7 @@ public class ASeriesSample
     private static final int    P_LFO_CUTOFF_DEPTH           = 162;
     private static final int    P_LFO_PITCH_DEPTH            = 163;
     private static final int    P_LFO_AMPLITUDE_DEPTH        = 164;
+    private static final int    P_FILTER_GAIN                = 169;
     private static final int    P_END_2                      = 180;
     private static final int    P_OUTPUT_1                   = 214;
     private static final int    P_LOOP_END                   = 184;
@@ -100,7 +123,6 @@ public class ASeriesSample
     private static final String TEMPLATE                     = "465346534445563353504c5853424e4b0000000000000004000001340000015800000000000000000000000000000000" + "100c53544552454f2020202020202020202000b8000af67a015400000000000000000000000000000000000000000000" + "000000000000000000000000534d50580000000000000000534d5020303532383730202020202d4c534d502030353238" + "3730202020202d52000000000000000000000000000000004a04012047050120490b01e0480c01e00000000000000000" + "000000000000000000000000000000000000000002003c3c7d007d000000158415847f00300023280000000000000000" + "00003e7c00003e7c000000000000000000003e7c00003e7c00007f04007f0000000000003f00640000007f00007f7f7f" + "00001a400a007f7f7f00000000000000007f7f7f000000000000000c7f7f7e087f7f0000000001270001000000017f00" + "7f00c1e01e3a20003e20e1c600003e7c00003e7c4a04012047050120490b01e0480c01e000000000000000000000017f" + "007f005a5a000000";
 
     private final byte []       data;
-    private final int           block;
 
 
     /**
@@ -108,21 +130,18 @@ public class ASeriesSample
      */
     public ASeriesSample ()
     {
-        this.data = ASeriesFile.fromHex (TEMPLATE);
-        this.block = BLOCK_SAMPLE;
+        this (ASeriesFile.fromHex (TEMPLATE));
     }
 
 
     /**
      * Constructor.
      *
-     * @param data The content of a sample or sample bank file
-     * @param block The offset of the parameter block
+     * @param data The content of a sample file
      */
-    private ASeriesSample (final byte [] data, final int block)
+    private ASeriesSample (final byte [] data)
     {
         this.data = data;
-        this.block = block;
     }
 
 
@@ -135,21 +154,9 @@ public class ASeriesSample
      */
     public static ASeriesSample read (final byte [] data) throws IOException
     {
-        if (!ASeriesFile.KIND_SAMPLE.equals (ASeriesFile.getKind (data)) || data.length < BLOCK_SAMPLE + 224)
+        if (!ASeriesFile.KIND_SAMPLE.equals (ASeriesFile.getKind (data)) || data.length < BLOCK + MAIN_PARAMETERS_SIZE)
             throw new IOException ("Not an A-series sample file.");
-        return new ASeriesSample (data, BLOCK_SAMPLE);
-    }
-
-
-    /**
-     * Wrap the parameter block of a sample bank file.
-     *
-     * @param data The content of the sample bank file
-     * @return The parameters of the bank
-     */
-    public static ASeriesSample wrapBank (final byte [] data)
-    {
-        return new ASeriesSample (data, BLOCK_SAMPLE_BANK);
+        return new ASeriesSample (data);
     }
 
 
@@ -165,13 +172,18 @@ public class ASeriesSample
 
 
     /**
-     * Get the size of a sample file.
+     * Replace a parameter by the one of another parameter block.
      *
-     * @return The size in bytes
+     * @param source The data which contains the other parameter block
+     * @param sourceBlock The offset of the other parameter block
+     * @param offset The offset of the parameter in the block
+     * @param length The number of bytes of the parameter
+     * @param mask The bits which belong to the parameter
      */
-    public static int getFileSize ()
+    void replaceParameter (final byte [] source, final int sourceBlock, final int offset, final int length, final int mask)
     {
-        return FILE_SIZE;
+        for (int i = offset; i < offset + length; i++)
+            this.set (i, this.get (i) & ~mask | source[sourceBlock + i] & mask);
     }
 
 
@@ -239,8 +251,8 @@ public class ASeriesSample
             this.data[OFFSET_SHORT_NAME + i] = this.data[OFFSET_WAVE_LEFT + i];
         this.data[OFFSET_SHORT_NAME + 3] = 'X';
 
-        final int value = this.data[this.block + P_MONO] & 0xFF;
-        this.data[this.block + P_MONO] = (byte) (right == null ? value | 2 : value & ~2);
+        final int value = this.get (P_MONO);
+        this.set (P_MONO, right == null ? value | 2 : value & ~2);
     }
 
 
@@ -251,9 +263,7 @@ public class ASeriesSample
      */
     public boolean isMono ()
     {
-        if ((this.data[this.block + P_MONO] & 2) != 0)
-            return true;
-        return this.block == BLOCK_SAMPLE && this.data[OFFSET_WAVE_RIGHT] == 0;
+        return (this.get (P_MONO) & 2) != 0 || this.data[OFFSET_WAVE_RIGHT] == 0;
     }
 
 
@@ -262,7 +272,7 @@ public class ASeriesSample
      */
     public void setUsed ()
     {
-        this.data[this.block + P_LINKS] = 1;
+        this.set (P_LINKS, 1);
     }
 
 
@@ -284,7 +294,7 @@ public class ASeriesSample
      */
     public int getSampleRate ()
     {
-        return ASeriesFile.readUnsigned16 (this.data, this.block + P_RATE);
+        return ASeriesFile.readUnsigned16 (this.data, BLOCK + P_RATE);
     }
 
 
@@ -314,18 +324,20 @@ public class ASeriesSample
      * Get the pitch word which the sound engine plays from.
      *
      * @param isRight True for the right wave
-     * @return The pitch word, 1/1024 octaves
+     * @return The pitch word, 1/1024 octaves; negative for low original keys
      */
     public int getPitchWord (final boolean isRight)
     {
-        return ASeriesFile.readUnsigned16 (this.data, this.block + P_PITCH + (isRight ? 2 : 0));
+        return (short) ASeriesFile.readUnsigned16 (this.data, BLOCK + P_PITCH + (isRight ? 2 : 0));
     }
 
 
     /**
      * Calculate the pitch word which the firmware stores for an original key, a sample rate and a
      * fine tuning: 1024 per octave, 1024 x (key - 1) / 12 for a sample of 44.1kHz, raised by an
-     * octave for each halving of the sample rate. A step of the fine tuning lowers it by 1.024.
+     * octave for each halving of the sample rate (without the decimal places). A step of the fine
+     * tuning lowers it by 1.024. The pitch word is signed, e.g. -210 for the key 0 and a sample rate
+     * of 48kHz.
      *
      * @param key The original key
      * @param sampleRate The sample rate
@@ -334,8 +346,9 @@ public class ASeriesSample
      */
     public static int calculatePitchWord (final int key, final int sampleRate, final int fine)
     {
-        final double value = 1024.0 * (key - 1) / 12.0 + 1024.0 * Math.log (44100.0 / sampleRate) / Math.log (2) - fine * 1.024;
-        return Math.clamp (Math.round (value), 0, 0xFFFF);
+        final long keyPart = Math.round (1024.0 * (key - 1) / 12.0);
+        final long ratePart = (long) (1024.0 * Math.log (44100.0 / sampleRate) / Math.log (2));
+        return Math.clamp (keyPart + ratePart - Math.round (fine * 1.024), Short.MIN_VALUE, Short.MAX_VALUE);
     }
 
 
@@ -348,15 +361,14 @@ public class ASeriesSample
     public double getFineTuning ()
     {
         final int rate = this.getSampleRate ();
+        final double fineTuning = this.getFineTune () * ASeriesLaws.CENTS_PER_FINE_STEP / 100.0;
         if (rate <= 0)
-            return this.getFineTune () * 1.2 / 100.0;
+            return fineTuning;
         final int expected = calculatePitchWord (this.getOriginalKey (), rate, 0);
         final double tuning = (expected - this.getPitchWord (false)) * 12.0 / 1024.0;
         // Files which do not carry a matching pitch word (e.g. written by other tools) fall back
         // to the fine tuning
-        if (Math.abs (tuning) > 1.0)
-            return this.getFineTune () * 1.2 / 100.0;
-        return tuning;
+        return Math.abs (tuning) > 1.0 ? fineTuning : tuning;
     }
 
 
@@ -370,16 +382,16 @@ public class ASeriesSample
      */
     public void setPitch (final int key, final int sampleRate, final int coarse, final int fine)
     {
-        this.data[this.block + P_KEY] = (byte) key;
-        this.data[this.block + P_KEY + 1] = (byte) key;
-        ASeriesFile.writeUnsigned16 (this.data, this.block + P_RATE, sampleRate);
-        ASeriesFile.writeUnsigned16 (this.data, this.block + P_RATE + 2, sampleRate);
-        this.data[this.block + P_COARSE] = (byte) coarse;
-        this.data[this.block + P_FINE] = (byte) fine;
-        this.data[this.block + P_FINE + 1] = (byte) fine;
+        this.set (P_KEY, key);
+        this.set (P_KEY + 1, key);
+        ASeriesFile.writeUnsigned16 (this.data, BLOCK + P_RATE, sampleRate);
+        ASeriesFile.writeUnsigned16 (this.data, BLOCK + P_RATE + 2, sampleRate);
+        this.set (P_COARSE, coarse);
+        this.set (P_FINE, fine);
+        this.set (P_FINE + 1, fine);
         final int pitchWord = calculatePitchWord (key, sampleRate, fine);
-        ASeriesFile.writeUnsigned16 (this.data, this.block + P_PITCH, pitchWord);
-        ASeriesFile.writeUnsigned16 (this.data, this.block + P_PITCH + 2, pitchWord);
+        ASeriesFile.writeUnsigned16 (this.data, BLOCK + P_PITCH, pitchWord);
+        ASeriesFile.writeUnsigned16 (this.data, BLOCK + P_PITCH + 2, pitchWord);
     }
 
 
@@ -496,7 +508,7 @@ public class ASeriesSample
      */
     public int getStart ()
     {
-        return ASeriesFile.readInt32 (this.data, this.block + P_START);
+        return ASeriesFile.readInt32 (this.data, BLOCK + P_START);
     }
 
 
@@ -507,7 +519,7 @@ public class ASeriesSample
      */
     public int getEnd ()
     {
-        return ASeriesFile.readInt32 (this.data, this.block + P_END);
+        return ASeriesFile.readInt32 (this.data, BLOCK + P_END);
     }
 
 
@@ -518,7 +530,7 @@ public class ASeriesSample
      */
     public int getLoopStart ()
     {
-        return ASeriesFile.readInt32 (this.data, this.block + P_LOOP_START);
+        return ASeriesFile.readInt32 (this.data, BLOCK + P_LOOP_START);
     }
 
 
@@ -529,7 +541,7 @@ public class ASeriesSample
      */
     public int getLoopLength ()
     {
-        return ASeriesFile.readInt32 (this.data, this.block + P_LOOP_LENGTH);
+        return ASeriesFile.readInt32 (this.data, BLOCK + P_LOOP_LENGTH);
     }
 
 
@@ -547,13 +559,13 @@ public class ASeriesSample
         this.set (P_LOOP_MODE, loopMode);
         for (int i = 0; i < 2; i++)
         {
-            ASeriesFile.writeInt32 (this.data, this.block + P_START + 4 * i, start);
-            ASeriesFile.writeInt32 (this.data, this.block + P_END + 4 * i, end);
-            ASeriesFile.writeInt32 (this.data, this.block + P_LOOP_START + 4 * i, loopStart);
-            ASeriesFile.writeInt32 (this.data, this.block + P_LOOP_LENGTH + 4 * i, loopEnd - loopStart);
+            ASeriesFile.writeInt32 (this.data, BLOCK + P_START + 4 * i, start);
+            ASeriesFile.writeInt32 (this.data, BLOCK + P_END + 4 * i, end);
+            ASeriesFile.writeInt32 (this.data, BLOCK + P_LOOP_START + 4 * i, loopStart);
+            ASeriesFile.writeInt32 (this.data, BLOCK + P_LOOP_LENGTH + 4 * i, loopEnd - loopStart);
         }
-        ASeriesFile.writeInt32 (this.data, this.block + P_END_2, end);
-        ASeriesFile.writeInt32 (this.data, this.block + P_LOOP_END, loopEnd);
+        ASeriesFile.writeInt32 (this.data, BLOCK + P_END_2, end);
+        ASeriesFile.writeInt32 (this.data, BLOCK + P_LOOP_END, loopEnd);
     }
 
 
@@ -580,9 +592,31 @@ public class ASeriesSample
 
 
     /**
+     * Get the gain of the filter, which also works with FILTER_BYPASS.
+     *
+     * @return The gain -31..31
+     */
+    public int getFilterGain ()
+    {
+        return this.getSigned (P_FILTER_GAIN);
+    }
+
+
+    /**
+     * Set the gain of the filter, which also works with FILTER_BYPASS.
+     *
+     * @param gain The gain -31..31
+     */
+    public void setFilterGain (final int gain)
+    {
+        this.set (P_FILTER_GAIN, gain);
+    }
+
+
+    /**
      * Get the panning.
      *
-     * @return The panning -64..63
+     * @return The panning -63..63 or PAN_RANDOM
      */
     public int getPan ()
     {
@@ -593,7 +627,7 @@ public class ASeriesSample
     /**
      * Set the panning.
      *
-     * @param pan The panning -64..63
+     * @param pan The panning -63..63 or PAN_RANDOM
      */
     public void setPan (final int pan)
     {
@@ -704,8 +738,8 @@ public class ASeriesSample
     /**
      * Get the filter type.
      *
-     * @return The filter type: 0 = bypass, 1, 2 and 7 = low pass, 3 and 4 = high pass, 5 = band
-     *         pass, 6 = band elimination, 8 and above are peak and dip filters
+     * @return The filter type, one of the FILTER_* constants; 8 and above are peak and dip filters
+     *         and combinations of 2 filters
      */
     public int getFilterType ()
     {
@@ -727,7 +761,7 @@ public class ASeriesSample
     /**
      * Get the filter resonance.
      *
-     * @return The resonance 0..31
+     * @return The resonance 0..31, the width of a band pass or band rejection
      */
     public int getResonance ()
     {
@@ -738,9 +772,9 @@ public class ASeriesSample
     /**
      * Set the filter.
      *
-     * @param type The filter type
+     * @param type The filter type, one of the FILTER_* constants
      * @param cutoff The cutoff 0..127
-     * @param resonance The resonance 0..31
+     * @param resonance The resonance 0..31, the width of a band pass or band rejection
      */
     public void setFilter (final int type, final int cutoff, final int resonance)
     {
@@ -872,18 +906,6 @@ public class ASeriesSample
 
 
     /**
-     * Get the destination of output 1.
-     *
-     * @return 0 = off, 1 = stereo output, 2-4 = effect 1-3, 5-9 = assignable and digital outputs,
-     *         10-12 = effect 4-6
-     */
-    public int getOutput ()
-    {
-        return this.get (P_OUTPUT_1);
-    }
-
-
-    /**
      * Set the destination of output 1.
      *
      * @param output 0 = off, 1 = stereo output, 2-4 = effect 1-3, 5-9 = assignable and digital
@@ -897,18 +919,18 @@ public class ASeriesSample
 
     private int get (final int offset)
     {
-        return this.data[this.block + offset] & 0xFF;
+        return this.data[BLOCK + offset] & 0xFF;
     }
 
 
     private int getSigned (final int offset)
     {
-        return this.data[this.block + offset];
+        return this.data[BLOCK + offset];
     }
 
 
     private void set (final int offset, final int value)
     {
-        this.data[this.block + offset] = (byte) value;
+        this.data[BLOCK + offset] = (byte) value;
     }
 }

@@ -14868,7 +14868,7 @@
       <text:p>original key</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
-      <text:p>sample key range + program key limits</text:p>
+      <text:p>sample key range + program key shift and limits</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce29" office:value-type="string" calcext:value-type="string">
       <text:p>TODO not converted yet</text:p>
@@ -14895,7 +14895,7 @@
       <text:p>reverse loop modes</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
-      <text:p>level (squared) + program level offset</text:p>
+      <text:p>level (squared) + filter gain + program offsets</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>pan + program pan offset</text:p>
@@ -14906,7 +14906,7 @@
       <text:p>loop mode One-shot</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
-      <text:p>alternate group</text:p>
+      <text:p>alternate group (sample, bank or program)</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14"/>
@@ -14927,11 +14927,11 @@
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce14"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
-      <text:p>AEG attack, decay, sustain level, release (measured rates)</text:p>
+      <text:p>AEG attack, decay, sustain level, release (measured rates) + program offsets</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
-      <text:p>velocity sensitivity</text:p>
+      <text:p>velocity sensitivity + program offset</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce29" office:value-type="string" calcext:value-type="string">
       <text:p>TODO not converted yet</text:p>
@@ -14959,16 +14959,16 @@
      <table:table-cell table:style-name="ce24"/>
      <table:table-cell table:style-name="ce14"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
-      <text:p>LowPass1/2, HiPass1/2, BandPass, BandElim</text:p>
+      <text:p>LowPass1/2/3, HiPass1/2, BandPass, BandElim</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce55" office:value-type="string" calcext:value-type="string">
-      <text:p>1 / 2 (estimated)</text:p>
+      <text:p>2 / 3 / 4</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
-      <text:p>cutoff (16 steps per octave)</text:p>
+      <text:p>cutoff (measured frequencies) + program offset</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce55" office:value-type="string" calcext:value-type="string">
-      <text:p>resonance</text:p>
+      <text:p>resonance + program offset</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>FEG rates / levels</text:p>
@@ -14994,7 +14994,7 @@
       <text:p>HDS disk image or volume folders</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
-      <text:p>Disk image / volumes of up to 128 programs</text:p>
+      <text:p>Disk images / volumes of up to 128 programs</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>16</text:p>
@@ -15054,7 +15054,7 @@
       <text:p>reverse loop modes</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
-      <text:p>level (squared)</text:p>
+      <text:p>level (squared) + filter gain</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>pan</text:p>
@@ -15118,13 +15118,13 @@
      <table:table-cell table:style-name="ce24"/>
      <table:table-cell table:style-name="ce14"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
-      <text:p>LowPass1/2, HiPass1/2, BandPass, BandElim</text:p>
+      <text:p>LowPass1/2/3, HiPass1/2, BandPass, BandElim</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce55" office:value-type="string" calcext:value-type="string">
-      <text:p>1 / 2 (estimated)</text:p>
+      <text:p>2 / 3 / 4</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
-      <text:p>cutoff (16 steps per octave)</text:p>
+      <text:p>cutoff (measured frequencies)</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce55" office:value-type="string" calcext:value-type="string">
       <text:p>resonance</text:p>

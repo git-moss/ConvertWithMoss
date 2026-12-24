@@ -32,9 +32,9 @@ public class ASeriesWave
     private static final int OFFSET_LOOP_START  = 0x98;
     private static final int OFFSET_LOOP_LENGTH = 0x9C;
 
-    private String           name;
-    private int              sampleRate;
-    private byte []          audio;
+    private final String     name;
+    private final int        sampleRate;
+    private final byte []    audio;
 
 
     /**
@@ -67,9 +67,11 @@ public class ASeriesWave
         final int headerSize = ASeriesFile.readInt32 (data, 0x10);
         final int start = headerSize > 0 && headerSize <= data.length ? headerSize : HEADER_SIZE;
         int size = ASeriesFile.readInt32 (data, OFFSET_DATA_SIZE);
-        if (size <= 0 || start + size > data.length)
+        if (size <= 0 || size > data.length - start)
             size = data.length - start;
         size &= ~1;
+        if (size == 0)
+            throw new IOException ("The wave does not contain any audio.");
         final byte [] audio = new byte [size];
         System.arraycopy (data, start, audio, 0, size);
         return new ASeriesWave (ASeriesFile.readName (data, ASeriesFile.OFFSET_NAME, ASeriesFile.NAME_LENGTH), ASeriesFile.readUnsigned16 (data, OFFSET_RATE), audio);
@@ -118,28 +120,6 @@ public class ASeriesWave
 
 
     /**
-     * Get the name.
-     *
-     * @return The name
-     */
-    public String getName ()
-    {
-        return this.name;
-    }
-
-
-    /**
-     * Set the name.
-     *
-     * @param name The name
-     */
-    public void setName (final String name)
-    {
-        this.name = name;
-    }
-
-
-    /**
      * Get the sample rate.
      *
      * @return The sample rate
@@ -158,16 +138,5 @@ public class ASeriesWave
     public byte [] getAudio ()
     {
         return this.audio;
-    }
-
-
-    /**
-     * Get the number of sample frames.
-     *
-     * @return The number of frames
-     */
-    public int getNumberOfFrames ()
-    {
-        return this.audio.length / 2;
     }
 }

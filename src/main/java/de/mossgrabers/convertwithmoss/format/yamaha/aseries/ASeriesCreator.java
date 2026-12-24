@@ -6,15 +6,15 @@ package de.mossgrabers.convertwithmoss.format.yamaha.aseries;
 
 import java.io.File;
 import java.io.IOException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
-import java.util.IdentityHashMap;
+import java.util.HexFormat;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
+import java.util.function.DoubleToIntFunction;
 
 import de.mossgrabers.convertwithmoss.core.IMultisampleSource;
 import de.mossgrabers.convertwithmoss.core.INotifier;
@@ -30,6 +30,7 @@ import de.mossgrabers.convertwithmoss.core.model.ISampleData;
 import de.mossgrabers.convertwithmoss.core.model.ISampleLoop;
 import de.mossgrabers.convertwithmoss.core.model.ISampleZone;
 import de.mossgrabers.convertwithmoss.core.model.enumeration.LfoWaveform;
+import de.mossgrabers.convertwithmoss.core.model.enumeration.LoopType;
 import de.mossgrabers.convertwithmoss.file.AudioFileUtils;
 import de.mossgrabers.convertwithmoss.file.wav.WaveFile;
 
@@ -40,7 +41,7 @@ import de.mossgrabers.convertwithmoss.file.wav.WaveFile;
  * for each zone, a library becomes one volume with a program for each multi-sample (up to 128 per
  * volume). The volumes are written into a hard disk image (*.hds), which the A4000/A5000 mounts as a
  * SCSI disk, or as folders (PROG, SBNK, SMPL, ...) which a disk emulator or an emulator of the
- * sampler turns into a disk.
+ * sampler turns into a disk. A library which does not fit on one disk is written to several images.
  *
  * @author Jürgen Moßgraber
  */
@@ -52,8 +53,6 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
         16
     }, MAX_SAMPLE_RATE, false);
     private static final String                 IMAGE_ENDING       = "hds";
-    private static final int                    WAVE_BASE_LENGTH   = 14;
-    private static final int                    LOOP_GUARD         = 8;
 
 
     /**
@@ -92,37 +91,62 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
 
 
     /**
-     * Write the multi-samples into volumes of up to 128 programs.
+     * Write the multi-samples into volumes of up to 128 programs. If they do not fit on one disk
+     * several disk images are written.
      *
      * @param destinationFolder The destination folder
-     * @param name The name of the volume(s) and of the disk image
+     * @param name The name of the volume(s) and of the disk image(s)
      * @param multisampleSources The multi-samples
      * @throws IOException Could not write
      */
     private void write (final File destinationFolder, final String name, final List<IMultisampleSource> multisampleSources) throws IOException
     {
-        final List<ASeriesVolume> volumes = new ArrayList<> ();
-        final int numVolumes = (multisampleSources.size () + ASeriesProgram.MAX_PROGRAMS - 1) / ASeriesProgram.MAX_PROGRAMS;
-        for (int v = 0; v < numVolumes; v++)
+        final ASeriesLibrary library = new ASeriesLibrary (name, !this.settingsConfiguration.isWriteFolder ());
+        int numDisks = 0;
+        for (final IMultisampleSource multisampleSource: multisampleSources)
         {
-            final String volumeName = numVolumes == 1 ? name : createVolumeName (name, v + 1);
-            final ASeriesVolume volume = new ASeriesVolume (ASeriesFile.toDeviceName (volumeName, ASeriesFile.NAME_LENGTH), "");
-            final Set<String> usedSampleNames = new HashSet<> ();
-            final Set<String> usedWaveNames = new HashSet<> ();
-            final Map<ISampleData, Map<Long, String []>> writtenWaves = new IdentityHashMap<> ();
-            final int first = v * ASeriesProgram.MAX_PROGRAMS;
-            final int last = Math.min (first + ASeriesProgram.MAX_PROGRAMS, multisampleSources.size ());
-            for (int i = first; i < last; i++)
+            final String programName = multisampleSource.getName ();
+            this.notifier.log ("IDS_ASERIES_WRITING_PROGRAM", programName);
+            final List<ASeriesLibrary.Zone> zones = this.convertZones (multisampleSource);
+            if (this.isCancelled ())
+                return;
+            if (zones.isEmpty ())
             {
-                if (this.isCancelled ())
-                    return;
-                final IMultisampleSource multisampleSource = multisampleSources.get (i);
-                this.notifier.log ("IDS_ASERIES_WRITING_PROGRAM", multisampleSource.getName ());
-                this.addProgram (volume, i - first + 1, multisampleSource, usedSampleNames, usedWaveNames, writtenWaves);
+                this.notifier.logError ("IDS_ASERIES_EMPTY_PROGRAM", programName);
+                continue;
             }
-            volumes.add (volume);
+
+            while (!library.addProgram (programName, zones))
+            {
+                final List<ASeriesVolume> volumes = library.removeVolumes ();
+                if (volumes.isEmpty ())
+                {
+                    this.notifier.logError ("IDS_ASERIES_PROGRAM_TOO_LARGE", programName);
+                    break;
+                }
+                this.notifier.log ("IDS_ASERIES_DISK_FULL", programName);
+                numDisks++;
+                this.writeVolumes (destinationFolder, name, numDisks, volumes);
+            }
         }
 
+        final List<ASeriesVolume> volumes = library.removeVolumes ();
+        if (!volumes.isEmpty ())
+            this.writeVolumes (destinationFolder, name, numDisks + 1, volumes);
+    }
+
+
+    /**
+     * Write volumes to a disk image or as folders.
+     *
+     * @param destinationFolder The destination folder
+     * @param name The name of the library or multi-sample
+     * @param number The number of the disk, starting at 1
+     * @param volumes The volumes
+     * @throws IOException Could not write
+     */
+    private void writeVolumes (final File destinationFolder, final String name, final int number, final List<ASeriesVolume> volumes) throws IOException
+    {
         if (this.settingsConfiguration.isWriteFolder ())
         {
             final File folder = this.createUniqueFilename (destinationFolder, name, "");
@@ -134,47 +158,37 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
         }
         else
         {
-            final File imageFile = this.createUniqueFilename (destinationFolder, name, IMAGE_ENDING);
+            final File imageFile = this.createUniqueFilename (destinationFolder, number == 1 ? name : name + " " + number, IMAGE_ENDING);
             this.notifier.log ("IDS_NOTIFY_STORING", imageFile.getAbsolutePath ());
-            ASeriesDiskImage.writeVolumes (imageFile, ASeriesFile.toDeviceName (name, ASeriesFile.NAME_LENGTH), volumes);
+            ASeriesDiskImage.writeVolumes (imageFile, ASeriesLibrary.createNumberedName (name, number), volumes);
         }
         this.notifier.log ("IDS_NOTIFY_PROGRESS_DONE");
     }
 
 
-    private static String createVolumeName (final String name, final int number)
-    {
-        final String suffix = " " + number;
-        final String shortName = ASeriesFile.toDeviceName (name, ASeriesFile.NAME_LENGTH - suffix.length ());
-        return shortName + suffix;
-    }
-
-
     /**
-     * Add a program with the samples and waves of a multi-sample to a volume.
+     * Convert the zones of a multi-sample.
      *
-     * @param volume The volume
-     * @param number The number of the program
      * @param multisampleSource The multi-sample
-     * @param usedSampleNames The names of the samples which are already used in the volume
-     * @param usedWaveNames The names of the waves which are already used in the volume
-     * @param writtenWaves The names of the waves which were already written to the volume by their
-     *            audio and loop
+     * @return The samples, empty if there is no zone which can be converted
      * @throws IOException Could not convert the audio
      */
-    private void addProgram (final ASeriesVolume volume, final int number, final IMultisampleSource multisampleSource, final Set<String> usedSampleNames, final Set<String> usedWaveNames, final Map<ISampleData, Map<Long, String []>> writtenWaves) throws IOException
+    private List<ASeriesLibrary.Zone> convertZones (final IMultisampleSource multisampleSource) throws IOException
     {
         // Samples above the maximum sample rate are reduced, the positions of their zones need to
         // follow
         this.recalculateSamplePositions (multisampleSource, 1, MAX_SAMPLE_RATE);
 
-        final ASeriesProgram program = new ASeriesProgram (ASeriesFile.toDeviceName (multisampleSource.getName (), ASeriesProgram.PROGRAM_NAME_LENGTH));
-
-        for (final IGroup group: multisampleSource.getNonEmptyGroups (true))
+        final List<IGroup> groups = multisampleSource.getNonEmptyGroups (true);
+        final double gainOffset = calculateGainOffset (groups);
+        final List<ASeriesLibrary.Zone> result = new ArrayList<> ();
+        final Map<ASeriesLibrary.AudioKey, byte []> audio = new HashMap<> ();
+        int otherLoopTypes = 0;
+        for (final IGroup group: groups)
             for (final ISampleZone zone: group.getSampleZones ())
             {
                 if (this.isCancelled ())
-                    return;
+                    return result;
                 final Optional<ISampleData> sampleData = zone.getSampleData ();
                 if (sampleData.isEmpty ())
                 {
@@ -196,44 +210,51 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
                 if (numFrames == 0)
                     continue;
 
-                final ASeriesSample sample = createSample (zone, numFrames, sampleRate);
+                final ASeriesSample sample = createSample (zone, numFrames, sampleRate, gainOffset);
                 sample.setOutput (this.settingsConfiguration.isSendToEffect () ? ASeriesSample.OUTPUT_EFFECT_1 : ASeriesSample.OUTPUT_STEREO);
-                final String sampleName = createUniqueName (zone.getName (), ASeriesFile.NAME_LENGTH, usedSampleNames);
-                sample.setName (sampleName);
 
-                // Zones of all programs of the volume which play the same audio share the waves. The
-                // loop must be identical as well since its continuation is stored in the wave
                 final boolean isLooped = sample.getLoopMode () == ASeriesSample.LOOP_MODE_LOOP || sample.getLoopMode () == ASeriesSample.LOOP_MODE_LOOP_THEN_END;
+                if (isLooped && zone.getLoops ().get (0).getType () != LoopType.FORWARDS)
+                    otherLoopTypes++;
                 final int loopStart = isLooped ? sample.getLoopStart () : -1;
                 final int loopEnd = isLooped ? loopStart + sample.getLoopLength () : -1;
-                final Map<Long, String []> wavesByLoop = writtenWaves.computeIfAbsent (sampleData.get (), _ -> new HashMap<> ());
-                final Long loopKey = Long.valueOf ((long) loopStart << 32 | loopEnd & 0xFFFFFFFFL);
-                String [] waveNames = wavesByLoop.get (loopKey);
-                if (waveNames == null)
-                {
-                    final String base = createUniqueName (zone.getName (), WAVE_BASE_LENGTH, usedWaveNames);
-                    waveNames = new String [numChannels];
-                    for (int channel = 0; channel < numChannels; channel++)
-                    {
-                        waveNames[channel] = padRight (base, WAVE_BASE_LENGTH) + (channel == 0 ? "-L" : "-R");
-                        final byte [] audio = extractChannel (pcm, numChannels, channel, numFrames, loopStart, loopEnd);
-                        final ASeriesWave wave = new ASeriesWave (waveNames[channel], sampleRate, audio);
-                        volume.addFile (ASeriesFile.KIND_WAVE, waveNames[channel], wave.write (sample, channel == 1));
-                    }
-                    wavesByLoop.put (loopKey, waveNames);
-                }
-                sample.setWaveNames (waveNames[0], waveNames.length > 1 ? waveNames[1] : null);
-                sample.setUsed ();
-                volume.addFile (ASeriesFile.KIND_SAMPLE, sampleName, sample.getData ());
-                program.getEntries ().add (new ASeriesProgram.Entry (sampleName));
+                final ASeriesLibrary.AudioKey audioKey = new ASeriesLibrary.AudioKey (createFingerprint (pcm), numChannels, sampleRate, loopStart, loopEnd);
+                result.add (new ASeriesLibrary.Zone (zone.getName (), sample, audioKey, audio.computeIfAbsent (audioKey, _ -> pcm)));
             }
 
-        if (program.getEntries ().isEmpty ())
+        if (otherLoopTypes > 0)
+            this.notifier.log ("IDS_ASERIES_LOOP_TYPE", Integer.toString (otherLoopTypes));
+        return result;
+    }
+
+
+    private static String createFingerprint (final byte [] data) throws IOException
+    {
+        try
         {
-            this.notifier.logError ("IDS_ASERIES_EMPTY_PROGRAM", multisampleSource.getName ());
-            return;
+            return HexFormat.of ().formatHex (MessageDigest.getInstance ("SHA-256").digest (data));
         }
-        volume.addFile (ASeriesFile.KIND_PROGRAM, ASeriesProgram.getFileName (number), program.write (number));
+        catch (final NoSuchAlgorithmException ex)
+        {
+            throw new IOException (ex);
+        }
+    }
+
+
+    /**
+     * The device can raise the level of a sample by up to 12dB. If a zone needs more, all zones of
+     * the program are lowered to keep their balance.
+     *
+     * @param groups The groups of the program
+     * @return The gain in dB to add to all zones, not larger than 0
+     */
+    private static double calculateGainOffset (final List<IGroup> groups)
+    {
+        double offset = 0;
+        for (final IGroup group: groups)
+            for (final ISampleZone zone: group.getSampleZones ())
+                offset = Math.min (offset, ASeriesLaws.filterGainToDb (ASeriesLaws.MAX_FILTER_GAIN) - zone.getGain ());
+        return offset;
     }
 
 
@@ -243,9 +264,10 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
      * @param zone The zone
      * @param numFrames The number of frames of the audio
      * @param sampleRate The sample rate of the audio
+     * @param gainOffset The gain in dB to add to the zone
      * @return The sample
      */
-    private static ASeriesSample createSample (final ISampleZone zone, final int numFrames, final int sampleRate)
+    private static ASeriesSample createSample (final ISampleZone zone, final int numFrames, final int sampleRate, final double gainOffset)
     {
         final ASeriesSample sample = new ASeriesSample ();
 
@@ -259,7 +281,7 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
         final int rootKey = Math.clamp (zone.getKeyRoot () < 0 ? keyLow : zone.getKeyRoot (), 0, 127);
         final double tuning = zone.getTuning ();
         int coarse = (int) Math.round (tuning);
-        int fine = (int) Math.round ((tuning - coarse) * 100.0 / 1.2);
+        int fine = (int) Math.round ((tuning - coarse) * 100.0 / ASeriesLaws.CENTS_PER_FINE_STEP);
         fine = Math.clamp (fine, -63, 63);
         coarse = Math.clamp (coarse, -64, 63);
         sample.setPitch (rootKey, sampleRate, coarse, fine);
@@ -268,36 +290,35 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
 
         // Play range and loop; the device does not play the last 4 frames of a wave, the wave is
         // therefore extended by 4 frames
-        final int start = Math.clamp (zone.getStart (), 0, numFrames - 1);
+        int start = Math.clamp (zone.getStart (), 0, numFrames - 1);
         int end = zone.getStop () > start ? Math.min (zone.getStop (), numFrames) : numFrames;
-        int loopMode = ASeriesSample.LOOP_MODE_NONE;
-        int loopStart = 0;
+        int loopStart = start;
         int loopEnd = end;
+        final int loopMode;
         final List<ISampleLoop> loops = zone.getLoops ();
         if (zone.isReversed ())
             loopMode = zone.isOneShot () ? ASeriesSample.LOOP_MODE_REVERSE_ONE_SHOT : ASeriesSample.LOOP_MODE_REVERSE;
         else if (!loops.isEmpty ())
         {
             final ISampleLoop loop = loops.get (0);
-            loopStart = Math.clamp (loop.getStart (), 0, numFrames - 1);
-            loopEnd = (int) Math.clamp (loop.getEnd () + 1L, loopStart + 1L, numFrames);
             loopMode = loop.isLoopUntilRelease () ? ASeriesSample.LOOP_MODE_LOOP_THEN_END : ASeriesSample.LOOP_MODE_LOOP;
-            // A forward loop plays to its end and loops
-            if (loopMode == ASeriesSample.LOOP_MODE_LOOP)
-                end = Math.max (end, loopEnd);
+            loopStart = Math.clamp (loop.getStart (), 0, numFrames - 1);
+            loopEnd = loop.getEnd () > loopStart ? (int) Math.min (loop.getEnd () + 1L, numFrames) : numFrames;
+            // The device repeats the whole play range if the loop is not a part of it
+            start = Math.min (start, loopStart);
+            end = Math.max (end, loopEnd);
         }
-        else if (zone.isOneShot ())
-            loopMode = ASeriesSample.LOOP_MODE_ONE_SHOT;
-        if (loopMode != ASeriesSample.LOOP_MODE_LOOP && loopMode != ASeriesSample.LOOP_MODE_LOOP_THEN_END)
-        {
-            loopStart = start;
-            loopEnd = end;
-        }
-        sample.setPositions (loopMode, start, end, loopStart, Math.min (loopEnd, end));
+        else
+            loopMode = zone.isOneShot () ? ASeriesSample.LOOP_MODE_ONE_SHOT : ASeriesSample.LOOP_MODE_NONE;
+        sample.setPositions (loopMode, start, end, loopStart, loopEnd);
 
-        // Amplitude
-        sample.setLevel (ASeriesLaws.dbToLevel (zone.getGain ()));
-        sample.setPan ((int) Math.clamp (Math.round (zone.getPanning () * 63.0), -64, 63));
+        // Amplitude: the level only lowers the amplitude, the filter gain (which works without a
+        // filter as well) raises it
+        final double gain = zone.getGain () + gainOffset;
+        final int filterGain = ASeriesLaws.dbToFilterGain (gain);
+        sample.setFilterGain (filterGain);
+        sample.setLevel (ASeriesLaws.dbToLevel (gain - ASeriesLaws.filterGainToDb (filterGain)));
+        sample.setPan ((int) Math.clamp (Math.round (zone.getPanning () * 63.0), -63, 63));
         sample.setVelocitySensitivity ((int) Math.clamp (Math.round (zone.getAmplitudeVelocityModulator ().getDepth () * 127.0), -127, 127));
         sample.setAlternateGroup (Math.clamp (zone.getExclusiveGroup (), 0, 16));
 
@@ -313,12 +334,33 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
             sample.setAmplitudeEnvelope (attackRate, decayRate, ASeriesLaws.amplitudeToLevel (sustain), releaseRate);
         }
 
-        final Optional<IFilter> optFilter = zone.getFilter ();
-        if (optFilter.isPresent ())
-            writeFilter (sample, optFilter.get ());
+        // The range of the cutoff does not reach the ends of the audible range
+        final Optional<IFilter> filter = zone.getFilter ().filter (f -> !isOpen (f));
+        if (filter.isPresent ())
+            writeFilter (sample, filter.get ());
         writePitchEnvelope (sample, zone.getPitchEnvelopeModulator ());
-        writeLfo (sample, zone, optFilter.orElse (null));
+        writeLfo (sample, zone, filter.orElse (null));
         return sample;
+    }
+
+
+    /**
+     * Test if a filter is always open, also if its cutoff is modulated: a low pass or band rejection
+     * above or a high pass below the range of the cutoff of the device.
+     *
+     * @param filter The filter
+     * @return True if the filter is open
+     */
+    private static boolean isOpen (final IFilter filter)
+    {
+        final double envelopeCents = filter.getCutoffEnvelopeModulator ().getDepth () * IEnvelope.MAX_ENVELOPE_DEPTH;
+        final double lfoCents = Math.abs (filter.getCutoffLfoModulator ().getDepth () * IEnvelope.MAX_ENVELOPE_DEPTH);
+        return switch (filter.getType ())
+        {
+            case LOW_PASS, BAND_REJECTION -> filter.getCutoff () * ASeriesLaws.centsToFactor (Math.min (0, envelopeCents) - lfoCents) >= ASeriesLaws.OPEN_LOW_PASS;
+            case HIGH_PASS -> filter.getCutoff () * ASeriesLaws.centsToFactor (Math.max (0, envelopeCents) + lfoCents) <= ASeriesLaws.OPEN_HIGH_PASS;
+            case BAND_PASS -> false;
+        };
     }
 
 
@@ -330,21 +372,22 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
      */
     private static void writeFilter (final ASeriesSample sample, final IFilter filter)
     {
+        final int poles = filter.getPoles ();
         final int type = switch (filter.getType ())
         {
-            case LOW_PASS -> filter.getPoles () <= 1 ? 1 : 2;
-            case HIGH_PASS -> filter.getPoles () <= 1 ? 3 : 4;
-            case BAND_PASS -> 5;
-            case BAND_REJECTION -> 6;
+            case LOW_PASS -> poles <= 2 ? ASeriesSample.FILTER_LOW_PASS_12 : poles == 3 ? ASeriesSample.FILTER_LOW_PASS_18 : ASeriesSample.FILTER_LOW_PASS_24;
+            case HIGH_PASS -> poles <= 2 ? ASeriesSample.FILTER_HIGH_PASS_12 : ASeriesSample.FILTER_HIGH_PASS_24;
+            case BAND_PASS -> ASeriesSample.FILTER_BAND_PASS;
+            case BAND_REJECTION -> ASeriesSample.FILTER_BAND_REJECTION;
         };
-        final int cutoff = ASeriesLaws.frequencyToCutoff (filter.getCutoff (), type);
-        final int resonance = (int) Math.clamp (Math.round (filter.getResonance () * 31.0), 0, 31);
-        sample.setFilter (type, cutoff, resonance);
+        final double frequency = filter.getCutoff ();
+        final int cutoff = Math.clamp (ASeriesLaws.frequencyToCutoff (type, frequency), 0, 127);
+        sample.setFilter (type, cutoff, ASeriesLaws.resonanceToSetting (type, filter.getResonance ()));
 
         // The levels of the filter envelope are steps of the cutoff
         final IEnvelopeModulator modulator = filter.getCutoffEnvelopeModulator ();
-        final double levels = modulator.getDepth () * IEnvelope.MAX_ENVELOPE_DEPTH / ASeriesLaws.CENTS_PER_CUTOFF_STEP;
-        final int [] values = createEnvelope (modulator.getSource (), levels, ASeriesLaws.FILTER_ENVELOPE_TIME);
+        final double cents = modulator.getDepth () * IEnvelope.MAX_ENVELOPE_DEPTH;
+        final int [] values = createEnvelope (modulator.getSource (), level -> ASeriesLaws.frequencyToCutoff (type, frequency * ASeriesLaws.centsToFactor (level * cents)) - cutoff, ASeriesLaws.FILTER_ENVELOPE_TIME);
         if (values != null)
             sample.setFilterEnvelope (values);
     }
@@ -366,7 +409,7 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
         final double levels = Math.clamp (cents / (range * 100.0), -1, 1) * 127.0;
         // The pitch moves with a constant speed: the time of a move over 127 levels is that of a
         // range of 12 semi-tones scaled to the range
-        final int [] values = createEnvelope (modulator.getSource (), levels, ASeriesLaws.PITCH_ENVELOPE_TIME * range / 12.0);
+        final int [] values = createEnvelope (modulator.getSource (), level -> (int) Math.round (level * levels), ASeriesLaws.PITCH_ENVELOPE_TIME * range / 12.0);
         if (values == null)
             return;
         sample.setPitchEnvelopeRange (range);
@@ -378,19 +421,21 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
      * Create the rates and levels of a pitch or filter envelope.
      *
      * @param envelope The envelope
-     * @param levels The number of levels (with sign) which the envelope level 1 reaches
+     * @param toDeviceLevel Converts a level (0..1) of the envelope to the level of the device
      * @param timeAt0 The time of a move over 127 levels at rate 0
      * @return The attack, decay and release rate, the initial, attack, sustain and release level;
      *         null if the envelope has no effect
      */
-    private static int [] createEnvelope (final IEnvelope envelope, final double levels, final double timeAt0)
+    private static int [] createEnvelope (final IEnvelope envelope, final DoubleToIntFunction toDeviceLevel, final double timeAt0)
     {
-        if (!envelope.isSet () || Math.abs (levels) < 0.5)
+        if (!envelope.isSet ())
             return null;
-        final int initial = toLevel (envelope.getStartLevel () < 0 ? 0 : envelope.getStartLevel (), levels);
-        final int attack = toLevel (envelope.getHoldLevel () < 0 ? 1 : envelope.getHoldLevel (), levels);
-        final int sustain = toLevel (envelope.getSustainLevel () < 0 ? 1 : envelope.getSustainLevel (), levels);
-        final int release = toLevel (envelope.getEndLevel () < 0 ? 0 : envelope.getEndLevel (), levels);
+        final int initial = toLevel (envelope.getStartLevel (), 0, toDeviceLevel);
+        final int attack = toLevel (envelope.getHoldLevel (), 1, toDeviceLevel);
+        final int sustain = toLevel (envelope.getSustainLevel (), 1, toDeviceLevel);
+        final int release = toLevel (envelope.getEndLevel (), 0, toDeviceLevel);
+        if (initial == 0 && attack == 0 && sustain == 0 && release == 0)
+            return null;
         final double attackTime = Math.max (0, envelope.getAttackTime ()) + Math.max (0, envelope.getDelayTime ());
         final double decayTime = Math.max (0, envelope.getHoldTime ()) + Math.max (0, envelope.getDecayTime ());
         final double releaseTime = Math.max (0, envelope.getReleaseTime ());
@@ -423,9 +468,9 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
     }
 
 
-    private static int toLevel (final double level, final double levels)
+    private static int toLevel (final double level, final double defaultLevel, final DoubleToIntFunction toDeviceLevel)
     {
-        return (int) Math.clamp (Math.round (Math.clamp (level, 0, 1) * levels), -127, 127);
+        return Math.clamp (toDeviceLevel.applyAsInt (level < 0 ? defaultLevel : Math.min (level, 1)), -127, 127);
     }
 
 
@@ -488,65 +533,5 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
             pitchDepth,
             amplitudeDepth
         });
-    }
-
-
-    /**
-     * Extract one channel as big-endian 16-bit values. The wave is extended by the 4 frames which
-     * the device does not play. Like the device does when it imports a looped WAV file, the 8
-     * frames which follow the end of a loop are set to the continuation of the loop from its start,
-     * which the sound engine reads when it interpolates at the end of the loop.
-     *
-     * @param pcm The interleaved little-endian 16-bit audio
-     * @param numChannels The number of channels
-     * @param channel The channel to extract
-     * @param numFrames The number of frames
-     * @param loopStart The start of the loop, -1 if there is no loop
-     * @param loopEnd The end of the loop (exclusive)
-     * @return The audio of the channel
-     */
-    private static byte [] extractChannel (final byte [] pcm, final int numChannels, final int channel, final int numFrames, final int loopStart, final int loopEnd)
-    {
-        final boolean hasLoop = loopStart >= 0 && loopEnd > loopStart;
-        final int totalFrames = Math.max (numFrames + ASeriesSample.END_GUARD, hasLoop ? loopEnd + LOOP_GUARD : 0);
-        final byte [] audio = new byte [totalFrames * 2];
-        for (int i = 0; i < totalFrames; i++)
-        {
-            int source = i;
-            if (hasLoop && i >= loopEnd && i < loopEnd + LOOP_GUARD)
-                source = loopStart + (i - loopEnd) % (loopEnd - loopStart);
-            if (source >= numFrames)
-                continue;
-            final int offset = (source * numChannels + channel) * 2;
-            audio[2 * i] = pcm[offset + 1];
-            audio[2 * i + 1] = pcm[offset];
-        }
-        return audio;
-    }
-
-
-    private static String createUniqueName (final String name, final int maxLength, final Set<String> usedNames)
-    {
-        String base = ASeriesFile.toDeviceName (name.isBlank () ? "Sample" : name, maxLength);
-        if (base.isBlank ())
-            base = "Sample";
-        String result = base;
-        int counter = 2;
-        while (usedNames.contains (result.toUpperCase (Locale.US)))
-        {
-            final String suffix = " " + counter++;
-            result = ASeriesFile.toDeviceName (base, maxLength - suffix.length ()) + suffix;
-        }
-        usedNames.add (result.toUpperCase (Locale.US));
-        return result;
-    }
-
-
-    private static String padRight (final String text, final int length)
-    {
-        final StringBuilder sb = new StringBuilder (text);
-        while (sb.length () < length)
-            sb.append (' ');
-        return sb.toString ();
     }
 }
