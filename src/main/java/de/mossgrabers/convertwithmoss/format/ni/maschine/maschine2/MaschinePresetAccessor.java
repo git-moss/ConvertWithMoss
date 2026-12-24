@@ -53,7 +53,8 @@ import de.mossgrabers.tools.ui.Functions;
 
 
 /**
- * Can read and write one Maschine sound to a Preset Chunk. Additionally, Maschine groups can be read.
+ * Can read and write one Maschine sound to a Preset Chunk. Additionally, Maschine groups can be
+ * read.
  *
  * @author Jürgen Moßgraber
  */
@@ -69,20 +70,20 @@ public class MaschinePresetAccessor
     private static final int                      PRE_X0D_FIRST_ZONE_PLUGIN_NAME = 126;
     private static final int                      PRE_X0D_ZONE_SIZE              = 59;
 
-    private static final int                      PRE_X0D_ZONE_SAMPLE_START      = 3;                               // 114
-    private static final int                      PRE_X0D_ZONE_SAMPLE_END        = 5;                               // 116
-    private static final int                      PRE_X0D_ZONE_LOOP_ENABLED      = 13;                              // 124
-    private static final int                      PRE_X0D_ZONE_LOOP_START        = 8;                               // 119
-    private static final int                      PRE_X0D_ZONE_LOOP_END          = 10;                              // 121
-    private static final int                      PRE_X0D_ZONE_LOOP_CROSSFADE    = 16;                              // 127
-    private static final int                      PRE_X0D_ZONE_ROOT_KEY          = 25;                              // 136
-    private static final int                      PRE_X0D_ZONE_LOW_KEY           = 28;                              // 139
-    private static final int                      PRE_X0D_ZONE_HIGH_KEY          = 30;                              // 141
-    private static final int                      PRE_X0D_ZONE_VELOCITY_LOW      = 33;                              // 144
-    private static final int                      PRE_X0D_ZONE_VELOCITY_HIGH     = 35;                              // 146
-    private static final int                      PRE_X0D_ZONE_GAIN              = 38;                              // 149
-    private static final int                      PRE_X0D_ZONE_PANNING           = 41;                              // 152
-    private static final int                      PRE_X0D_ZONE_TUNE              = 44;                              // 155
+    private static final int                      PRE_X0D_ZONE_SAMPLE_START      = 3;                                                                 // 114
+    private static final int                      PRE_X0D_ZONE_SAMPLE_END        = 5;                                                                 // 116
+    private static final int                      PRE_X0D_ZONE_LOOP_ENABLED      = 13;                                                                // 124
+    private static final int                      PRE_X0D_ZONE_LOOP_START        = 8;                                                                 // 119
+    private static final int                      PRE_X0D_ZONE_LOOP_END          = 10;                                                                // 121
+    private static final int                      PRE_X0D_ZONE_LOOP_CROSSFADE    = 16;                                                                // 127
+    private static final int                      PRE_X0D_ZONE_ROOT_KEY          = 25;                                                                // 136
+    private static final int                      PRE_X0D_ZONE_LOW_KEY           = 28;                                                                // 139
+    private static final int                      PRE_X0D_ZONE_HIGH_KEY          = 30;                                                                // 141
+    private static final int                      PRE_X0D_ZONE_VELOCITY_LOW      = 33;                                                                // 144
+    private static final int                      PRE_X0D_ZONE_VELOCITY_HIGH     = 35;                                                                // 146
+    private static final int                      PRE_X0D_ZONE_GAIN              = 38;                                                                // 149
+    private static final int                      PRE_X0D_ZONE_PANNING           = 41;                                                                // 152
+    private static final int                      PRE_X0D_ZONE_TUNE              = 44;                                                                // 155
 
     @SuppressWarnings("unused")
     private static final int                      X0D_START_OF_SOUND             = 642;
@@ -93,22 +94,22 @@ public class MaschinePresetAccessor
     private static final int                      X0D_FIRST_ZONE_PLUGIN_NAME     = 682;
     private static final int                      X0D_ZONE_SIZE                  = 80;
 
-    private static final int                      X0D_ZONE_SAMPLE_START          = 4;                               // 671
-    private static final int                      X0D_ZONE_SAMPLE_END            = 7;                               // 674
-    private static final int                      X0D_ZONE_LOOP_ENABLED          = 18;                              // 685
-    private static final int                      X0D_ZONE_LOOP_START            = 11;                              // 678
-    private static final int                      X0D_ZONE_LOOP_END              = 14;                              // 681
-    private static final int                      X0D_ZONE_LOOP_CROSSFADE        = 22;                              // 689
-    private static final int                      X0D_ZONE_ROOT_KEY              = 34;                              // 701
-    private static final int                      X0D_ZONE_LOW_KEY               = 38;                              // 705
-    private static final int                      X0D_ZONE_HIGH_KEY              = 41;                              // 708
-    private static final int                      X0D_ZONE_VELOCITY_LOW          = 45;                              // 712
-    private static final int                      X0D_ZONE_VELOCITY_HIGH         = 48;                              // 715
-    private static final int                      X0D_ZONE_GAIN                  = 52;                              // 719
-    private static final int                      X0D_ZONE_PANNING               = 56;                              // 723
-    private static final int                      X0D_ZONE_TUNE                  = 60;                              // 727
-    private static final int                      X0D_ZONE_SAMPLE_LENGTH         = 75;                              // 742
-    private static final int                      X0D_ZONE_LAST_ROW              = 79;                              // 746
+    private static final int                      X0D_ZONE_SAMPLE_START          = 4;                                                                 // 671
+    private static final int                      X0D_ZONE_SAMPLE_END            = 7;                                                                 // 674
+    private static final int                      X0D_ZONE_LOOP_ENABLED          = 18;                                                                // 685
+    private static final int                      X0D_ZONE_LOOP_START            = 11;                                                                // 678
+    private static final int                      X0D_ZONE_LOOP_END              = 14;                                                                // 681
+    private static final int                      X0D_ZONE_LOOP_CROSSFADE        = 22;                                                                // 689
+    private static final int                      X0D_ZONE_ROOT_KEY              = 34;                                                                // 701
+    private static final int                      X0D_ZONE_LOW_KEY               = 38;                                                                // 705
+    private static final int                      X0D_ZONE_HIGH_KEY              = 41;                                                                // 708
+    private static final int                      X0D_ZONE_VELOCITY_LOW          = 45;                                                                // 712
+    private static final int                      X0D_ZONE_VELOCITY_HIGH         = 48;                                                                // 715
+    private static final int                      X0D_ZONE_GAIN                  = 52;                                                                // 719
+    private static final int                      X0D_ZONE_PANNING               = 56;                                                                // 723
+    private static final int                      X0D_ZONE_TUNE                  = 60;                                                                // 727
+    private static final int                      X0D_ZONE_SAMPLE_LENGTH         = 75;                                                                // 742
+    private static final int                      X0D_ZONE_LAST_ROW              = 79;                                                                // 746
 
     private static final int                      X0D_GLOBAL_PITCHBEND           = 13;
     private static final int                      X0D_GLOBAL_TUNING              = 31;
@@ -420,7 +421,8 @@ public class MaschinePresetAccessor
 
         assignSampleFile (sourceFile, group, filePaths, this.notifier);
 
-        // Wrap the group to only apply the global parameters of the Sampler to the zones of this pad
+        // Wrap the group to only apply the global parameters of the Sampler to the zones of this
+        // pad
         final IMultisampleSource padSource = new DefaultMultisampleSource (sourceFile, parts, pad.name);
         padSource.setGroups (Collections.singletonList (group));
         final int libraryRow = firstZoneRow + numberOfZones * X0D_ZONE_SIZE;

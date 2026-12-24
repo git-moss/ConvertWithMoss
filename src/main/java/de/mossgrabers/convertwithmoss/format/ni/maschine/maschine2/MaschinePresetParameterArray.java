@@ -494,8 +494,8 @@ public class MaschinePresetParameterArray
 
 
     /**
-     * The row of a library sample contains the bytes 01 02 01 followed by the length and the text of
-     * the path. If the length matches the high byte of the next index, 02 01 and the length look
+     * The row of a library sample contains the bytes 01 02 01 followed by the length and the text
+     * of the path. If the length matches the high byte of the next index, 02 01 and the length look
      * like that index. Therefore, check if they are followed by a text of exactly that length.
      *
      * @param inputStream The input stream which is positioned behind the potential index, the
@@ -518,7 +518,8 @@ public class MaschinePresetParameterArray
             if ((character & 0xFF) < 0x20)
                 isText = false;
 
-        // Restore the position, either to the start of the 3 bytes (done by the caller) or behind it
+        // Restore the position, either to the start of the 3 bytes (done by the caller) or behind
+        // it
         if (!isText)
         {
             inputStream.reset ();
