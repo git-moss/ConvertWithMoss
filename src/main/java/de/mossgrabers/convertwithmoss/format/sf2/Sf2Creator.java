@@ -314,13 +314,15 @@ public class Sf2Creator extends AbstractCreator<Sf2CreatorUI>
                 if (is24Bit && !shouldDownsample)
                     contains24Bit = true;
 
+                // The start position of the next sample needs to be calculated from the length of the
+                // converted data since its padding depends on the number of samples
                 final List<byte []> sampleDataList = convertData (data, numSamples, is24Bit, isStereo, shouldDownsample);
                 if (isStereo)
                 {
                     final Sf2SampleDescriptor leftDesc = createSf2SampleDescriptor (Sf2SampleDescriptor.LEFT, globalcounters.sampleIndex, globalcounters.sampleStartPosition, sampleZone, formatChunk, numSamples, sampleDataList.get (0), sampleDataList.get (1));
-                    globalcounters.sampleStartPosition += numSamples + PADDING;
+                    globalcounters.sampleStartPosition += sampleDataList.get (0).length / 2;
                     final Sf2SampleDescriptor rightDesc = createSf2SampleDescriptor (Sf2SampleDescriptor.RIGHT, globalcounters.sampleIndex + 1, globalcounters.sampleStartPosition, sampleZone, formatChunk, numSamples, sampleDataList.get (2), sampleDataList.get (3));
-                    globalcounters.sampleStartPosition += numSamples + PADDING;
+                    globalcounters.sampleStartPosition += sampleDataList.get (0).length / 2;
                     leftDesc.setLinkedSample (globalcounters.sampleIndex + 1);
                     rightDesc.setLinkedSample (globalcounters.sampleIndex);
                     modulationLfoCollision |= createInstrumentZone (instrument, leftDesc, sampleZone);
@@ -330,7 +332,7 @@ public class Sf2Creator extends AbstractCreator<Sf2CreatorUI>
                 else
                 {
                     final Sf2SampleDescriptor desc = createSf2SampleDescriptor (Sf2SampleDescriptor.MONO, globalcounters.sampleIndex, globalcounters.sampleStartPosition, sampleZone, formatChunk, numSamples, sampleDataList.get (0), sampleDataList.get (1));
-                    globalcounters.sampleStartPosition += numSamples + PADDING;
+                    globalcounters.sampleStartPosition += sampleDataList.get (0).length / 2;
                     modulationLfoCollision |= createInstrumentZone (instrument, desc, sampleZone);
                     globalcounters.sampleIndex++;
                 }
@@ -480,7 +482,8 @@ public class Sf2Creator extends AbstractCreator<Sf2CreatorUI>
                 final double frequency = filter.getCutoff ();
                 final double resonance = filter.getResonance () * IFilter.MAX_RESONANCE;
 
-                instrumentZone.addGenerator (Generator.INITIAL_FILTER_CUTOFF, Generator.frequencyToCents (Math.clamp (frequency, 1500, 13500)));
+                // The range of the cutoff is [1500..13500] in absolute cents (about 20Hz to 20kHz)
+                instrumentZone.addGenerator (Generator.INITIAL_FILTER_CUTOFF, Math.clamp (Generator.frequencyToCents (frequency), 1500, 13500));
                 // The resonance is stored in centi-bel (dB * 10) in the range of [0..960]
                 instrumentZone.addSignedGenerator (Generator.INITIAL_FILTER_RESONANCE, Math.clamp (Math.round (resonance * 10.0), 0, 960));
 

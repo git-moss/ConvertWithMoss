@@ -7,11 +7,16 @@ package de.mossgrabers.convertwithmoss.core.algorithm;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.lang.ref.WeakReference;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -60,10 +65,13 @@ public class AudioSampleReducer
      * @param reduceFrequency Maximum sample rate to reduce to, negative to ignore
      * @param alwaysResample If true, do up-sample as well
      * @param enableNormalize True to normalize all samples (across all samples)
+     * @param sharedSampleData The already created sample data by the hash of its content. Zones with
+     *            identical audio get the same sample data object, also across several calls, which
+     *            allows the creators to store the audio only once
      * @throws IOException Could not read a sample
      * @throws UnsupportedAudioFileException Can't happen since only WAV files are supported
      */
-    public static void reduceSamples (final List<ISampleZone> sampleZones, final boolean enableMakeMono, final boolean enableTrimSample, final int reduceBitDepth, final int reduceFrequency, final boolean alwaysResample, final boolean enableNormalize) throws IOException, UnsupportedAudioFileException
+    public static void reduceSamples (final List<ISampleZone> sampleZones, final boolean enableMakeMono, final boolean enableTrimSample, final int reduceBitDepth, final int reduceFrequency, final boolean alwaysResample, final boolean enableNormalize, final Map<String, WeakReference<WavFileSampleData>> sharedSampleData) throws IOException, UnsupportedAudioFileException
     {
         final List<byte []> sampleCache = loadSampleData (sampleZones);
 
@@ -108,7 +116,39 @@ public class AudioSampleReducer
         if (enableNormalize)
             normalizeSample (newSampleCache);
 
-        adjustPositions (sampleZones, sourceSampleRates, resampledLoops, newSampleCache);
+        adjustPositions (sampleZones, sourceSampleRates, resampledLoops, newSampleCache, sharedSampleData);
+    }
+
+
+    /**
+     * Get the sample data object for the given WAV data. Returns the already created one if there is
+     * one with identical content which is still in use.
+     *
+     * @param wavData The WAV data
+     * @param sharedSampleData The already created sample data by the hash of its content
+     * @return The sample data
+     * @throws IOException Could not read the WAV data
+     */
+    private static WavFileSampleData getSharedSampleData (final byte [] wavData, final Map<String, WeakReference<WavFileSampleData>> sharedSampleData) throws IOException
+    {
+        final String hash;
+        try
+        {
+            hash = HexFormat.of ().formatHex (MessageDigest.getInstance ("SHA-256").digest (wavData));
+        }
+        catch (final NoSuchAlgorithmException ex)
+        {
+            throw new IOException (ex);
+        }
+
+        final WeakReference<WavFileSampleData> reference = sharedSampleData.get (hash);
+        WavFileSampleData sampleData = reference == null ? null : reference.get ();
+        if (sampleData == null)
+        {
+            sampleData = new WavFileSampleData (new ByteArrayInputStream (wavData));
+            sharedSampleData.put (hash, new WeakReference<> (sampleData));
+        }
+        return sampleData;
     }
 
 
@@ -142,11 +182,11 @@ public class AudioSampleReducer
     }
 
 
-    private static void adjustPositions (final List<ISampleZone> sampleZones, final int [] sourceSampleRates, final ISampleLoop [] resampledLoops, final List<byte []> newSampleCache) throws IOException
+    private static void adjustPositions (final List<ISampleZone> sampleZones, final int [] sourceSampleRates, final ISampleLoop [] resampledLoops, final List<byte []> newSampleCache, final Map<String, WeakReference<WavFileSampleData>> sharedSampleData) throws IOException
     {
         for (int i = 0; i < newSampleCache.size (); i++)
         {
-            final WavFileSampleData sampleData = new WavFileSampleData (new ByteArrayInputStream (newSampleCache.get (i)));
+            final WavFileSampleData sampleData = getSharedSampleData (newSampleCache.get (i), sharedSampleData);
             final ISampleZone sampleZone = sampleZones.get (i);
             sampleZone.setSampleData (sampleData);
 

@@ -8,6 +8,7 @@ import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.lang.ref.WeakReference;
 import java.nio.file.NoSuchFileException;
 import java.security.DigestOutputStream;
 import java.security.MessageDigest;
@@ -220,6 +221,8 @@ public class ConverterBackend
     private final List<ContentsEntry>      contentsEntries             = new ArrayList<> ();
     /** The names of the presets which were created in each destination folder during a run. */
     private final Map<File, Set<String>>   createdPresetNames          = new HashMap<> ();
+    /** The processed samples, identical ones are shared between all multi-samples. */
+    private final Map<String, WeakReference<WavFileSampleData>> processedSampleData = new HashMap<> ();
 
 
     /**
@@ -431,6 +434,7 @@ public class ConverterBackend
         this.collectedPerformanceSources.clear ();
         this.contentsEntries.clear ();
         this.createdPresetNames.clear ();
+        this.processedSampleData.clear ();
 
         this.notifier.log ("TITLE");
         if (this.onlyContents)
@@ -987,7 +991,7 @@ public class ConverterBackend
             if (this.detectionSettings.enableNormalize)
                 this.notifier.log ("IDS_PROCESSING_NORMALIZING");
             this.notifier.log ("IDS_NOTIFY_LINE_FEED");
-            AudioSampleReducer.reduceSamples (sampleZones, this.detectionSettings.enableMakeMono, this.detectionSettings.enableTrimSample, this.detectionSettings.reduceBitDepth, this.detectionSettings.reduceFrequency, this.detectionSettings.alwaysResample, this.detectionSettings.enableNormalize);
+            AudioSampleReducer.reduceSamples (sampleZones, this.detectionSettings.enableMakeMono, this.detectionSettings.enableTrimSample, this.detectionSettings.reduceBitDepth, this.detectionSettings.reduceFrequency, this.detectionSettings.alwaysResample, this.detectionSettings.enableNormalize, this.processedSampleData);
 
             // -----------------------------------------------------------
             // Snap forward loop boundaries to zero-crossings to remove loop clicks

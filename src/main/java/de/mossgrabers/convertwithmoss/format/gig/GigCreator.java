@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -45,6 +46,7 @@ import de.mossgrabers.convertwithmoss.file.gig.GigInstrument;
 import de.mossgrabers.convertwithmoss.file.gig.GigRegion;
 import de.mossgrabers.convertwithmoss.file.gig.IGigSampleProvider;
 import de.mossgrabers.convertwithmoss.file.riff.InfoRiffChunkId;
+import de.mossgrabers.convertwithmoss.file.wav.FormatChunk;
 import de.mossgrabers.convertwithmoss.file.wav.WaveFile;
 import de.mossgrabers.tools.StringUtils;
 
@@ -80,7 +82,8 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
      *
      * @param zone The zone
      * @param sampleData The sample data of the zone
-     * @param channels The number of channels of the sample
+     * @param channels The number of channels to write, 2 for a mono sample is written as 2
+     *            identical channels
      * @param isRelease True if the zone is triggered on release
      * @param velocityLow The lower end of the velocity range
      * @param velocityHigh The upper end of the velocity range
@@ -183,7 +186,7 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
 
         // Several zones and instruments might use the same sample, store it only once
         final List<IGigSampleProvider> samples = new ArrayList<> ();
-        final Map<ISampleData, Integer> sampleIndices = new IdentityHashMap<> ();
+        final Map<ISampleData, Map<Integer, Integer>> sampleIndices = new IdentityHashMap<> ();
         final List<GigInstrument> instruments = new ArrayList<> ();
         for (final IMultisampleSource multisampleSource: multisampleSources)
         {
@@ -246,7 +249,7 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
      * @return The instrument
      * @throws IOException Could not read the sample information
      */
-    private GigInstrument createInstrument (final IMultisampleSource multisampleSource, final int version, final List<IGigSampleProvider> samples, final Map<ISampleData, Integer> sampleIndices) throws IOException
+    private GigInstrument createInstrument (final IMultisampleSource multisampleSource, final int version, final List<IGigSampleProvider> samples, final Map<ISampleData, Map<Integer, Integer>> sampleIndices) throws IOException
     {
         final String instrumentName = multisampleSource.getName ();
 
@@ -277,6 +280,8 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
                 entries.add (new ZoneEntry (zone, sampleData, channels, isRelease, velocityLow, velocityHigh, group.getKeySwitch ()));
                 bendRange = Math.max (bendRange, Math.abs (zone.getBendUp ()));
             }
+
+        matchChannels (entries);
 
         final Set<String> warnings = new LinkedHashSet<> ();
         final int [] keySwitchRange = getKeySwitchRange (entries, version, warnings);
@@ -314,6 +319,44 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
         if (keySwitchRange[2] > 0)
             instrument.setKeyswitchRange (keySwitchRange[0], keySwitchRange[0] + keySwitchRange[1] - 1);
         return instrument;
+    }
+
+
+    /**
+     * GigaStudio does not support mono and stereo samples on the same keys. Therefore, the mono
+     * samples which share keys with a stereo sample are written as stereo samples with 2 identical
+     * channels.
+     *
+     * @param entries All zones of the instrument, the mono ones might be replaced
+     */
+    private static void matchChannels (final List<ZoneEntry> entries)
+    {
+        // A replaced zone might share further keys with other mono zones
+        boolean hasChanged = true;
+        while (hasChanged)
+        {
+            final boolean [] stereoKeys = new boolean [128];
+            for (final ZoneEntry entry: entries)
+                if (entry.isStereo ())
+                    for (int key = Math.clamp (entry.zone ().getKeyLow (), 0, 127); key <= Math.clamp (entry.zone ().getKeyHigh (), 0, 127); key++)
+                        stereoKeys[key] = true;
+
+            hasChanged = false;
+            for (int i = 0; i < entries.size (); i++)
+            {
+                final ZoneEntry entry = entries.get (i);
+                if (entry.isStereo ())
+                    continue;
+                boolean sharesKeys = false;
+                for (int key = Math.clamp (entry.zone ().getKeyLow (), 0, 127); key <= Math.clamp (entry.zone ().getKeyHigh (), 0, 127); key++)
+                    sharesKeys |= stereoKeys[key];
+                if (sharesKeys)
+                {
+                    entries.set (i, new ZoneEntry (entry.zone (), entry.sampleData (), 2, entry.isRelease (), entry.velocityLow (), entry.velocityHigh (), entry.keySwitch ()));
+                    hasChanged = true;
+                }
+            }
+        }
     }
 
 
@@ -425,11 +468,10 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
      * @param sampleIndices The indices of the samples in the wave pool
      * @return The region
      */
-    private GigRegion createRegion (final int keyLow, final int keyHigh, final List<ZoneEntry> entries, final int [] keySwitchRange, final int version, final Set<ZoneEntry> writtenEntries, final Set<String> warnings, final List<IGigSampleProvider> samples, final Map<ISampleData, Integer> sampleIndices)
+    private GigRegion createRegion (final int keyLow, final int keyHigh, final List<ZoneEntry> entries, final int [] keySwitchRange, final int version, final Set<ZoneEntry> writtenEntries, final Set<String> warnings, final List<IGigSampleProvider> samples, final Map<ISampleData, Map<Integer, Integer>> sampleIndices)
     {
         // Release triggers are not supported by GigaSampler, round robin requires GigaStudio 3
         boolean hasStereo = false;
-        boolean hasMono = false;
         boolean hasRelease = false;
         int roundRobins = 1;
         // All key-switch zones are needed if one zone of the key range is selected by a
@@ -441,8 +483,6 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
                 keySwitches = keySwitchRange[2];
             if (entry.isStereo ())
                 hasStereo = true;
-            else
-                hasMono = true;
             if (entry.isRelease ())
                 if (version >= 2)
                     hasRelease = true;
@@ -454,8 +494,6 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
                 else
                     warnings.add ("IDS_GIG_NO_ROUND_ROBIN");
         }
-        if (hasStereo && hasMono)
-            warnings.add ("IDS_GIG_MIXED_MONO_STEREO");
 
         // Split the velocity range at all borders of the zones
         final TreeSet<Integer> velocityBorders = new TreeSet<> ();
@@ -601,16 +639,18 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
      * @param sampleIndices The indices of the samples in the wave pool
      * @return The index
      */
-    private int getSampleIndex (final ZoneEntry entry, final int version, final List<IGigSampleProvider> samples, final Map<ISampleData, Integer> sampleIndices)
+    private int getSampleIndex (final ZoneEntry entry, final int version, final List<IGigSampleProvider> samples, final Map<ISampleData, Map<Integer, Integer>> sampleIndices)
     {
-        final Integer sampleIndex = sampleIndices.get (entry.sampleData ());
+        // The same sample might be needed with 1 and with 2 channels
+        final Map<Integer, Integer> indicesByChannels = sampleIndices.computeIfAbsent (entry.sampleData (), _ -> new HashMap<> ());
+        final Integer sampleIndex = indicesByChannels.get (Integer.valueOf (entry.channels ()));
         if (sampleIndex != null)
             return sampleIndex.intValue ();
 
         final DestinationAudioFormat destinationFormat = version >= 3 ? DESTINATION_FORMAT_16_24 : DESTINATION_FORMAT_16;
         this.logResampling (entry.zone (), destinationFormat);
         final int newIndex = samples.size ();
-        sampleIndices.put (entry.sampleData (), Integer.valueOf (newIndex));
+        indicesByChannels.put (Integer.valueOf (entry.channels ()), Integer.valueOf (newIndex));
         samples.add (new ZoneSampleProvider (entry.zone (), entry.sampleData (), entry.channels (), destinationFormat));
         return newIndex;
     }
@@ -790,7 +830,7 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
          *
          * @param zone The first zone which uses the sample
          * @param sampleData The sample data
-         * @param channels The number of channels of the sample
+         * @param channels The number of channels to write
          * @param destinationFormat The audio format to convert the sample to
          */
         ZoneSampleProvider (final ISampleZone zone, final ISampleData sampleData, final int channels, final DestinationAudioFormat destinationFormat)
@@ -839,7 +879,23 @@ public class GigCreator extends AbstractCreator<GigCreatorUI>
         @Override
         public WaveFile readWaveFile () throws IOException
         {
-            return AudioFileUtils.convertToWav (this.sampleData, this.destinationFormat);
+            final WaveFile waveFile = AudioFileUtils.convertToWav (this.sampleData, this.destinationFormat);
+            final FormatChunk formatChunk = waveFile.getFormatChunk ();
+            if (this.channels != 2 || formatChunk.getNumberOfChannels () != 1)
+                return waveFile;
+
+            // Write the mono sample on both channels
+            final byte [] mono = waveFile.getDataChunk ().getData ();
+            final int bitsPerSample = formatChunk.getSignificantBitsPerSample ();
+            final int frameSize = bitsPerSample / 8;
+            final int numFrames = mono.length / frameSize;
+            final byte [] stereo = new byte [2 * numFrames * frameSize];
+            for (int i = 0; i < numFrames; i++)
+            {
+                System.arraycopy (mono, i * frameSize, stereo, 2 * i * frameSize, frameSize);
+                System.arraycopy (mono, i * frameSize, stereo, (2 * i + 1) * frameSize, frameSize);
+            }
+            return new WaveFile (2, formatChunk.getSampleRate (), bitsPerSample, stereo);
         }
     }
 }
