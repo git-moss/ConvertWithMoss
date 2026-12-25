@@ -24,6 +24,7 @@
   * Fixed: The order of cycled layers in legacy XML programs (XPM) was not read, e.g. all layers of a keygroup played at once in a written SFZ.
   * Fixed: Written legacy XML programs (XPM) are indented by 2 spaces, the MPC reads the program name from a line which starts with exactly 4 spaces.
 * Fairlight CMI
+  * Improved: Zones of written Series III voices which only differ in their key range share one sub-voice, which saves memory on the device (thanks to PythonBlue).
   * Fixed: Written Series III voices did not load correctly in QasarBeach: the first sub-voice could not be read, sub-voices were out of tune and sample loops did not work. The files are now also written with the same version number as the original voices (thanks to PythonBlue).
 * GigaStudio/GigaSampler
   * Fixed: Mono samples which share keys with stereo samples are written as stereo samples since GigaStudio does not support mixing them.

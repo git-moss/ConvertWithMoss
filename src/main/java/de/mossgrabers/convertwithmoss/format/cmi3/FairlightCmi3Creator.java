@@ -207,43 +207,15 @@ public class FairlightCmi3Creator extends AbstractCreator<FairlightCmi3CreatorUI
                 continue;
             if (preparedZone.id == 0)
             {
-                // Check for duplicate zones beyond key ranges before adding subvoices to save memory
-                boolean dupSV = false;
-                for (final PreparedZone preparedZoneComp: subVoices)
-                {
-                    final IEnvelope envCompA = preparedZoneComp.zone.getAmplitudeEnvelopeModulator().getSource();
-                    final IEnvelope envCompB = preparedZone.zone.getAmplitudeEnvelopeModulator().getSource();
-                    dupSV = true;
-
-                    dupSV = Arrays.equals(preparedZoneComp.channelData[0], preparedZone.channelData[0]) ? dupSV : false;
-                    if (preparedZoneComp.channelData.length != preparedZone.channelData.length)
-                        dupSV = false;
-                    else if (preparedZoneComp.channelData.length == 2)
-                        dupSV = Arrays.equals(preparedZoneComp.channelData[1], preparedZone.channelData[1]) ? dupSV : false;
-                    dupSV = preparedZoneComp.sampleRate == preparedZone.sampleRate ? dupSV : false;
-                    dupSV = preparedZoneComp.zone.getKeyRoot() == preparedZone.zone.getKeyRoot() ? dupSV : false;
-                    dupSV = preparedZoneComp.zone.getTuning() == preparedZone.zone.getTuning() ? dupSV : false;
-                    dupSV = preparedZoneComp.zone.getGain() == preparedZone.zone.getGain() ? dupSV : false;
-                    dupSV = preparedZoneComp.hasLoop == preparedZone.hasLoop ? dupSV : false;
-                    dupSV = preparedZoneComp.loopStart == preparedZone.loopStart ? dupSV : false;
-                    dupSV = preparedZoneComp.loopEnd == preparedZone.loopEnd ? dupSV : false;
-                    dupSV = preparedZoneComp.loopUntilRelease == preparedZone.loopUntilRelease ? dupSV : false;
-                    dupSV = envCompA.getAttackTime() == envCompB.getAttackTime() ? dupSV : false;
-                    dupSV = envCompA.getDecayTime() == envCompB.getDecayTime() ? dupSV : false;
-                    dupSV = envCompA.getSustainLevel() == envCompB.getSustainLevel() ? dupSV : false;
-                    dupSV = envCompA.getReleaseTime() == envCompB.getReleaseTime() ? dupSV : false;
-                    if (dupSV == true)
+                // Zones which only differ in their key range share one sub-voice to save memory
+                for (final PreparedZone subVoice: subVoices)
+                    if (isSameSubVoice (subVoice, preparedZone))
                     {
-                        preparedZone.id = preparedZoneComp.id;
+                        preparedZone.id = subVoice.id;
                         break;
                     }
-                    else
-                    {
-                        dupSV = false;
-                    }
-                }
-                if (dupSV == false)
-                {
+
+                if (preparedZone.id == 0)
                     if (subVoices.size () >= MAX_SUB_VOICES)
                     {
                         preparedZone.id = -1;
@@ -254,7 +226,6 @@ public class FairlightCmi3Creator extends AbstractCreator<FairlightCmi3CreatorUI
                         preparedZone.id = subVoices.size () + 1;
                         subVoices.add (preparedZone);
                     }
-                }
             }
             if (preparedZone.id > 0)
                 mapping[key] = (byte) preparedZone.id;
@@ -275,6 +246,24 @@ public class FairlightCmi3Creator extends AbstractCreator<FairlightCmi3CreatorUI
             out.write (fileData);
         }
         this.notifier.log ("IDS_NOTIFY_PROGRESS_DONE");
+    }
+
+
+    /**
+     * Check if two zones result in the same sub-voice. Only their names and key ranges may differ.
+     *
+     * @param zone1 The first zone
+     * @param zone2 The second zone
+     * @return True if both zones can use the same sub-voice
+     */
+    private static boolean isSameSubVoice (final PreparedZone zone1, final PreparedZone zone2)
+    {
+        if (zone1.sampleRate != zone2.sampleRate || zone1.hasLoop != zone2.hasLoop || zone1.loopStart != zone2.loopStart || zone1.loopEnd != zone2.loopEnd || zone1.loopUntilRelease != zone2.loopUntilRelease)
+            return false;
+        // Compare the encoded tuning since a zone without a root key uses its lowest key instead
+        if (encodeTune (zone1.zone, zone1.sampleRate) != encodeTune (zone2.zone, zone2.sampleRate) || encodeGain (zone1.zone.getGain ()) != encodeGain (zone2.zone.getGain ()))
+            return false;
+        return zone1.zone.getAmplitudeEnvelopeModulator ().equals (zone2.zone.getAmplitudeEnvelopeModulator ()) && Arrays.deepEquals (zone1.channelData, zone2.channelData);
     }
 
 
