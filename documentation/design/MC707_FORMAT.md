@@ -288,12 +288,17 @@ Classes in `format/roland/mc707`; read + write `.mpj`.
   plays mono; the MC's own group-2 tones use R = 0 over their inherently-stereo sample slots,
   so each path copies its best evidence). Off by default: no Roland-authored MC
   project uses the map table, so the path cannot be validated against real files.
+  The gain of a zone is stored in **one** place only, since it is not known whether the engine
+  multiplies the level of the sample slot (`0x41`) with the one of the kit key or map entry: a drum
+  kit stores it in the key level (`0x11`) and sets the sample slot to 127, a tone stores it in the
+  sample slot and sets the map entry to 127 (as in the FANTOM files, where the per-key level is 0x7F).
 - **Detector** (`MC707Detector`): reads both the `USRa` user banks and the `PRJa` clip banks;
   extracts every tone/kit that references user samples, with the TVF filter and TVA envelope of a
   tone (partial 1) and the TVA envelope of each drum-kit key (`0xCC`: 3 times then 3 levels, the
   level after the decay stage being the sustain), per-key zones merged from kit keys, loop/root/
   level from the sample table, PCM from `USDa`. Zones only merge into one key range when their
-  envelopes agree as well.
+  envelopes agree as well. The gain of the zones of a multisample tone is the level of the sample
+  slot times the one of the map entry, the one of a kit zone is the key level.
 
 ## 10. Not decoded / open
 

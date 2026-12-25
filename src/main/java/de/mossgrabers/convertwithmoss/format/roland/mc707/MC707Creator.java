@@ -120,6 +120,9 @@ public class MC707Creator extends AbstractCreator<MC707CreatorUI>
         0x00
     };
 
+    /** The maximum of the levels of a sample slot, a kit key and a multi-sample map entry. */
+    private static final int                    MAX_LEVEL                = 127;
+
     // Sample-parameter record fields.
     // u32 1 = slot in use
     private static final int                    SP_USED                  = 0x10;
@@ -263,7 +266,7 @@ public class MC707Creator extends AbstractCreator<MC707CreatorUI>
     private boolean writeTone (final MC707Project project, final int slot, final IMultisampleSource multisampleSource, final ISampleZone zone, final List<MC707Sample> pool, final Map<Object, Integer> byContent, final Set<String> usedNames) throws IOException
     {
         final int rootKey = Math.clamp (zone.getKeyRoot () < 0 ? zone.getKeyLow () : zone.getKeyRoot (), 0, 127);
-        final int sampleSlot = this.addSample (zone, rootKey, pool, byContent, usedNames);
+        final int sampleSlot = this.addSample (zone, rootKey, levelFromGain (zone.getGain ()), pool, byContent, usedNames);
         if (sampleSlot < 0)
             return false;
 
@@ -331,7 +334,7 @@ public class MC707Creator extends AbstractCreator<MC707CreatorUI>
             if (sampleSlot == null)
             {
                 final int rootKey = Math.clamp (best.getKeyRoot () < 0 ? best.getKeyLow () : best.getKeyRoot (), 0, 127);
-                sampleSlot = Integer.valueOf (this.addSample (best, rootKey, pool, byContent, usedNames));
+                sampleSlot = Integer.valueOf (this.addSample (best, rootKey, levelFromGain (best.getGain ()), pool, byContent, usedNames));
                 sampleSlots.put (best, sampleSlot);
             }
             if (sampleSlot.intValue () < 0)
@@ -339,7 +342,9 @@ public class MC707Creator extends AbstractCreator<MC707CreatorUI>
 
             final int entryOffset = mapOffset + MC707Project.NAME_LENGTH + key * 4;
             putU16 (data, entryOffset, sampleSlot.intValue () + 1);
-            data[entryOffset + 2] = (byte) levelFromGain (best.getGain ());
+            // The gain is already stored in the level of the sample slot (the pattern of the
+            // FANTOM), storing it here as well might apply it twice
+            data[entryOffset + 2] = (byte) MAX_LEVEL;
             hasKeys = true;
         }
         if (!hasKeys)
@@ -419,7 +424,9 @@ public class MC707Creator extends AbstractCreator<MC707CreatorUI>
                 // Kit samples are stored with the original key at the center 60 and the zone
                 // transposition baked into the per-key pitch below, which is correct whether the
                 // engine plays the key pitch absolutely or relative to the sample's original key.
-                sampleSlot = Integer.valueOf (this.addSample (best, 60, pool, byContent, usedNames));
+                // The gain is only stored in the level of the keys, storing it in the sample slot
+                // as well might apply it twice.
+                sampleSlot = Integer.valueOf (this.addSample (best, 60, MAX_LEVEL, pool, byContent, usedNames));
                 sampleSlots.put (best, sampleSlot);
             }
             if (sampleSlot.intValue () < 0)
@@ -455,13 +462,14 @@ public class MC707Creator extends AbstractCreator<MC707CreatorUI>
      *
      * @param zone The zone to add
      * @param rootKey The original key to store in the sample parameters
+     * @param level The level to store in the sample parameters (0-127)
      * @param pool The sample pool
      * @param byContent Already added samples for re-use
      * @param usedNames The sample names used so far
      * @return The 0-based sample slot or -1 if the sample could not be added
      * @throws IOException Could not convert the sample
      */
-    private int addSample (final ISampleZone zone, final int rootKey, final List<MC707Sample> pool, final Map<Object, Integer> byContent, final Set<String> usedNames) throws IOException
+    private int addSample (final ISampleZone zone, final int rootKey, final int level, final List<MC707Sample> pool, final Map<Object, Integer> byContent, final Set<String> usedNames) throws IOException
     {
         final Optional<ISampleData> sampleData = zone.getSampleData ();
         if (sampleData.isEmpty ())
@@ -492,7 +500,6 @@ public class MC707Creator extends AbstractCreator<MC707CreatorUI>
                 playEnd = Math.min (loop.getEnd (), frames);
         }
         final int end = Math.max (start, playEnd - 1); // the end point is the last played frame
-        final int level = levelFromGain (zone.getGain ());
 
         // Re-use an identical sample, e.g. when one sample is mapped to several key ranges.
         final Object contentKey = List.of (ByteBuffer.wrap (pcm), Integer.valueOf (start), Integer.valueOf (loopStart), Integer.valueOf (end), Boolean.valueOf (hasLoop), Integer.valueOf (rootKey), Integer.valueOf (level));

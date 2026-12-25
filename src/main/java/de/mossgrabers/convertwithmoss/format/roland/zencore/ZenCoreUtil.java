@@ -16,6 +16,15 @@ import java.nio.ByteOrder;
  */
 public final class ZenCoreUtil
 {
+    /** The value of the wave gain of a partial for 0 dB. */
+    public static final int     WAVE_GAIN_0DB   = 3;
+
+    /** The number of wave gain values. */
+    private static final int    WAVE_GAIN_COUNT = 6;
+    /** The difference between 2 wave gain values in dB. */
+    private static final double WAVE_GAIN_STEP  = 6.0;
+
+
     /**
      * Constructor. Private due to utility class.
      */
@@ -70,6 +79,20 @@ public final class ZenCoreUtil
         final ByteBuffer buffer = ByteBuffer.wrap (data, offset, 4);
         buffer.order (isBigEndian ? ByteOrder.BIG_ENDIAN : ByteOrder.LITTLE_ENDIAN);
         buffer.putInt ((int) value);
+    }
+
+
+    /**
+     * Convert the wave gain of a tone partial to dB.
+     *
+     * @param waveGain The stored value, 0-5 = -18/-12/-6/0/+6/+12 dB
+     * @return The gain in dB, 0 if the value is not in the valid range
+     */
+    public static double waveGainToDb (final int waveGain)
+    {
+        if (waveGain < 0 || waveGain >= WAVE_GAIN_COUNT)
+            return 0;
+        return (waveGain - WAVE_GAIN_0DB) * WAVE_GAIN_STEP;
     }
 
 

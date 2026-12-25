@@ -145,8 +145,8 @@ public class ZenCoreDetector extends AbstractDetector<MetadataSettingsUI>
 
     /**
      * Add the zones of one tone partial: the zones of the multi-sample(s) it plays with the
-     * partial's pan and velocity window applied. A partial whose right wave differs from its left
-     * one plays the two multi-samples as a stereo pair.
+     * partial's level, pan and velocity window applied. A partial whose right wave differs from its
+     * left one plays the two multi-samples as a stereo pair.
      *
      * @param toneGroup The group to which to add the zones
      * @param samples The sample pool of the file
@@ -171,6 +171,8 @@ public class ZenCoreDetector extends AbstractDetector<MetadataSettingsUI>
         final int sizeBefore = toneGroup.getSampleZones ().size ();
         buildZonesFromKeyMap (toneGroup, samples, keyMaps.get (waveNumber - 1));
 
+        // The partial level scales the level of the sample, the wave gain is applied on top
+        final double partialGain = MathUtils.valueToDb (Math.max (partial.level, 1) / 127.0) + partial.waveGain;
         final boolean hasVelocityWindow = partial.velLow > 1 || partial.velHigh < 127;
         final List<ISampleZone> zones = toneGroup.getSampleZones ();
         for (int i = zones.size () - 1; i >= sizeBefore; i--)
@@ -185,6 +187,7 @@ public class ZenCoreDetector extends AbstractDetector<MetadataSettingsUI>
             }
             zone.setKeyLow (Math.max (zone.getKeyLow (), partial.keyLow));
             zone.setKeyHigh (Math.min (zone.getKeyHigh (), partial.keyHigh));
+            zone.setGain (zone.getGain () + partialGain);
             if (panning != 0)
                 zone.setPanning (Math.clamp (zone.getPanning () + panning, -1, 1));
             zone.setKeyTracking (Math.clamp (partial.keyFollow / 100.0, 0, 1));

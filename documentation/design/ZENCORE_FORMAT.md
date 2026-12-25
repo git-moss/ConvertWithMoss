@@ -127,7 +127,7 @@ each with its own base offset and stride (all offsets are Partial 1; add the str
 | Per-partial table | Base | Stride | Partials 1–4 |
 |-------------------|------|--------|--------------|
 | Keyboard / range  | 0x098 | 0x0C | 0x098 / 0x0A4 / 0x0B0 / 0x0BC |
-| Oscillator / filter | 0x0CE | 0x7C | 0x0CE / 0x14A / 0x1C6 / 0x242 |
+| Oscillator / filter | 0x0C8 | 0x7C | 0x0C8 / 0x144 / 0x1C0 / 0x23C |
 | Pitch envelope    | 0x2B8 | 0x18 | 0x2B8 / 0x2D0 / 0x2E8 / 0x300 |
 | Filter (TVF) envelope | 0x318 | 0x18 | 0x318 / 0x330 / 0x348 / 0x360 |
 | TVA envelope      | 0x37A | 0x10 | 0x37A / 0x38A / 0x39A / 0x3AA |
@@ -150,10 +150,14 @@ Keyboard/range table (one 12-byte row per partial, base 0x098, stride 0x0C):
            Partial 1's level at 0x0C8.
 
 Oscillator/filter table (stride 0x7C):
+0x0C8   2  Partial level 0–127
 0x0CE   1  Partial pan (signed, −64 = hard left … 0 = center … +63 = hard right)
 0x0DF   1  Wave Group: 0 = ROM/off, 2 = user "Kbd" single sample, 3 = user multisample (active)
 0x0E2   2  Wave Number L = 1-based multisample number
 0x0E4   2  Wave Number R = L (mono tone, both sides); 0 = play L only (a hard-panned mono voice)
+0x0E6   1  Wave gain 0–5 = −18/−12/−6/0/+6/+12 dB (3 = 0 dB; see `MC707_FORMAT.md` §5). The stereo
+           writer template holds 1 (−12 dB) and the mono one 3, so the writer always sets 3 -
+           otherwise stereo and velocity-layered tones are 12 dB too quiet (issue #530).
 0x0EC   2  TVF filter type × 0x100:  0=OFF, 0x100=LPF, 0x200=BPF, 0x300=HPF
 0x0F0   2  TVF cutoff 0–1023   (≈ 150 units per octave = 8 cents/unit, measured on a FANTOM-0)
 0x0F6   2  TVF resonance 0–1023

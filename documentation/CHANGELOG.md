@@ -28,12 +28,20 @@
   * Fixed: Written Series III voices did not load correctly in QasarBeach: the first sub-voice could not be read, sub-voices were out of tune and sample loops did not work. The files are now also written with the same version number as the original voices (thanks to PythonBlue).
 * GigaStudio/GigaSampler
   * Fixed: Mono samples which share keys with stereo samples are written as stereo samples since GigaStudio does not support mixing them.
+* ISLA S2400
+  * Fixed: Kits which were saved on the device could not be read, 'Sample file does not exist' was shown for all pads followed by 'The ISLA S2400 kit ... does not contain any tracks'.
 * Korg KMP
   * Fixed: A centered mono sample was only written to the KMP file of the right channel if it was the first one and all others were panned hard left or right.
 * NI Maschine
   * New: Maschine 2/3 groups (*.mxgrp) can be read. A group is converted into one drum kit with the pads on the MIDI notes 36 to 51, incl. the volume, panning and choke group of the pads. Pads which do not contain a Sampler (e.g. plugins and drum synths) are ignored. Before, only the first pad was converted if the ending of such a file was changed to *.mxsnd.
   * Improved: Samples of libraries are looked up with their full path relative to the folder of the library, e.g. 'Samples/Drums/Kick', before searching only for their file name.
   * Fixed: In rare cases the data of a preset was split at a wrong position if the length of a sample path looked like the start of the next parameter.
+* Roland MC-707/MC-101
+  * Fixed: The wave gain of the partials of a tone (-18 to +12 dB) was not read, so tones which use it were converted too loud or too quiet.
+  * Fixed: The gain of the zones of written drum kits and multisample tones was stored twice, in the sample and in the key, so a zone with e.g. -6 dB might have been played with -12 dB. The same sample used with different gains in a drum kit is now stored only once.
+* Roland ZEN-Core
+  * Fixed: Stereo and velocity-layered tones were written 12 dB too quiet (the wave gain of the partials was set to -12 dB).
+  * Fixed: The level and the wave gain of the partials of a tone were not read.
 * SFZ
   * Fixed: The tuning of a region (transpose and tune) was cut off at 36 semitones up and down when reading, it is now read up to 127 semitones.
 * SoundFont 1/2

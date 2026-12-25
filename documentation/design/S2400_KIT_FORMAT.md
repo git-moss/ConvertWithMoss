@@ -42,9 +42,14 @@ depends on the type:
 | `2` | I32  | `u8 type` · `u16 id` · `i32 value` (LE) | 7 |
 | `3` | BLOB | `u8 type` · `u16 id` · `u32 len` (LE) · `len` bytes | 7 + len |
 
-A BLOB is used for two things: a **string** (`len` = string length + 1, the bytes are ASCII followed
-by a terminating `0x00`) and a **16-bit value** (`len` = 2, the two bytes are the value LE) used for
-the envelope modulation amounts.
+A BLOB is used for two things: a **string** (the bytes are ASCII followed by a terminating `0x00`) and
+a **16-bit value** (`len` = 2, the two bytes are the value LE) used for the envelope modulation
+amounts.
+
+The Kit Builder writes strings with `len` = string length + 1. Kits which were saved on the device
+seem to store them in a larger buffer which contains left-overs of previous content after the
+terminating zero, e.g. `Break-281\0wav\0av\0\0\0\0\0\0` (`len` = 22). A reader must therefore stop at the
+**first** `0x00` and not only strip the trailing ones.
 
 Because the type tag alone gives each record's length, the stream is fully self-describing: a reader
 can skip records it does not know, and parsing simply stops at end-of-file or at the first byte that

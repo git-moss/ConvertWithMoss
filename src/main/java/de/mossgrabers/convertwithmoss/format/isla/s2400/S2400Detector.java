@@ -473,7 +473,9 @@ public class S2400Detector extends AbstractDetector<MetadataSettingsUI>
     private record S2400Record (int type, int id, long value, byte [] blob)
     {
         /**
-         * Decode the blob as a null-terminated ASCII string.
+         * Decode the blob as a null-terminated ASCII string. Kits which were saved on the device store
+         * the string in a fixed-size buffer which contains left-overs of previous content after the
+         * terminating zero, e.g. 'Kick\0wav\0av\0'.
          *
          * @return The string
          */
@@ -481,9 +483,9 @@ public class S2400Detector extends AbstractDetector<MetadataSettingsUI>
         {
             if (this.blob == null)
                 return "";
-            int length = this.blob.length;
-            while (length > 0 && this.blob[length - 1] == 0)
-                length--;
+            int length = 0;
+            while (length < this.blob.length && this.blob[length] != 0)
+                length++;
             return new String (this.blob, 0, length, StandardCharsets.US_ASCII);
         }
 

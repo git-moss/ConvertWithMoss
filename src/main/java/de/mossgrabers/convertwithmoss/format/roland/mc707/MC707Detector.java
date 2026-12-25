@@ -74,6 +74,8 @@ public class MC707Detector extends AbstractDetector<MetadataSettingsUI>
     private static final int OSC_KEY_FOLLOW  = 0x22;
     private static final int OSC_WAVE_GROUP  = 0x17;
     private static final int OSC_WAVE_NUMBER = 0x1A;
+    // u8, 0-5 = -18/-12/-6/0/+6/+12 dB
+    private static final int OSC_WAVE_GAIN   = 0x1E;
     private static final int OSC_FILTER_TYPE = 0x24;
     private static final int OSC_CUTOFF      = 0x28;
     private static final int OSC_RESONANCE   = 0x2E;
@@ -341,8 +343,8 @@ public class MC707Detector extends AbstractDetector<MetadataSettingsUI>
     /**
      * Apply the parameters of one partial to the zones it plays - the inverse of the mapping in
      * {@link MC707Creator}. A tone layers up to four partials which each play their own wave with
-     * their own level, tuning, panning, TVF filter and TVA amplitude envelope; several partials
-     * playing the same sample transposed and panned apart is a common MC-707 patch.
+     * their own level, wave gain, tuning, panning, TVF filter and TVA amplitude envelope; several
+     * partials playing the same sample transposed and panned apart is a common MC-707 patch.
      *
      * @param data The project data
      * @param offset The file offset of the tone record
@@ -359,9 +361,11 @@ public class MC707Detector extends AbstractDetector<MetadataSettingsUI>
         final int panning = data[partialOffset + OSC_PAN];
         // The pitch key follow of the partial: 100 = chromatic, 0 = the same pitch on every key
         final int keyFollow = (short) ZenCoreUtil.readUnsigned16 (data, partialOffset + OSC_KEY_FOLLOW, false);
-        // The partial level scales the level of the sample slot, both are linear 0-127 volumes.
-        final double gain = MathUtils.valueToDb (Math.max (level, 1) / 127.0);
-        signature.append ("/P").append (level).append (':').append (coarseTune).append (':').append (fineTune).append (':').append (panning).append (':').append (keyFollow);
+        final int waveGain = data[partialOffset + OSC_WAVE_GAIN];
+        // The partial level scales the level of the sample slot, both are linear 0-127 volumes. The
+        // wave gain is applied on top.
+        final double gain = MathUtils.valueToDb (Math.max (level, 1) / 127.0) + ZenCoreUtil.waveGainToDb (waveGain);
+        signature.append ("/P").append (level).append (':').append (waveGain).append (':').append (coarseTune).append (':').append (fineTune).append (':').append (panning).append (':').append (keyFollow);
 
         final int tvaOffset = offset + TONE_TVA + partial * TONE_TVA_STRIDE;
         final IEnvelope amplitudeEnvelope = new DefaultEnvelope ();
@@ -462,7 +466,11 @@ public class MC707Detector extends AbstractDetector<MetadataSettingsUI>
                 if (runSample >= 0)
                 {
                     final MC707Sample sample = samples.get (Integer.valueOf (runSample));
-                    zones.add (createZone (sample, runStart, key - 1, sample.rootKey, runLevel));
+                    final ISampleZone zone = createZone (sample, runStart, key - 1, sample.rootKey, runLevel);
+                    // The gain of a zone is stored in the level of the sample slot, see
+                    // MC707Creator, the level of the map entry is applied on top
+                    zone.setGain (zone.getGain () + MathUtils.valueToDb (Math.max (sample.level, 1) / 127.0));
+                    zones.add (zone);
                     signature.append ('/').append (runStart).append (':').append (runSample);
                 }
                 runStart = key;

@@ -154,6 +154,13 @@ public final class ZenCoreSvz
     // pans (a 4-partial and a 2-partial probe), then cross-checked against the verified templates.
     /** Wave group: 3 = user multi-sample (partial active), 0 = partial off. OSC stride. */
     private static final int     PAT_WAVE_GROUP       = 0xDF;
+    /** Partial level: u16, 0-127. OSC stride. */
+    private static final int     PAT_LEVEL            = 0xC8;
+    /**
+     * Partial wave gain: 0-5 = -18/-12/-6/0/+6/+12 dB. OSC stride. The stereo template holds -12
+     * dB, the mono one 0 dB.
+     */
+    private static final int     PAT_WAVE_GAIN        = 0xE6;
     /** Partial pan: signed byte, -64 = hard left, 0 = centre, +63 = hard right. OSC stride. */
     private static final int     PAT_PAN              = 0xCE;
     /**
@@ -277,21 +284,25 @@ public final class ZenCoreSvz
     public static final class SvzTonePartial
     {
         /** The 1-based number of the left (or only) multi-sample the partial plays. */
-        public int waveLeft;
+        public int    waveLeft;
         /** The 1-based number of the right multi-sample; 0 or equal to the left one for mono. */
-        public int waveRight;
+        public int    waveRight;
+        /** Level 0-127. */
+        public int    level     = 127;
+        /** The wave gain in dB (-18 .. +12). */
+        public double waveGain  = 0;
         /** Pan -64 (hard left) .. 0 (centre) .. +63 (hard right). */
-        public int pan;
+        public int    pan;
         /** Pitch key follow, 100 = chromatic, 0 = the same pitch on every key. */
-        public int keyFollow = 100;
+        public int    keyFollow = 100;
         /** The lowest key of the partial (0 = C-1). */
-        public int keyLow    = 0;
+        public int    keyLow    = 0;
         /** The highest key of the partial (127 = G9). */
-        public int keyHigh   = 127;
+        public int    keyHigh   = 127;
         /** Velocity range lower 1-127. */
-        public int velLow    = 1;
+        public int    velLow    = 1;
         /** Velocity range upper 1-127. */
-        public int velHigh   = 127;
+        public int    velHigh   = 127;
     }
 
 
@@ -587,8 +598,9 @@ public final class ZenCoreSvz
     /**
      * Write the source's filter and amplitude/pitch/filter modulation envelopes into one partial,
      * over the template defaults. Leaves any parameter the source does not specify at the template
-     * default. Shared by the mono/stereo and the velocity-layered tone builders so a partial is
-     * shaped identically in both.
+     * default. The wave gain is always set to 0 dB since the level of the source is already stored
+     * in the samples. Shared by the mono/stereo and the velocity-layered tone builders so a partial
+     * is shaped identically in both.
      *
      * @param aRecord The tone record
      * @param p The partial index (0-3)
@@ -597,6 +609,7 @@ public final class ZenCoreSvz
     private static void writePartialShaping (final byte [] aRecord, final int p, final SvzInstrument instrument)
     {
         final int filterBase = p * PAT_PARTIAL_STRIDE;
+        aRecord[PAT_WAVE_GAIN + filterBase] = (byte) ZenCoreUtil.WAVE_GAIN_0DB;
         if (instrument.keyFollow >= 0)
             putU16LE (aRecord, PAT_KEY_FOLLOW + filterBase, instrument.keyFollow);
         if (instrument.filterType >= 1)
@@ -894,6 +907,8 @@ public final class ZenCoreSvz
             final SvzTonePartial partial = new SvzTonePartial ();
             partial.waveLeft = ZenCoreUtil.readUnsigned16 (file, r + PAT_WAVE_L + oscBase, false);
             partial.waveRight = ZenCoreUtil.readUnsigned16 (file, r + PAT_WAVE_R + oscBase, false);
+            partial.level = Math.clamp (ZenCoreUtil.readUnsigned16 (file, r + PAT_LEVEL + oscBase, false), 0, 127);
+            partial.waveGain = ZenCoreUtil.waveGainToDb (file[r + PAT_WAVE_GAIN + oscBase]);
             partial.pan = file[r + PAT_PAN + oscBase];
             partial.keyFollow = (short) ZenCoreUtil.readUnsigned16 (file, r + PAT_KEY_FOLLOW + oscBase, false);
 
