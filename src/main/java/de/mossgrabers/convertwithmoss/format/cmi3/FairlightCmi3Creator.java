@@ -206,16 +206,56 @@ public class FairlightCmi3Creator extends AbstractCreator<FairlightCmi3CreatorUI
             if (preparedZone == null)
                 continue;
             if (preparedZone.id == 0)
-                if (subVoices.size () >= MAX_SUB_VOICES)
+            {
+                // Check for duplicate zones beyond key ranges before adding subvoices to save memory
+                boolean dupSV = false;
+                for (final PreparedZone preparedZoneComp: subVoices)
                 {
-                    preparedZone.id = -1;
-                    numSkipped++;
+                    final IEnvelope envCompA = preparedZoneComp.zone.getAmplitudeEnvelopeModulator().getSource();
+                    final IEnvelope envCompB = preparedZone.zone.getAmplitudeEnvelopeModulator().getSource();
+                    dupSV = true;
+
+                    dupSV = Arrays.equals(preparedZoneComp.channelData[0], preparedZone.channelData[0]) ? dupSV : false;
+                    if (preparedZoneComp.channelData.length != preparedZone.channelData.length)
+                        dupSV = false;
+                    else if (preparedZoneComp.channelData.length == 2)
+                        dupSV = Arrays.equals(preparedZoneComp.channelData[1], preparedZone.channelData[1]) ? dupSV : false;
+                    dupSV = preparedZoneComp.sampleRate == preparedZone.sampleRate ? dupSV : false;
+                    dupSV = preparedZoneComp.zone.getKeyRoot() == preparedZone.zone.getKeyRoot() ? dupSV : false;
+                    dupSV = preparedZoneComp.zone.getTuning() == preparedZone.zone.getTuning() ? dupSV : false;
+                    dupSV = preparedZoneComp.zone.getGain() == preparedZone.zone.getGain() ? dupSV : false;
+                    dupSV = preparedZoneComp.hasLoop == preparedZone.hasLoop ? dupSV : false;
+                    dupSV = preparedZoneComp.loopStart == preparedZone.loopStart ? dupSV : false;
+                    dupSV = preparedZoneComp.loopEnd == preparedZone.loopEnd ? dupSV : false;
+                    dupSV = preparedZoneComp.loopUntilRelease == preparedZone.loopUntilRelease ? dupSV : false;
+                    dupSV = envCompA.getAttackTime() == envCompB.getAttackTime() ? dupSV : false;
+                    dupSV = envCompA.getDecayTime() == envCompB.getDecayTime() ? dupSV : false;
+                    dupSV = envCompA.getSustainLevel() == envCompB.getSustainLevel() ? dupSV : false;
+                    dupSV = envCompA.getReleaseTime() == envCompB.getReleaseTime() ? dupSV : false;
+                    if (dupSV == true)
+                    {
+                        preparedZone.id = preparedZoneComp.id;
+                        break;
+                    }
+                    else
+                    {
+                        dupSV = false;
+                    }
                 }
-                else
+                if (dupSV == false)
                 {
-                    preparedZone.id = subVoices.size () + 1;
-                    subVoices.add (preparedZone);
+                    if (subVoices.size () >= MAX_SUB_VOICES)
+                    {
+                        preparedZone.id = -1;
+                        numSkipped++;
+                    }
+                    else
+                    {
+                        preparedZone.id = subVoices.size () + 1;
+                        subVoices.add (preparedZone);
+                    }
                 }
+            }
             if (preparedZone.id > 0)
                 mapping[key] = (byte) preparedZone.id;
         }
