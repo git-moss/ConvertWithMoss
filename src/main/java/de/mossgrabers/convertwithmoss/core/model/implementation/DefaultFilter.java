@@ -65,6 +65,14 @@ public class DefaultFilter implements IFilter
 
     /** {@inheritDoc} */
     @Override
+    public void setCutoff (final double cutoff)
+    {
+        this.cutoff = cutoff;
+    }
+
+
+    /** {@inheritDoc} */
+    @Override
     public double getResonance ()
     {
         return this.resonance;

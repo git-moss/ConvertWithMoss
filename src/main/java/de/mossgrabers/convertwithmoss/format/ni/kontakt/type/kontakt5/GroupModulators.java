@@ -19,6 +19,7 @@ import de.mossgrabers.convertwithmoss.core.model.ILfoModulator;
 import de.mossgrabers.convertwithmoss.core.model.ISampleZone;
 import de.mossgrabers.convertwithmoss.core.model.enumeration.LfoWaveform;
 import de.mossgrabers.convertwithmoss.file.StreamUtils;
+import de.mossgrabers.convertwithmoss.format.ni.kontakt.AttackVelocityModulation;
 import de.mossgrabers.convertwithmoss.format.ni.kontakt.LfoIntensityConverter;
 
 
@@ -72,6 +73,13 @@ final class GroupModulators
         8, 0, 50, 0, 0, 0, 0, 114, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -128, 63, 0, 0, 0, 63, 0, 0, 0, 0, 1, 0,
         0, -128, -65, 0, 0, 0, 0, 0, 0, -128, 63, 0, 0, 0, -128, -65, 0, 0, 0, 0, 0, 0, -128, 63, 0
     };
+
+    // The second block of a glide (the source of an internal modulator), taken from a file saved by
+    // Kontakt 8. The mode is 'Time', i.e. the time does not depend on the interval
+    private static final byte [] GLIDE_BLOCK             =
+    {
+        11, 0, 24, 0, 0, 0, 0, 81, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, -128, -65, 0, 0, 0, 0, 0, 0, -128, 63, 0
+    };
     //@formatter:on
 
     // The parameter names of the modulation targets
@@ -84,9 +92,11 @@ final class GroupModulators
     // The index of the modulation source type of internal modulators
     private static final int                   SOURCE_INDEX_ENVELOPE   = 2;
     private static final int                   SOURCE_INDEX_LFO        = 1;
+    private static final int                   SOURCE_INDEX_GLIDE      = 5;
     // Unknown values found in the internal modulators of envelopes and LFOs saved by Kontakt 7
     private static final int                   UNKNOWN_ENVELOPE        = 0;
     private static final int                   UNKNOWN_LFO             = 3;
+    private static final int                   UNKNOWN_GLIDE           = 3;
     private static final String                SOURCE_AHDSR            = "ENV_AHDSR";
 
     // The source types of external modulators
@@ -102,6 +112,8 @@ final class GroupModulators
     private static final int                   LFO_DELAY               = 13;
     private static final int                   LFO_FREQUENCY           = 17;
     private static final int                   LFO_START_PHASE         = 25;
+    // The offset of the time in milliseconds in the glide block
+    private static final int                   GLIDE_TIME              = 13;
 
     // The private data of a group starts with the output routing table (136 entries of 12 bytes)
     // followed by 25 unknown bytes, the version of the insert effects (16 bit) and the 8 slots
@@ -151,15 +163,16 @@ final class GroupModulators
 
 
     /**
-     * Creates the internal modulators of a group: the amplitude envelope and optionally a pitch
-     * envelope.
+     * Creates the internal modulators of a group: the amplitude envelope and optionally the pitch
+     * and cutoff envelopes, the oscillators and a glide.
      *
      * @param ampEnvelopeTemplate The template for the amplitude envelope (an AHDSR envelope which
      *            modulates the volume)
      * @param zone The zone from which to take the envelopes
+     * @param portamentoTime The portamento time in seconds, 0 for no portamento
      * @return The parameter array chunk which contains the modulators
      */
-    static KontaktPresetChunk createInternalModulators (final KontaktPresetChunk ampEnvelopeTemplate, final ISampleZone zone)
+    static KontaktPresetChunk createInternalModulators (final KontaktPresetChunk ampEnvelopeTemplate, final ISampleZone zone, final double portamentoTime)
     {
         final List<KontaktPresetChunk> modulators = new ArrayList<> ();
 
@@ -167,7 +180,7 @@ final class GroupModulators
         final IEnvelope ampEnvelope = ampModulator.getSource ();
         final byte [] ampData = ampEnvelopeTemplate.getPublicData ().clone ();
         setIntensity (ampData, BLOCK1_OFFSET, Math.clamp (ampModulator.getDepth (), 0, 1));
-        setEnvelope (ampData, -ampEnvelope.getAttackSlope (), limitToDefault (ampEnvelope.getAttackTime (), 0), limitToDefault (ampEnvelope.getHoldTime (), 0), limitToDefault (ampEnvelope.getDecayTime (), 0), limitToDefault (ampEnvelope.getSustainLevel (), 1), limitToDefault (ampEnvelope.getReleaseTime (), 1));
+        setEnvelope (ampData, -ampEnvelope.getAttackSlope (), AttackVelocityModulation.create (ampEnvelope).attackTime (), limitToDefault (ampEnvelope.getHoldTime (), 0), limitToDefault (ampEnvelope.getDecayTime (), 0), limitToDefault (ampEnvelope.getSustainLevel (), 1), limitToDefault (ampEnvelope.getReleaseTime (), 1));
         modulators.add (createChunk (ampEnvelopeTemplate.getId (), ampData));
 
         // The depth of the model is relative to MAX_ENVELOPE_DEPTH cents
@@ -208,6 +221,15 @@ final class GroupModulators
         if (filterOpt.isPresent ())
             addLfo (modulators, TARGET_CUTOFF, "FILTERCUTOFF", filterOpt.get ().getCutoffLfoModulator (), CUTOFF_LFO_CONVERTER);
 
+        // Must be the last one, the external modulators reference the oscillators by their index
+        if (portamentoTime > 0)
+        {
+            final byte [] glideBlock = GLIDE_BLOCK.clone ();
+            writeFloat (glideBlock, GLIDE_TIME, portamentoTime * 1000.0);
+            final byte [] glideData = createInternalModulator (TARGET_PITCH, 1, "GLIDE_PITCH", true, UNKNOWN_GLIDE, "GLIDE", SOURCE_INDEX_GLIDE, glideBlock);
+            modulators.add (createChunk (KontaktPresetChunkID.PAR_INTERNAL_MOD, glideData));
+        }
+
         // The IDs of the internal modulators are their indices
         setModulatorIds (modulators, true, 0);
         return createParameterArray (KontaktPresetChunkID.PARAMETER_ARRAY_16, modulators);
@@ -215,14 +237,16 @@ final class GroupModulators
 
 
     /**
-     * Creates the external modulators of a group: velocity to volume and pitch-bend.
+     * Creates the external modulators of a group: velocity to volume, attack and cutoff,
+     * pitch-bend, key position to cutoff and modulation wheel to the oscillators.
      *
      * @param velocityTemplate The template for the velocity to volume modulator
      * @param pitchbendTemplate The template for the pitch-bend modulator
      * @param zone The zone from which to take the modulation intensities
+     * @param portamentoTime The portamento time in seconds, 0 for no portamento
      * @return The parameter array chunk which contains the modulators
      */
-    static KontaktPresetChunk createExternalModulators (final KontaktPresetChunk velocityTemplate, final KontaktPresetChunk pitchbendTemplate, final ISampleZone zone)
+    static KontaktPresetChunk createExternalModulators (final KontaktPresetChunk velocityTemplate, final KontaktPresetChunk pitchbendTemplate, final ISampleZone zone, final double portamentoTime)
     {
         final List<KontaktPresetChunk> modulators = new ArrayList<> ();
 
@@ -234,6 +258,11 @@ final class GroupModulators
         final byte [] pitchbendData = pitchbendTemplate.getPublicData ().clone ();
         setIntensity (pitchbendData, EXTERNAL_BLOCK_OFFSET, Math.clamp (zone.getBendUp () / PITCH_INTENSITY_CENTS, -1.0, 1.0));
         modulators.add (createChunk (pitchbendTemplate.getId (), pitchbendData));
+
+        // The amplitude envelope is always the first internal modulator
+        final double attackIntensity = AttackVelocityModulation.create (zone.getAmplitudeEnvelopeModulator ().getSource ()).intensity ();
+        if (attackIntensity != 0)
+            modulators.add (createExternalModulator (velocityTemplate, AttackVelocityModulation.TARGET_ATTACK, 0, attackIntensity, "VEL_ATTACK", SOURCE_VELOCITY, -1));
 
         final Optional<IFilter> filterOpt = zone.getFilter ();
         if (filterOpt.isPresent ())
@@ -259,6 +288,9 @@ final class GroupModulators
         slot = addModWheelModulator (modulators, velocityTemplate, zone.getAmplitudeLfoModulator (), LfoIntensityConverter.VOLUME, slot);
         if (filterOpt.isPresent ())
             slot = addModWheelModulator (modulators, velocityTemplate, filterOpt.get ().getCutoffLfoModulator (), CUTOFF_LFO_CONVERTER, slot);
+
+        if (portamentoTime > 0)
+            slot++;
 
         // The IDs of the external modulators follow the ones of the internal modulators, which
         // are their slot indices (slot is now the number of internal modulators)
@@ -594,8 +626,8 @@ final class GroupModulators
      *
      * @param template The template of an external modulator
      * @param target The name of the modulated parameter
-     * @param targetIndex The slot index of the internal modulator if the target is its intensity,
-     *            otherwise -1
+     * @param targetIndex The slot index of the internal modulator if the target is its intensity or
+     *            attack, otherwise -1
      * @param intensity The modulation intensity
      * @param sourceName The name of the source
      * @param sourceType The type of the source
@@ -662,8 +694,8 @@ final class GroupModulators
      * @param out Where to write to
      * @param target The name of the modulated parameter
      * @param description The description
-     * @param targetIndex The slot index of the internal modulator whose intensity is modulated, -1
-     *            if not used
+     * @param targetIndex The slot index of the internal modulator whose intensity or attack is
+     *            modulated, -1 if not used
      * @throws IOException Could not write
      */
     private static void writeModulatedParameter (final ByteArrayOutputStream out, final String target, final String description, final int targetIndex) throws IOException
@@ -677,10 +709,11 @@ final class GroupModulators
         StreamUtils.writeUnsigned16 (out, 0, false);
         writeAscii (out, description);
         // Parameters of other objects are followed by the index of that object: the insert effect
-        // slot of the filter and the slot of the internal modulator whose intensity is modulated
+        // slot of the filter and the slot of the internal modulator whose intensity or attack is
+        // modulated
         if (TARGET_CUTOFF.equals (target))
             out.write (FILTER_SLOT);
-        else if (TARGET_INTENSITY.equals (target))
+        else if (TARGET_INTENSITY.equals (target) || AttackVelocityModulation.TARGET_ATTACK.equals (target))
             out.write (targetIndex);
         out.write (0);
         out.write (0);

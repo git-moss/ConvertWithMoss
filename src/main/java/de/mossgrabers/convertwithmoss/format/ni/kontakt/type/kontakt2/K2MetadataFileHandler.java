@@ -156,6 +156,22 @@ public class K2MetadataFileHandler extends AbstractNKIMetadataFileHandler
 
     /** {@inheritDoc} */
     @Override
+    protected boolean supportsGlide ()
+    {
+        return true;
+    }
+
+
+    /** {@inheritDoc} */
+    @Override
+    protected boolean supportsAttackModulation ()
+    {
+        return true;
+    }
+
+
+    /** {@inheritDoc} */
+    @Override
     protected String getTemplatePrefix ()
     {
         return "Kontakt2";

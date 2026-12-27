@@ -254,7 +254,9 @@ public class AkaiMPC2000DiskImage
                 return output.toByteArray ();
             }
 
-            final int bytesToRead = Math.min (bytesRemaining, this.bootSector.sectorsPerCluster * this.bootSector.bytesPerSector);
+            // The last cluster might be cut off if the disk image is incomplete
+            final int clusterSize = Math.min (this.bootSector.sectorsPerCluster * this.bootSector.bytesPerSector, this.diskImage.length - clusterOffset);
+            final int bytesToRead = Math.min (bytesRemaining, clusterSize);
 
             output.write (this.diskImage, clusterOffset, bytesToRead);
             bytesRemaining -= bytesToRead;

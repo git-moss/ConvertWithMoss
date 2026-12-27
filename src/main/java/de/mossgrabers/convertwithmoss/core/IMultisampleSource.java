@@ -18,6 +18,8 @@ import de.mossgrabers.convertwithmoss.core.model.IEnvelopeModulator;
 import de.mossgrabers.convertwithmoss.core.model.IFilter;
 import de.mossgrabers.convertwithmoss.core.model.IGroup;
 import de.mossgrabers.convertwithmoss.core.model.ISampleZone;
+import de.mossgrabers.convertwithmoss.core.model.enumeration.PlayLogic;
+import de.mossgrabers.convertwithmoss.core.model.enumeration.TriggerType;
 
 
 /**
@@ -407,6 +409,55 @@ public interface IMultisampleSource extends ISource
      *            specified
      */
     void setPolyphony (int polyphony);
+
+
+    /**
+     * Get the polyphony for a destination which counts each playing sample zone as a voice. If a
+     * monophonic instrument plays several zones with one key (e.g. layers or a left and a right
+     * zone) it needs a voice for each of them, otherwise only one of them would be heard.
+     *
+     * @return The maximum number of simultaneous voices, 0 if the polyphony is not specified
+     */
+    default int getZonePolyphony ()
+    {
+        final int polyphony = this.getPolyphony ();
+        if (polyphony != 1 && !this.isMonophonicLegato ())
+            return polyphony;
+
+        // Count the zones which are started together by each key and velocity
+        final int [] [] numZones = new int [128] [128];
+        final int defaultKeySwitch = this.hasKeySwitches () ? this.findDefaultKeySwitch () : -1;
+        for (final IGroup group: this.getGroups ())
+        {
+            if (group.getTrigger () == TriggerType.RELEASE || group.getKeySwitch () >= 0 && group.getKeySwitch () != defaultKeySwitch)
+                continue;
+            for (final ISampleZone zone: group.getSampleZones ())
+            {
+                final boolean isAlternative = zone.getPlayLogic () != PlayLogic.ALWAYS && zone.getSequencePosition () > 1;
+                if (isAlternative || zone.getTrigger () == TriggerType.RELEASE)
+                    continue;
+                for (int key = Math.max (0, zone.getKeyLow ()); key <= Math.min (127, zone.getKeyHigh ()); key++)
+                    for (int velocity = Math.max (1, zone.getVelocityLow ()); velocity <= Math.min (127, zone.getVelocityHigh ()); velocity++)
+                        numZones[key][velocity]++;
+            }
+        }
+
+        // Use the most common number, there can be more zones in cross-fades
+        final Map<Integer, Integer> frequencies = new TreeMap<> ();
+        for (final int [] keyZones: numZones)
+            for (final int count: keyZones)
+                if (count > 0)
+                    frequencies.merge (Integer.valueOf (count), Integer.valueOf (1), Integer::sum);
+        int result = 1;
+        int maxFrequency = 0;
+        for (final Map.Entry<Integer, Integer> entry: frequencies.entrySet ())
+            if (entry.getValue ().intValue () > maxFrequency)
+            {
+                maxFrequency = entry.getValue ().intValue ();
+                result = entry.getKey ().intValue ();
+            }
+        return result;
+    }
 
 
     /**

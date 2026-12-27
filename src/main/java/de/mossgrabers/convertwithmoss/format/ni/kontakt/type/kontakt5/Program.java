@@ -87,6 +87,7 @@ public class Program
     private long                        loadingFlags             = 32;
     private boolean                     groupSolo                = false;
     private int                         maxVoices                = 0;
+    private double                      portamentoTime           = 0;
     private int                         instrumentCategory1      = 0;
     private int                         instrumentCategory2      = 0;
     private int                         instrumentCategory3      = 0;
@@ -559,7 +560,7 @@ public class Program
                 // The filter is stored as an insert effect in the private data
                 final ISampleZone settingZone = this.groupSettingZones.get (i);
                 groupChunk.setPrivateData (GroupModulators.createPrivateData (GROUP_PRIVATE_DATA, settingZone));
-                groupChunk.setChildren (createGroupChildren (templateChildren, settingZone, group.getKeySwitch ()));
+                groupChunk.setChildren (createGroupChildren (templateChildren, settingZone, group.getKeySwitch (), this.portamentoTime));
             }
             else
             {
@@ -580,9 +581,10 @@ public class Program
      * @param templateChildren The children of the template group
      * @param zone The zone from which to take the settings
      * @param keySwitch The key-switch of the group, -1 if none
+     * @param portamentoTime The portamento time in seconds, 0 for no portamento
      * @return The children
      */
-    private static List<KontaktPresetChunk> createGroupChildren (final List<KontaktPresetChunk> templateChildren, final ISampleZone zone, final int keySwitch)
+    private static List<KontaktPresetChunk> createGroupChildren (final List<KontaktPresetChunk> templateChildren, final ISampleZone zone, final int keySwitch, final double portamentoTime)
     {
         final List<KontaktPresetChunk> children = new ArrayList<> ();
         for (final KontaktPresetChunk child: templateChildren)
@@ -590,13 +592,13 @@ public class Program
             {
                 case KontaktPresetChunkID.PARAMETER_ARRAY_16:
                     // Contains the AHDSR envelope which modulates the volume
-                    children.add (child.getChildren ().isEmpty () ? child : GroupModulators.createInternalModulators (child.getChildren ().get (0), zone));
+                    children.add (child.getChildren ().isEmpty () ? child : GroupModulators.createInternalModulators (child.getChildren ().get (0), zone, portamentoTime));
                     break;
 
                 case KontaktPresetChunkID.PARAMETER_ARRAY_32:
                     // Contains velocity to volume and pitch-bend
                     final List<KontaktPresetChunk> externalModulators = child.getChildren ();
-                    children.add (externalModulators.size () < 2 ? child : GroupModulators.createExternalModulators (externalModulators.get (0), externalModulators.get (1), zone));
+                    children.add (externalModulators.size () < 2 ? child : GroupModulators.createExternalModulators (externalModulators.get (0), externalModulators.get (1), zone, portamentoTime));
                     break;
 
                 case KontaktPresetChunkID.STAR_CRIT_LIST:
@@ -769,8 +771,9 @@ public class Program
         this.instrumentVolume = 1.0f;
         this.instrumentPan = 0;
         this.instrumentTune = 1.0f;
-        final int polyphony = source.getPolyphony ();
+        final int polyphony = source.getZonePolyphony ();
         this.maxVoices = polyphony > 0 ? Math.min (polyphony, MAX_VOICES) : DEFAULT_MAX_VOICES;
+        this.portamentoTime = source.getPortamentoTime ();
 
         final IMetadata metadata = source.getMetadata ();
         final String category = metadata.getCategory ();

@@ -41,6 +41,7 @@ public class InternalModulator
     private static final int               SOURCE_INDEX_ENVELOPE              = 0;
     private static final int               SOURCE_INDEX_LFO                   = 1;
     private static final int               SOURCE_INDEX_ENVELOPE2             = 2;
+    private static final int               SOURCE_INDEX_GLIDE                 = 5;
 
     // Flag of a modulated parameter which inverts the modulation
     private static final int               FLAG_INVERT                        = 0x02;
@@ -62,6 +63,14 @@ public class InternalModulator
     private static final int               LFO_WAVEFORM_TRIANGLE              = 2;
     private static final int               LFO_WAVEFORM_SAWTOOTH              = 3;
     private static final int               LFO_WAVEFORM_RANDOM                = 4;
+
+    // The glide data contains the mode (32 bit) at offset 9, followed by the time (in ms) and the
+    // note value if the time is synchronized to the tempo, otherwise -1 (both floats)
+    private static final int               GLIDE_MODE_OFFSET                  = 9;
+    private static final int               GLIDE_TIME_OFFSET                  = 13;
+    private static final int               GLIDE_NOTE_VALUE_OFFSET            = 17;
+    // The time is the one of a semi-tone ('Speed'), otherwise ('Time') the one of each interval
+    private static final int               GLIDE_MODE_SPEED                   = 1;
 
     // The offsets of the decay 1, break and decay 2 values of a decay-break-decay envelope
     private static final int               DBD_DECAY1_OFFSET                  = 34;
@@ -89,6 +98,7 @@ public class InternalModulator
     private float                          lfoDelay                           = 0;
     private float                          lfoFrequency                       = 0;
     private float                          lfoStartPhase                      = 0;
+    private double                         glideTime                          = 0;
 
 
     /** All attributes of a modulated parameter. */
@@ -198,6 +208,21 @@ public class InternalModulator
     public Optional<ILfoModulator> getPitchLfo ()
     {
         return this.createLfoModulator (PARAMETER_NAME_PITCH);
+    }
+
+
+    /**
+     * Get the time of the glide (portamento) if the modulator is a glide which modulates the pitch.
+     *
+     * @return The time in seconds to glide by one octave, 0 if there is none
+     */
+    public double getGlideTime ()
+    {
+        if (this.isBypassed || this.modulationSourceIndex != SOURCE_INDEX_GLIDE)
+            return 0;
+        // An inverted glide starts at the opposite side of the note
+        final Optional<ModulatedParameter> pitchParameter = this.getModulatedParameter (PARAMETER_NAME_PITCH);
+        return pitchParameter.isPresent () && pitchParameter.get ().getIntensity () > 0 ? this.glideTime : 0;
     }
 
 
@@ -424,6 +449,12 @@ public class InternalModulator
             return;
         }
 
+        if (this.modulationSourceIndex == SOURCE_INDEX_GLIDE)
+        {
+            this.readGlide (data);
+            return;
+        }
+
         if (!this.isEnvelopeModulator ())
             return;
 
@@ -482,6 +513,20 @@ public class InternalModulator
         this.lfoDelay = readFloat (data, LFO_DELAY_OFFSET);
         this.lfoFrequency = readFloat (data, LFO_FREQUENCY_OFFSET);
         this.lfoStartPhase = readFloat (data, LFO_START_PHASE_OFFSET);
+    }
+
+
+    /**
+     * Reads the settings of a glide. A time which is synchronized to the tempo is not supported.
+     *
+     * @param data The data of the second block
+     */
+    private void readGlide (final byte [] data)
+    {
+        if (GLIDE_NOTE_VALUE_OFFSET + 4 > data.length || readFloat (data, GLIDE_NOTE_VALUE_OFFSET) >= 0)
+            return;
+        final double time = Math.max (0, readFloat (data, GLIDE_TIME_OFFSET)) / 1000.0;
+        this.glideTime = readUnsigned32 (data, GLIDE_MODE_OFFSET) == GLIDE_MODE_SPEED ? time * 12.0 : time;
     }
 
 

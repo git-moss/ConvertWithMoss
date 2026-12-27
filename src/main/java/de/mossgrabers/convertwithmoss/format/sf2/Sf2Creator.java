@@ -66,6 +66,11 @@ public class Sf2Creator extends AbstractCreator<Sf2CreatorUI>
     }, -1, true);
 
     private static final int                    PADDING                  = 46;
+    /** The range of the cutoff in absolute cents (about 20Hz to 20kHz). */
+    private static final int                    MIN_CUTOFF               = 1500;
+    private static final int                    MAX_CUTOFF               = 13500;
+    /** The key to which the model relates the key tracking of the cutoff. */
+    private static final int                    CUTOFF_CENTER_KEY        = 60;
 
     /** The minimum of all envelope time generators of the SoundFont specification. */
     private static final int                    MIN_ENVELOPE_TIMECENTS   = -12000;
@@ -480,11 +485,15 @@ public class Sf2Creator extends AbstractCreator<Sf2CreatorUI>
             final IFilter filter = filterOpt.get ();
             if (filter.getType () == FilterType.LOW_PASS)
             {
-                final double frequency = filter.getCutoff ();
                 final double resonance = filter.getResonance () * IFilter.MAX_RESONANCE;
 
                 // The range of the cutoff is [1500..13500] in absolute cents (about 20Hz to 20kHz)
-                instrumentZone.addGenerator (Generator.INITIAL_FILTER_CUTOFF, Math.clamp (Generator.frequencyToCents (frequency), 1500, 13500));
+                final double velocityDepth = filter.getCutoffVelocityModulator ().getDepth ();
+                final int cutoff = Math.clamp (Generator.frequencyToCents (getCenterCutoff (sampleZone, filter)), MIN_CUTOFF, MAX_CUTOFF);
+                // The modulator which opens the filter with the velocity does not change the cutoff
+                // at the highest velocity, the one which closes it not at the velocity 0
+                final int cutoffAtMaximum = Math.clamp (cutoff + Math.round (velocityDepth * IFilter.MAX_VELOCITY_CUTOFF_DEPTH), MIN_CUTOFF, MAX_CUTOFF);
+                instrumentZone.addGenerator (Generator.INITIAL_FILTER_CUTOFF, Math.max (cutoff, cutoffAtMaximum));
                 // The resonance is stored in centi-bel (dB * 10) in the range of [0..960]
                 instrumentZone.addSignedGenerator (Generator.INITIAL_FILTER_RESONANCE, Math.clamp (Math.round (resonance * 10.0), 0, 960));
 
@@ -505,8 +514,8 @@ public class Sf2Creator extends AbstractCreator<Sf2CreatorUI>
                 }
 
                 // Velocity to cutoff: the linear modulator of the SoundFont default, which lowers
-                // the cutoff by up to 2400 cent at velocity 0 and leaves it alone at velocity 127
-                addVelocityModulator (instrumentZone, Generator.INITIAL_FILTER_CUTOFF, Sf2Modulator.SOURCE_TYPE_LINEAR, filter.getCutoffVelocityModulator ().getDepth (), -2400);
+                // the cutoff at velocity 0 and leaves it alone at velocity 127
+                addVelocityModulator (instrumentZone, Generator.INITIAL_FILTER_CUTOFF, Sf2Modulator.SOURCE_TYPE_LINEAR, (cutoffAtMaximum - cutoff) / (double) IFilter.MAX_VELOCITY_CUTOFF_DEPTH, -IFilter.MAX_VELOCITY_CUTOFF_DEPTH);
 
                 // The modulation oscillator is shared with the amplitude modulation, if both are
                 // used the rate and delay of the amplitude modulation are applied
@@ -530,6 +539,21 @@ public class Sf2Creator extends AbstractCreator<Sf2CreatorUI>
         instrumentZone.addGenerator (Generator.SAMPLE_ID, sampleDescriptor.getSampleIndex ());
 
         return modulationLfoCollision;
+    }
+
+
+    /**
+     * Get the cutoff in the middle of the key range of a zone. SoundFont 2 has no key tracking of
+     * the cutoff, the one of the model is relative to the key 60.
+     *
+     * @param sampleZone The zone
+     * @param filter The filter of the zone
+     * @return The cutoff in Hertz
+     */
+    private static double getCenterCutoff (final ISampleZone sampleZone, final IFilter filter)
+    {
+        final double centerKey = (Math.max (sampleZone.getKeyLow (), 0) + Math.min (sampleZone.getKeyHigh (), 127)) / 2.0;
+        return filter.getCutoff () * Math.pow (2, filter.getCutoffKeyTracking () * (centerKey - CUTOFF_CENTER_KEY) / 12.0);
     }
 
 

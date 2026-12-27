@@ -19,6 +19,8 @@ public class ASeriesWave
 {
     /** The size of the header in front of the audio. */
     public static final int  HEADER_SIZE        = 0x200;
+    /** The size of the shorter header of the waves on floppy disks. */
+    private static final int HEADER_SIZE_FLOPPY = 0xCC;
 
     private static final int OFFSET_DATA_SIZE   = 0x1C;
     private static final int OFFSET_DATA_SIZE_2 = 0x20;
@@ -61,8 +63,8 @@ public class ASeriesWave
      */
     public static ASeriesWave read (final byte [] data) throws IOException
     {
-        if (!ASeriesFile.KIND_WAVE.equals (ASeriesFile.getKind (data)) || data.length < HEADER_SIZE)
-            throw new IOException ("Not an A-series wave file.");
+        if (!ASeriesFile.KIND_WAVE.equals (ASeriesFile.getKind (data)) || data.length < HEADER_SIZE_FLOPPY)
+            throw new IOException ("The data is damaged (not a valid A-series wave).");
 
         final int headerSize = ASeriesFile.readInt32 (data, 0x10);
         final int start = headerSize > 0 && headerSize <= data.length ? headerSize : HEADER_SIZE;
@@ -70,7 +72,7 @@ public class ASeriesWave
         if (size <= 0 || size > data.length - start)
             size = data.length - start;
         size &= ~1;
-        if (size == 0)
+        if (size <= 0)
             throw new IOException ("The wave does not contain any audio.");
         final byte [] audio = new byte [size];
         System.arraycopy (data, start, audio, 0, size);

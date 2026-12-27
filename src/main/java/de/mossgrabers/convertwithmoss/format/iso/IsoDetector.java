@@ -21,6 +21,7 @@ import de.mossgrabers.convertwithmoss.format.emu.emulator4.Emulator4Detector;
 import de.mossgrabers.convertwithmoss.format.ensoniq.epsasr.EnsoniqEpsAsrDetector;
 import de.mossgrabers.convertwithmoss.format.roland.s5xx.S5xxDetector;
 import de.mossgrabers.convertwithmoss.format.roland.s7xx.S770Detector;
+import de.mossgrabers.convertwithmoss.format.yamaha.aseries.ASeriesCdRom;
 import de.mossgrabers.convertwithmoss.format.yamaha.aseries.ASeriesDetector;
 
 
@@ -87,6 +88,9 @@ public class IsoDetector extends AbstractIsoDetector<AkaiS1000DetectorUI>
                 return this.ensoniqDetector.readPresetFile (sourceFile);
 
             case ISO_9660:
+                // Most samplers have their own CD-ROM format, the Yamaha A-series is an exception
+                if (ASeriesCdRom.isCdRom (sourceFile))
+                    return this.processASeriesDisk (sourceFile);
                 this.notifier.logError ("IDS_ISO_UNSUPPORTED_9660");
                 return Collections.emptyList ();
 
@@ -101,10 +105,7 @@ public class IsoDetector extends AbstractIsoDetector<AkaiS1000DetectorUI>
                 return this.rolandS7xxDetector.readPresetFile (sourceFile);
 
             case YAMAHA_A_SERIES:
-                this.notifier.log (IDS_ISO_PROCESSING_FORMAT, IsoFormat.getName (isoFormat));
-                this.yamahaASeriesDetector.setSourceFolder (this.sourceFolder);
-                this.yamahaASeriesDetector.setSettings (this.settingsConfiguration);
-                return this.yamahaASeriesDetector.readDiskImage (sourceFile);
+                return this.processASeriesDisk (sourceFile);
 
             case UNKNOWN:
             default:
@@ -146,6 +147,11 @@ public class IsoDetector extends AbstractIsoDetector<AkaiS1000DetectorUI>
                 break;
 
             case ISO_9660:
+                if (ASeriesCdRom.isCdRom (sourceFile))
+                {
+                    this.notifier.logError ("IDS_ISO_NO_PERFORMANCES", IsoFormat.getName (IsoFormat.YAMAHA_A_SERIES), sourceFile.getName ());
+                    return Collections.emptyList ();
+                }
                 this.notifier.logError ("IDS_ISO_UNSUPPORTED_9660");
                 return Collections.emptyList ();
 
@@ -161,6 +167,21 @@ public class IsoDetector extends AbstractIsoDetector<AkaiS1000DetectorUI>
         if (results.isEmpty ())
             this.notifier.logError ("IDS_ISO_NO_PERFORMANCES", IsoFormat.getName (isoFormat), sourceFile.getName ());
         return results;
+    }
+
+
+    /**
+     * Read a hard disk, floppy disk or CD-ROM image of the Yamaha A3000/A4000/A5000.
+     *
+     * @param sourceFile The image file
+     * @return The multi-sample sources
+     */
+    private List<IMultisampleSource> processASeriesDisk (final File sourceFile)
+    {
+        this.notifier.log (IDS_ISO_PROCESSING_FORMAT, IsoFormat.getName (IsoFormat.YAMAHA_A_SERIES));
+        this.yamahaASeriesDetector.setSourceFolder (this.sourceFolder);
+        this.yamahaASeriesDetector.setSettings (this.settingsConfiguration);
+        return this.yamahaASeriesDetector.readDiskImage (sourceFile);
     }
 
 

@@ -155,6 +155,8 @@ public class SfzOpcode
     public static final String AMPEG_START           = "ampeg_start";
     /** SFZ v1. The EG attack time. */
     public static final String AMPEG_ATTACK          = "ampeg_attack";
+    /** SFZ v1. The change of the EG attack time at the maximum velocity. */
+    public static final String AMPEG_VEL2ATTACK      = "ampeg_vel2attack";
     /** SFZ v1. The EG hold time. */
     public static final String AMPEG_HOLD            = "ampeg_hold";
     /** SFZ v1. The EG decay time. */
@@ -278,6 +280,8 @@ public class SfzOpcode
     public static final String FIL_VELOCITY_TRACK    = "fil_veltrack";
     /** Filter cutoff key tracking. */
     public static final String FIL_KEY_TRACK         = "fil_keytrack";
+    /** SFZ v1. The key at which the filter cutoff key tracking has no effect. */
+    public static final String FIL_KEY_CENTER        = "fil_keycenter";
     /** SFZ v2. The modulation of the filter cutoff by the modulation wheel (MIDI CC 1) in cent. */
     public static final String CUTOFF_ONCC1          = "cutoff_oncc1";
     /**

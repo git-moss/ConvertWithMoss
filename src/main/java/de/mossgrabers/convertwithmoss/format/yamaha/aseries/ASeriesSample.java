@@ -5,6 +5,7 @@
 package de.mossgrabers.convertwithmoss.format.yamaha.aseries;
 
 import java.io.IOException;
+import java.util.Arrays;
 
 
 /**
@@ -56,6 +57,31 @@ public class ASeriesSample
     /** The panning which plays each note at a random position. */
     public static final int     PAN_RANDOM                 = -64;
 
+    /** The function of a controller which changes the pitch depth of the LFO. */
+    public static final int     FUNCTION_LFO_PITCH         = 1;
+    /** The function of a controller which changes the amplitude depth of the LFO. */
+    public static final int     FUNCTION_LFO_AMPLITUDE     = 2;
+    /** The function of a controller which changes the cutoff depth of the LFO. */
+    public static final int     FUNCTION_LFO_CUTOFF        = 3;
+    /** The function of a controller which changes the cutoff. */
+    public static final int     FUNCTION_CUTOFF            = 4;
+
+    /** The portamento is switched off. */
+    public static final int     PORTAMENTO_OFF             = 0;
+    /** The portamento uses the settings of the program. */
+    public static final int     PORTAMENTO_PROGRAM         = 1;
+    /** Legato notes glide with a constant speed. */
+    public static final int     PORTAMENTO_RATE_FINGERED   = 2;
+    /** Legato notes glide with a constant time. */
+    public static final int     PORTAMENTO_TIME_FINGERED   = 4;
+
+    /** The amplitude rises with the attack rate. */
+    public static final int     ATTACK_MODE_RATE           = 0;
+    /** The full level is played immediately and held for the time of the attack. */
+    public static final int     ATTACK_MODE_HOLD           = 1;
+    /** There is no attack, the decay starts immediately. */
+    public static final int     ATTACK_MODE_NONE           = 2;
+
     /** The number of frames which the device does not play at the end of a wave. */
     public static final int     END_GUARD                  = 4;
 
@@ -67,6 +93,8 @@ public class ASeriesSample
 
     /** The offset of the parameter block. */
     private static final int    BLOCK                      = 0xA8;
+    /** The size of the parameter block, the one of the A3000 only has the main parameters. */
+    static final int            BLOCK_SIZE                 = 224;
     private static final int    OFFSET_SHORT_NAME          = 0x6C;
     private static final int    OFFSET_WAVE_LEFT           = 0x78;
     private static final int    OFFSET_WAVE_RIGHT          = 0x88;
@@ -91,19 +119,26 @@ public class ASeriesSample
     private static final int    P_FILTER_TYPE              = 97;
     private static final int    P_CUTOFF                   = 98;
     private static final int    P_RESONANCE                = 99;
+    private static final int    P_FILTER_SCALING           = 100;
+    private static final int    P_VELOCITY_TO_CUTOFF       = 104;
     private static final int    P_LEVEL                    = 110;
     private static final int    P_PAN                      = 111;
     private static final int    P_VELOCITY_HIGH            = 114;
     private static final int    P_VELOCITY_LOW             = 115;
+    private static final int    P_LEVEL_SCALING            = 116;
     private static final int    P_VELOCITY_SENSITIVITY     = 120;
     private static final int    P_ALTERNATE_GROUP          = 121;
     private static final int    P_FEG                      = 126;
+    private static final int    P_FEG_SCALING              = 133;
     private static final int    P_PEG                      = 137;
+    private static final int    P_PEG_SCALING              = 144;
     private static final int    P_PEG_RANGE                = 147;
     private static final int    P_AEG_ATTACK               = 148;
     private static final int    P_AEG_DECAY                = 149;
     private static final int    P_AEG_RELEASE              = 150;
     private static final int    P_AEG_SUSTAIN              = 153;
+    private static final int    P_AEG_MODE                 = 155;
+    private static final int    P_AEG_SCALING              = 156;
     private static final int    P_LFO_WAVE                 = 158;
     private static final int    P_LFO_SPEED                = 159;
     private static final int    P_LFO_DELAY                = 160;
@@ -113,8 +148,27 @@ public class ASeriesSample
     private static final int    P_LFO_AMPLITUDE_DEPTH      = 164;
     private static final int    P_FILTER_GAIN              = 169;
     private static final int    P_END_2                    = 180;
+    private static final int    P_CONTROLLERS              = 188;
+    private static final int    P_VELOCITY_FADE_HIGH       = 212;
+    private static final int    P_VELOCITY_FADE_LOW        = 213;
     private static final int    P_OUTPUT_1                 = 214;
     private static final int    P_LOOP_END                 = 184;
+    private static final int    P_PORTAMENTO               = 218;
+
+    private static final int    NUM_CONTROLLERS            = 6;
+    private static final int    CONTROLLER_SIZE            = 4;
+    /** The number of the modulation wheel as the device of a controller. */
+    private static final int    DEVICE_MOD_WHEEL           = 1;
+    /** The type of a controller which changes the value up and down from the center. */
+    private static final int    TYPE_BIPOLAR               = 1;
+    /** The controllers which are used for writing, the first 4 have a default function. */
+    private static final int [] FREE_CONTROLLERS           =
+    {
+        4,
+        5,
+        3,
+        2
+    };
 
     /** The value of the key high field which means 'the original key'. */
     private static final int    KEY_HIGH_ORIGINAL          = 128;
@@ -155,8 +209,29 @@ public class ASeriesSample
     public static ASeriesSample read (final byte [] data) throws IOException
     {
         if (!ASeriesFile.KIND_SAMPLE.equals (ASeriesFile.getKind (data)) || data.length < BLOCK + MAIN_PARAMETERS_SIZE)
-            throw new IOException ("Not an A-series sample file.");
-        return new ASeriesSample (data);
+            throw new IOException ("The data is damaged (not a valid A-series sample).");
+        return new ASeriesSample (data.length < BLOCK + BLOCK_SIZE ? addExtension (data, BLOCK) : data);
+    }
+
+
+    /**
+     * Add the parameters which the parameter block of the A3000 does not contain: its controllers
+     * are stored at the start of the block and its velocity cross-fade can only be switched on,
+     * which has a width of 5.
+     *
+     * @param data The data which ends with the main parameters
+     * @param blockOffset The offset of the parameter block
+     * @return The data with the complete parameter block
+     */
+    static byte [] addExtension (final byte [] data, final int blockOffset)
+    {
+        final byte [] result = Arrays.copyOf (data, blockOffset + BLOCK_SIZE);
+        Arrays.fill (result, blockOffset + MAIN_PARAMETERS_SIZE, result.length, (byte) 0);
+        System.arraycopy (data, blockOffset, result, blockOffset + P_CONTROLLERS, NUM_CONTROLLERS * CONTROLLER_SIZE);
+        final byte width = (byte) ((data[blockOffset + P_FLAGS] & 8) == 0 ? 0 : 5);
+        result[blockOffset + P_VELOCITY_FADE_HIGH] = width;
+        result[blockOffset + P_VELOCITY_FADE_LOW] = width;
+        return result;
     }
 
 
@@ -456,6 +531,326 @@ public class ASeriesSample
 
 
     /**
+     * Test if the sample fades out over the keys next to its key range.
+     *
+     * @return True if the key cross-fade is enabled
+     */
+    public boolean isKeyCrossfade ()
+    {
+        return (this.get (P_FLAGS) & 4) != 0;
+    }
+
+
+    /**
+     * Enable the key cross-fade.
+     */
+    public void setKeyCrossfade ()
+    {
+        this.set (P_FLAGS, this.get (P_FLAGS) | 4);
+    }
+
+
+    /**
+     * Get the width of the velocity cross-fade below the velocity range.
+     *
+     * @return The number of velocities over which the sample fades out
+     */
+    public int getVelocityCrossfadeLow ()
+    {
+        return this.get (P_VELOCITY_FADE_LOW);
+    }
+
+
+    /**
+     * Get the width of the velocity cross-fade above the velocity range.
+     *
+     * @return The number of velocities over which the sample fades out
+     */
+    public int getVelocityCrossfadeHigh ()
+    {
+        return this.get (P_VELOCITY_FADE_HIGH);
+    }
+
+
+    /**
+     * Set the widths of the velocity cross-fades.
+     *
+     * @param low The number of velocities below the velocity range
+     * @param high The number of velocities above the velocity range
+     */
+    public void setVelocityCrossfade (final int low, final int high)
+    {
+        this.set (P_VELOCITY_FADE_LOW, low);
+        this.set (P_VELOCITY_FADE_HIGH, high);
+    }
+
+
+    /**
+     * Get the change of the cutoff by the velocity.
+     *
+     * @return The sensitivity -63..63, 0 for the random modes
+     */
+    public int getVelocityToCutoff ()
+    {
+        final int value = this.getSigned (P_VELOCITY_TO_CUTOFF);
+        return value > 63 ? 0 : value;
+    }
+
+
+    /**
+     * Set the change of the cutoff by the velocity.
+     *
+     * @param sensitivity The sensitivity -63..63
+     */
+    public void setVelocityToCutoff (final int sensitivity)
+    {
+        this.set (P_VELOCITY_TO_CUTOFF, sensitivity);
+    }
+
+
+    /**
+     * Get the number of steps which the modulation wheel at its top adds to a parameter.
+     *
+     * @param function The function of the controller, one of the FUNCTION_* constants
+     * @return The number of steps, 0 if the wheel does not control the parameter
+     */
+    public double getModWheelSteps (final int function)
+    {
+        double steps = 0;
+        for (int i = 0; i < NUM_CONTROLLERS; i++)
+        {
+            final int offset = P_CONTROLLERS + i * CONTROLLER_SIZE;
+            if (this.get (offset) == DEVICE_MOD_WHEEL && this.get (offset + 1) == function)
+                // A bipolar controller does not change anything in the middle of the wheel
+                steps += this.getSigned (offset + 3) * (this.get (offset + 2) == TYPE_BIPOLAR ? 63 : 127) / ASeriesLaws.CONTROL_PER_STEP;
+        }
+        return steps;
+    }
+
+
+    /**
+     * Assign a parameter to the modulation wheel.
+     *
+     * @param function The function of the controller, one of the FUNCTION_* constants
+     * @param steps The number of steps which the wheel adds at its top, nothing is assigned if this
+     *            is less than the smallest range
+     */
+    public void setModWheelSteps (final int function, final double steps)
+    {
+        final int range = Math.clamp (Math.round (steps * ASeriesLaws.CONTROL_PER_STEP / 127.0), -63, 63);
+        if (range == 0)
+            return;
+        for (final int controller: FREE_CONTROLLERS)
+        {
+            if (this.get (P_CONTROLLERS + controller * CONTROLLER_SIZE) == DEVICE_MOD_WHEEL)
+                continue;
+            // The device stores the controllers at the start of the block as well
+            for (final int block: new int []
+            {
+                0,
+                P_CONTROLLERS
+            })
+            {
+                final int offset = block + controller * CONTROLLER_SIZE;
+                this.set (offset, DEVICE_MOD_WHEEL);
+                this.set (offset + 1, function);
+                this.set (offset + 2, 0);
+                this.set (offset + 3, range);
+            }
+            return;
+        }
+    }
+
+
+    /**
+     * Is the sample played monophonic? All monophonic samples of a program share one voice (each
+     * layer has its own). It is always played legato, the envelopes do not start again as long as
+     * another key is held.
+     *
+     * @return True if monophonic
+     */
+    public boolean isMonophonic ()
+    {
+        return (this.get (P_FLAGS) & 2) != 0;
+    }
+
+
+    /**
+     * Set the sample to be played monophonic.
+     */
+    public void setMonophonic ()
+    {
+        this.set (P_FLAGS, this.get (P_FLAGS) | 2);
+    }
+
+
+    /**
+     * Get the portamento.
+     *
+     * @return The type (one of the PORTAMENTO_* constants, 3 and 5 are the same as 2 and 4 but also
+     *         glide if no other key is held), the rate and the time
+     */
+    public int [] getPortamento ()
+    {
+        return new int []
+        {
+            this.get (P_PORTAMENTO),
+            this.get (P_PORTAMENTO + 1),
+            this.get (P_PORTAMENTO + 2)
+        };
+    }
+
+
+    /**
+     * Set the portamento.
+     *
+     * @param time The time in seconds to glide by one octave
+     */
+    public void setPortamento (final double time)
+    {
+        final long rate = ASeriesLaws.timeToPortamentoRate (time);
+        final boolean isRate = rate <= 127;
+        this.set (P_PORTAMENTO, isRate ? PORTAMENTO_RATE_FINGERED : PORTAMENTO_TIME_FINGERED);
+        if (isRate)
+            this.set (P_PORTAMENTO + 1, (int) rate);
+        else
+            this.set (P_PORTAMENTO + 2, ASeriesLaws.timeToPortamentoValue (time));
+    }
+
+
+    /**
+     * Get the attack mode of the amplitude envelope.
+     *
+     * @return The attack mode, one of the ATTACK_MODE_* constants
+     */
+    public int getAttackMode ()
+    {
+        return this.get (P_AEG_MODE);
+    }
+
+
+    /**
+     * Set the attack mode of the amplitude envelope.
+     *
+     * @param attackMode The attack mode, one of the ATTACK_MODE_* constants
+     */
+    public void setAttackMode (final int attackMode)
+    {
+        this.set (P_AEG_MODE, attackMode);
+    }
+
+
+    /**
+     * Get the scaling of the rates of the amplitude envelope.
+     *
+     * @return The key scaling (-7..7) and the velocity sensitivity (-63..63)
+     */
+    public int [] getAmplitudeEnvelopeScaling ()
+    {
+        return this.getEnvelopeScaling (P_AEG_SCALING);
+    }
+
+
+    /**
+     * Set the velocity sensitivity of the attack rate of the amplitude envelope.
+     *
+     * @param sensitivity The velocity sensitivity (-63..63)
+     */
+    public void setAttackVelocitySensitivity (final int sensitivity)
+    {
+        this.set (P_AEG_SCALING + 1, sensitivity);
+    }
+
+
+    /**
+     * Get the scaling of the rates of the filter envelope.
+     *
+     * @return The key scaling (-7..7) and the velocity sensitivity (-63..63)
+     */
+    public int [] getFilterEnvelopeScaling ()
+    {
+        return this.getEnvelopeScaling (P_FEG_SCALING);
+    }
+
+
+    /**
+     * Get the scaling of the rates of the pitch envelope.
+     *
+     * @return The key scaling (-7..7) and the velocity sensitivity (-63..63)
+     */
+    public int [] getPitchEnvelopeScaling ()
+    {
+        return this.getEnvelopeScaling (P_PEG_SCALING);
+    }
+
+
+    private int [] getEnvelopeScaling (final int offset)
+    {
+        return new int []
+        {
+            this.getSigned (offset),
+            this.getSigned (offset + 1)
+        };
+    }
+
+
+    /**
+     * Test if both waves of a stereo sample can be played as one stereo wave. This is not the case
+     * if they have different pitches (e.g. for a chorus effect), ranges or loops.
+     *
+     * @return True if they are played in the same way, also true for a mono sample
+     */
+    public boolean areWavesInParallel ()
+    {
+        if (this.getRightWaveName ().isBlank ())
+            return true;
+        if (this.getPitchWord (false) != this.getPitchWord (true) || this.getStart () != this.getInt32 (P_START + 4) || this.getEnd () != this.getInt32 (P_END + 4))
+            return false;
+        final int loopMode = this.getLoopMode ();
+        final boolean isLooped = loopMode == LOOP_MODE_LOOP || loopMode == LOOP_MODE_LOOP_THEN_END;
+        return !isLooped || this.getLoopStart () == this.getInt32 (P_LOOP_START + 4) && this.getLoopLength () == this.getInt32 (P_LOOP_LENGTH + 4);
+    }
+
+
+    /**
+     * Create a mono sample which only plays one of the waves of a stereo sample.
+     *
+     * @param isRight True for the right wave, false for the left one
+     * @return The mono sample with a copy of all parameters
+     */
+    public ASeriesSample createMono (final boolean isRight)
+    {
+        final ASeriesSample mono = new ASeriesSample (this.data.clone ());
+        final String waveName = isRight ? this.getRightWaveName () : this.getLeftWaveName ();
+        mono.setWaveNames (waveName, null);
+        if (isRight)
+        {
+            for (final int offset: new int []
+            {
+                P_KEY,
+                P_FINE
+            })
+                mono.set (offset, this.get (offset + 1));
+            for (final int offset: new int []
+            {
+                P_RATE,
+                P_PITCH
+            })
+                System.arraycopy (this.data, BLOCK + offset + 2, mono.data, BLOCK + offset, 2);
+            for (final int offset: new int []
+            {
+                P_START,
+                P_END,
+                P_LOOP_START,
+                P_LOOP_LENGTH
+            })
+                System.arraycopy (this.data, BLOCK + offset + 4, mono.data, BLOCK + offset, 4);
+        }
+        return mono;
+    }
+
+
+    /**
      * Get the lower end of the velocity range.
      *
      * @return The velocity
@@ -588,6 +983,68 @@ public class ASeriesSample
     public void setLevel (final int level)
     {
         this.set (P_LEVEL, level);
+    }
+
+
+    /**
+     * Get the level scaling, which changes the level across the keyboard. The first level is played
+     * up to the first breakpoint, the second level from the second breakpoint on and the level
+     * moves from the first to the second one in between.
+     *
+     * @return The 2 breakpoints (MIDI notes) and the 2 levels (0..127, 127 does not change the
+     *         level)
+     */
+    public int [] getLevelScaling ()
+    {
+        return new int []
+        {
+            this.get (P_LEVEL_SCALING),
+            this.get (P_LEVEL_SCALING + 1),
+            this.get (P_LEVEL_SCALING + 2),
+            this.get (P_LEVEL_SCALING + 3)
+        };
+    }
+
+
+    /**
+     * Set the level scaling, see getLevelScaling.
+     *
+     * @param values The 2 breakpoints (MIDI notes) and the 2 levels (0..127)
+     */
+    public void setLevelScaling (final int... values)
+    {
+        for (int i = 0; i < 4; i++)
+            this.set (P_LEVEL_SCALING + i, values[i]);
+    }
+
+
+    /**
+     * Get the filter scaling, which changes the cutoff across the keyboard in the same way as the
+     * level scaling changes the level.
+     *
+     * @return The 2 breakpoints (MIDI notes) and the 2 changes of the cutoff (-127..127)
+     */
+    public int [] getFilterScaling ()
+    {
+        return new int []
+        {
+            this.get (P_FILTER_SCALING),
+            this.get (P_FILTER_SCALING + 1),
+            this.getSigned (P_FILTER_SCALING + 2),
+            this.getSigned (P_FILTER_SCALING + 3)
+        };
+    }
+
+
+    /**
+     * Set the filter scaling, see getFilterScaling.
+     *
+     * @param values The 2 breakpoints (MIDI notes) and the 2 changes of the cutoff (-127..127)
+     */
+    public void setFilterScaling (final int... values)
+    {
+        for (int i = 0; i < 4; i++)
+            this.set (P_FILTER_SCALING + i, values[i]);
     }
 
 
@@ -928,6 +1385,18 @@ public class ASeriesSample
     public void setOutput (final int output)
     {
         this.set (P_OUTPUT_1, output);
+    }
+
+
+    /**
+     * Get a 32-bit integer of the parameter block.
+     *
+     * @param offset The offset in the parameter block
+     * @return The value
+     */
+    private int getInt32 (final int offset)
+    {
+        return ASeriesFile.readInt32 (this.data, BLOCK + offset);
     }
 
 

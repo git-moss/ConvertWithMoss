@@ -15,9 +15,14 @@ import de.mossgrabers.convertwithmoss.core.model.enumeration.FilterType;
 public interface IFilter
 {
     /** The maximum filter cutoff frequency. */
-    double MAX_FREQUENCY = 20000;
+    double MAX_FREQUENCY             = 20000;
     /** The maximum resonance volume in dB. */
-    double MAX_RESONANCE = 40;
+    double MAX_RESONANCE             = 40;
+    /**
+     * The change of the cutoff in cent between the velocities 0 and 127 for a depth of 1 of the
+     * cutoff velocity modulator (8 octaves, the range of the SFZ opcode 'fil_veltrack').
+     */
+    int    MAX_VELOCITY_CUTOFF_DEPTH = 9600;
 
 
     /**
@@ -46,6 +51,14 @@ public interface IFilter
 
 
     /**
+     * Set the cutoff frequency.
+     *
+     * @param cutoff The cutoff in Hertz
+     */
+    void setCutoff (double cutoff);
+
+
+    /**
      * The resonance in the range of [0..1] where 1 represents 40dB.
      *
      * @return The resonance
@@ -54,7 +67,9 @@ public interface IFilter
 
 
     /**
-     * Get the velocity modulator for filter cutoff.
+     * Get the velocity modulator for filter cutoff. The cutoff of the filter is the one at the
+     * velocity 0. The modulator adds its depth times MAX_VELOCITY_CUTOFF_DEPTH cent at the velocity
+     * 127, a negative depth closes the filter.
      *
      * @return The modulator
      */

@@ -34,6 +34,10 @@ public class ASeriesProgram
 
     private static final int    OFFSET_SHORT_NAME   = 0x6C;
     private static final int    OFFSET_NAME         = 0x78;
+    private static final int    OFFSET_LEVEL        = 0x8B;
+    private static final int    OFFSET_TRANSPOSE    = 0x8E;
+    /** The type (0-3), the rate and the time of the portamento. */
+    private static final int    OFFSET_PORTAMENTO   = 0x90;
     private static final int    OFFSET_COUNT        = 0x96;
     private static final int    OFFSET_ENTRIES      = 0x120;
     private static final int    ENTRY_SIZE          = 56;
@@ -49,13 +53,17 @@ public class ASeriesProgram
     private static final int    E_LEVEL             = 22;
     private static final int    E_VELOCITY_SENS     = 23;
     private static final int    E_PAN               = 24;
+    private static final int    E_FADE_HIGH         = 25;
     private static final int    E_FINE              = 26;
+    private static final int    E_FADE_LOW          = 27;
     private static final int    E_COARSE            = 28;
     private static final int    E_KEY_HIGH          = 30;
     private static final int    E_KEY_LOW           = 31;
     private static final int    E_KEY_SHIFT         = 32;
     private static final int    E_VELOCITY_HIGH     = 33;
     private static final int    E_VELOCITY_LOW      = 34;
+    /** 2 bits each: portamento, monophonic and key cross-fade. */
+    private static final int    E_SWITCHES          = 35;
     private static final int    E_ALTERNATE_GROUP   = 36;
     private static final int    E_AEG_ATTACK        = 37;
     private static final int    E_AEG_DECAY         = 38;
@@ -72,6 +80,9 @@ public class ASeriesProgram
     public static class Entry
     {
         private final byte [] data;
+        private int           transpose  = 0;
+        /** The portamento of the program, null if there is no program. */
+        private int []        portamento = null;
 
 
         /**
@@ -81,9 +92,21 @@ public class ASeriesProgram
          */
         public Entry (final String name)
         {
+            this (name, false);
+        }
+
+
+        /**
+         * Constructor for a sample or sample bank without any program settings.
+         *
+         * @param name The name of the sample or sample bank
+         * @param isSampleBank True for a sample bank, false for a sample
+         */
+        public Entry (final String name, final boolean isSampleBank)
+        {
             this (ASeriesFile.fromHex (ENTRY_TEMPLATE));
             ASeriesFile.writeName (this.data, 0, ASeriesFile.NAME_LENGTH, name);
-            this.data[E_TYPE] = TYPE_SAMPLE;
+            this.data[E_TYPE] = (byte) (isSampleBank ? TYPE_SAMPLE_BANK : TYPE_SAMPLE);
         }
 
 
@@ -121,6 +144,56 @@ public class ASeriesProgram
 
 
         /**
+         * Get the change of the cutoff. It is not a part of {@link #applyTo (ASeriesSample)} since
+         * the sum can exceed the range of the parameter. The device only limits the cutoff after
+         * all modulations are added.
+         *
+         * @return The number of steps
+         */
+        public int getCutoffOffset ()
+        {
+            return this.data[E_CUTOFF];
+        }
+
+
+        /**
+         * Check if the sample is played monophonic.
+         *
+         * @param sample The sample
+         * @return True if monophonic
+         */
+        public boolean isMonophonic (final ASeriesSample sample)
+        {
+            // 0 = off, 1 = on, 3 = use the setting of the sample
+            final int value = this.data[E_SWITCHES] >> 2 & 3;
+            return value > 1 ? sample.isMonophonic () : value == 1;
+        }
+
+
+        /**
+         * Get the portamento time of the sample.
+         *
+         * @param sample The sample
+         * @return The time in seconds to glide by one octave, 0 if there is no portamento
+         */
+        public double getPortamentoTime (final ASeriesSample sample)
+        {
+            // 0 = off, 1 = use the settings of the program, 3 = use the settings of the sample
+            final int value = this.data[E_SWITCHES] & 3;
+            int [] settings = sample.getPortamento ();
+            int type = value > 1 ? settings[0] : value;
+            if (type == ASeriesSample.PORTAMENTO_PROGRAM && this.portamento != null)
+            {
+                settings = this.portamento;
+                type = ASeriesSample.PORTAMENTO_RATE_FINGERED + settings[0];
+            }
+            if (type < ASeriesSample.PORTAMENTO_RATE_FINGERED)
+                return 0;
+            return type < ASeriesSample.PORTAMENTO_TIME_FINGERED ? ASeriesLaws.portamentoRateToTime (settings[1]) : ASeriesLaws.portamentoValueToTime (settings[2]);
+        }
+
+
+        /**
          * Get the number of semi-tones by which the key range of the sample is moved together with
          * its original key.
          *
@@ -129,6 +202,33 @@ public class ASeriesProgram
         public int getKeyShift ()
         {
             return this.data[E_KEY_SHIFT];
+        }
+
+
+        /**
+         * Get the transposition of the program.
+         *
+         * @return The transposition in semi-tones -127..127. It changes the sound which a key
+         *         plays: with -12 the key C3 plays what C2 plays without it
+         */
+        public int getTranspose ()
+        {
+            return this.transpose;
+        }
+
+
+        /**
+         * Test if the sample is cross-faded with its neighbours. The program can replace the
+         * setting of the sample.
+         *
+         * @param sample The sample
+         * @return True if the key cross-fade is enabled
+         */
+        public boolean isKeyCrossfade (final ASeriesSample sample)
+        {
+            // 0 = off, 1 = on, 3 = use the setting of the sample
+            final int value = this.data[E_SWITCHES] >> 4 & 3;
+            return value > 1 ? sample.isKeyCrossfade () : value == 1;
         }
 
 
@@ -200,6 +300,7 @@ public class ASeriesProgram
             sample.setVelocitySensitivity (Math.clamp ((long) sample.getVelocitySensitivity () + this.data[E_VELOCITY_SENS], -127, 127));
             if (sample.getPan () > ASeriesSample.PAN_RANDOM)
                 sample.setPan (Math.clamp ((long) sample.getPan () + this.data[E_PAN], -63, 63));
+            sample.setVelocityCrossfade (Math.clamp ((long) sample.getVelocityCrossfadeLow () + this.data[E_FADE_LOW], 0, 127), Math.clamp ((long) sample.getVelocityCrossfadeHigh () + this.data[E_FADE_HIGH], 0, 127));
             if (this.data[E_ALTERNATE_GROUP] >= 0)
                 sample.setAlternateGroup (this.data[E_ALTERNATE_GROUP]);
 
@@ -209,9 +310,8 @@ public class ASeriesProgram
             final int release = Math.clamp ((long) envelope[2] + this.data[E_AEG_RELEASE], 0, 127);
             sample.setAmplitudeEnvelope (attack, decay, envelope[3], release);
 
-            final int cutoff = Math.clamp ((long) sample.getCutoff () + this.data[E_CUTOFF], 0, 127);
             final int resonance = Math.clamp ((long) sample.getResonance () + this.data[E_RESONANCE], 0, 31);
-            sample.setFilter (sample.getFilterType (), cutoff, resonance);
+            sample.setFilter (sample.getFilterType (), sample.getCutoff (), resonance);
             sample.setFilterGain (Math.clamp ((long) sample.getFilterGain () + this.data[E_FILTER_GAIN], -ASeriesLaws.MAX_FILTER_GAIN, ASeriesLaws.MAX_FILTER_GAIN));
         }
     }
@@ -219,6 +319,7 @@ public class ASeriesProgram
 
     private final String      name;
     private final List<Entry> entries = new ArrayList<> ();
+    private int               level   = 127;
 
 
     /**
@@ -242,9 +343,10 @@ public class ASeriesProgram
     public static ASeriesProgram read (final byte [] data) throws IOException
     {
         if (!ASeriesFile.KIND_PROGRAM.equals (ASeriesFile.getKind (data)) || data.length < OFFSET_ENTRIES)
-            throw new IOException ("Not an A-series program file.");
+            throw new IOException ("The data is damaged (not a valid A-series program).");
 
         final ASeriesProgram program = new ASeriesProgram (ASeriesFile.readName (data, OFFSET_NAME, PROGRAM_NAME_LENGTH));
+        program.level = data[OFFSET_LEVEL] & 0x7F;
         final int count = ASeriesFile.readUnsigned16 (data, OFFSET_COUNT);
         for (int i = 0; i < count; i++)
         {
@@ -253,7 +355,17 @@ public class ASeriesProgram
                 break;
             final int type = data[offset + E_TYPE];
             if (type == TYPE_SAMPLE || type == TYPE_SAMPLE_BANK)
-                program.entries.add (new Entry (Arrays.copyOfRange (data, offset, offset + ENTRY_SIZE)));
+            {
+                final Entry entry = new Entry (Arrays.copyOfRange (data, offset, offset + ENTRY_SIZE));
+                entry.transpose = data[OFFSET_TRANSPOSE];
+                entry.portamento = new int []
+                {
+                    data[OFFSET_PORTAMENTO] & 3,
+                    data[OFFSET_PORTAMENTO + 1],
+                    data[OFFSET_PORTAMENTO + 2]
+                };
+                program.entries.add (entry);
+            }
         }
         return program;
     }
@@ -313,6 +425,17 @@ public class ASeriesProgram
     public String getName ()
     {
         return this.name;
+    }
+
+
+    /**
+     * Get the level.
+     *
+     * @return The level 0..127
+     */
+    public int getLevel ()
+    {
+        return this.level;
     }
 
 

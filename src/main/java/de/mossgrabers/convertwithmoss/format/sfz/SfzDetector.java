@@ -60,6 +60,10 @@ public class SfzDetector extends AbstractDetector<SfzDetectorUI>
     private static final Pattern                 ATTRIBUTE_PATTERN = Pattern.compile ("(\\b\\w+)=(.*?(?=\\s\\w+=|//|$))", Pattern.DOTALL);
     private static final Map<String, FilterType> FILTER_TYPE_MAP   = new HashMap<> ();
     private static final Map<String, LoopType>   LOOP_TYPE_MAP     = HashMap.newHashMap (3);
+    /** The default key center of the filter key tracking. */
+    private static final int                     FIL_CENTER_KEY    = 60;
+    /** The shortest attack time in seconds from which a velocity tracking is calculated. */
+    private static final double                  MINIMUM_ATTACK    = 0.001;
 
     static
     {
@@ -648,6 +652,11 @@ public class SfzDetector extends AbstractDetector<SfzDetectorUI>
         if (cutoff < 0)
             cutoff = IFilter.MAX_FREQUENCY;
 
+        // The key tracking of the model is always relative to the key 60
+        final int filterKeyTracking = Math.clamp (this.getIntegerValue (SfzOpcode.FIL_KEY_TRACK, 0), -100, 100);
+        final int filterKeyCenter = this.getIntegerValue (SfzOpcode.FIL_KEY_CENTER, FIL_CENTER_KEY);
+        cutoff *= Math.pow (2, filterKeyTracking / 100.0 * (FIL_CENTER_KEY - filterKeyCenter) / 12.0);
+
         final String filterTypeStr = filterTypeAttribute.isEmpty () ? "lpf_2p" : filterTypeAttribute.get ();
         if (filterTypeStr.length () < 6)
             return;
@@ -717,14 +726,12 @@ public class SfzDetector extends AbstractDetector<SfzDetectorUI>
 
         // Filter velocity modulation
         final int filterVelocity = this.getIntegerValue (SfzOpcode.FIL_VELOCITY_TRACK, 0);
-        filter.getCutoffVelocityModulator ().setDepth (filterVelocity / 9600.0);
+        filter.getCutoffVelocityModulator ().setDepth (filterVelocity / (double) IFilter.MAX_VELOCITY_CUTOFF_DEPTH);
 
         // The key tracking is given in cent per key, 100 is the cutoff following the keyboard one
         // to
         // one, which is the full tracking of the model
-        final int filterKeyTracking = this.getIntegerValue (SfzOpcode.FIL_KEY_TRACK, 0);
-        if (filterKeyTracking != 0)
-            filter.setCutoffKeyTracking (Math.clamp (filterKeyTracking / 100.0, 0, 1));
+        filter.setCutoffKeyTracking (filterKeyTracking / 100.0);
 
         // Filter cutoff modulation by the modulation wheel in cent - the depth of the model covers
         // IEnvelope#MAX_ENVELOPE_DEPTH cent
@@ -818,7 +825,7 @@ public class SfzDetector extends AbstractDetector<SfzDetectorUI>
 
         final IEnvelope amplitudeEnvelope = sampleZone.getAmplitudeEnvelopeModulator ().getSource ();
         amplitudeEnvelope.setDelayTime (this.getDoubleValue (SfzOpcode.AMPEG_DELAY, SfzOpcode.AMP_DELAY));
-        amplitudeEnvelope.setAttackTime (this.getDoubleValue (SfzOpcode.AMPEG_ATTACK, SfzOpcode.AMP_ATTACK));
+        this.parseVolumeAttack (amplitudeEnvelope, sampleZone);
         amplitudeEnvelope.setHoldTime (this.getDoubleValue (SfzOpcode.AMPEG_HOLD, SfzOpcode.AMP_HOLD));
         amplitudeEnvelope.setDecayTime (this.getDoubleValue (SfzOpcode.AMPEG_DECAY, SfzOpcode.AMP_DECAY));
         amplitudeEnvelope.setReleaseTime (this.getDoubleValue (SfzOpcode.AMPEG_RELEASE, SfzOpcode.AMP_RELEASE));
@@ -1032,6 +1039,45 @@ public class SfzDetector extends AbstractDetector<SfzDetectorUI>
     {
         final double value = this.getDoubleValue (key1, -1);
         return value < 0 ? this.getDoubleValue (key2, -1) : value;
+    }
+
+
+    /**
+     * Parse the attack time of the volume envelope and its change by the velocity. SFZ changes the
+     * time linearly but the model exponentially, see SfzCreator.createVolumeAttack for the
+     * conversion.
+     *
+     * @param envelope Where to store the values
+     * @param sampleZone The sample zone
+     */
+    private void parseVolumeAttack (final IEnvelope envelope, final ISampleZone sampleZone)
+    {
+        final double attack = this.getDoubleValue (SfzOpcode.AMPEG_ATTACK, SfzOpcode.AMP_ATTACK);
+        envelope.setAttackTime (attack);
+        final double change = this.getDoubleValue (SfzOpcode.AMPEG_VEL2ATTACK, 0) / 127.0;
+        if (change == 0)
+            return;
+
+        final int velocityLow = Math.max (1, sampleZone.getVelocityLow ());
+        final int velocityHigh = sampleZone.getVelocityHigh () <= 0 ? 127 : sampleZone.getVelocityHigh ();
+        final int center = Math.clamp (IEnvelope.TIME_TRACKING_VELOCITY_CENTER, velocityLow, Math.max (velocityLow, velocityHigh));
+        int end = change < 0 ? velocityHigh : velocityLow;
+        if (end == center)
+            end = change < 0 ? velocityLow : velocityHigh;
+        final double base = Math.max (0, attack);
+        final double centerTime = base + center * change;
+        if (end == center || centerTime < MINIMUM_ATTACK)
+        {
+            envelope.setAttackTime (Math.max (0, centerTime));
+            return;
+        }
+
+        final double endTime = Math.max (MINIMUM_ATTACK, base + end * change);
+        final double octaves = Math.log (centerTime / endTime) / Math.log (2);
+        final double tracking = Math.clamp (octaves * IEnvelope.VELOCITIES_PER_HALF_TIME / (end - center), -1, 1);
+        envelope.setTimeVelocityTracking (tracking);
+        // The model needs the time at the center velocity, which might not be a part of the zone
+        envelope.setAttackTime (centerTime * Math.pow (2, tracking * (center - IEnvelope.TIME_TRACKING_VELOCITY_CENTER) / IEnvelope.VELOCITIES_PER_HALF_TIME));
     }
 
 

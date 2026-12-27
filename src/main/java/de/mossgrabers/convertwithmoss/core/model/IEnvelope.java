@@ -16,7 +16,11 @@ package de.mossgrabers.convertwithmoss.core.model;
 public interface IEnvelope
 {
     /** The maximum filter envelope depth. 12000 cents which are 10 octaves. */
-    int MAX_ENVELOPE_DEPTH = 12000;
+    int    MAX_ENVELOPE_DEPTH            = 12000;
+    /** The number of velocities which halve the envelope times at a velocity tracking of 1. */
+    double VELOCITIES_PER_HALF_TIME      = 8.0;
+    /** The velocity at which the velocity tracking does not change the envelope times. */
+    int    TIME_TRACKING_VELOCITY_CENTER = 64;
 
 
     /**
@@ -261,11 +265,13 @@ public interface IEnvelope
      * towards higher velocities and lengthens them towards lower velocities, a negative value does
      * the opposite. The times are unchanged at the center velocity (64). This is different to the
      * attack, decay and release slopes, which describe the curvature of a segment and not its
-     * duration.
+     * duration. With a value of 1 the times are halved every 8 velocities (see
+     * {@link #VELOCITIES_PER_HALF_TIME}), which is approximately the maximum of the known formats.
      * <p>
      * Known encodings of this attribute are: Akai S1000 <code>velocityToAttack</code>, Yamaha YSFC
-     * <code>aegTimeVelocitySensitivity</code>, Ensoniq EPS/ASR <code>time1VelSens</code> and Roland
-     * S7xx <code>timeVelocitySensitivity</code>.
+     * <code>aegTimeVelocitySensitivity</code>, Yamaha A3000/A4000/A5000 AEG rate velocity
+     * sensitivity, Ensoniq EPS/ASR <code>time1VelSens</code>, Roland S7xx
+     * <code>timeVelocitySensitivity</code> and SFZ <code>ampeg_vel2attack</code>.
      *
      * @return The amount of scaling in the range of [-1..1], 0 means that the envelope times do not
      *         depend on the velocity

@@ -258,6 +258,8 @@ public abstract class AbstractTagsAndAttributes
     /** The low frequency oscillator element of an internal modulator. */
     private static final String LFO_ELEMENT                = "LFO";
 
+    /** The glide element of an internal modulator. */
+    private static final String GLIDE_ELEMENT              = "Glide";
     /** The frequency parameter of a low frequency oscillator. */
     private static final String FREQUENCY_PARAM            = "frequency";
 
@@ -1289,6 +1291,17 @@ public abstract class AbstractTagsAndAttributes
     public String lfoElement ()
     {
         return LFO_ELEMENT;
+    }
+
+
+    /**
+     * Get the glide element tag.
+     *
+     * @return The tag
+     */
+    public String glideElement ()
+    {
+        return GLIDE_ELEMENT;
     }
 
 

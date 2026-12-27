@@ -1,8 +1,13 @@
 # Changes
 
-## 22.2.0 (work-in-progress)
+## 22.2.0
 
-* Fixed: The destination (or source) area got wider when clicking on a drop-down list in a wide window, e.g. 'Output' of the Yamaha A4000/A5000. Both areas now always have the same width.
+* New: Added support for reading the files of the Yamaha EX5, EX5R and EX7 synthesizers: samples (*.s1m), voices (*.s1v), all synthesizer data (*.s1y) and the full memory (*.s1a). Voices which play own samples are converted incl. drum kits, envelopes, filters and LFO, as well as the waves and samples which are not used by a voice. The files with the voices need the matching S1M file in the same folder.
+* New: Added support for writing the Yamaha EX5, EX5R and EX7. Each multi-sample becomes a voice, a library is written as one pair of files with up to 256 voices: samples (*.s1m) and voices (*.s1v). Multi-samples whose zones have only one key each become drum voices. The restrictions of the device are logged, e.g. if there are more than 4 different envelopes or filters in a voice. The files were not tested with a device.
+* New: Added support for reading songs and samples of the Yamaha SU700 (*.ssq, *.ssp with the file SONGCONT.DAT), from folders as well as floppy and hard disk images. Each song becomes a kit with the samples of its tracks. This is not tested with files of a real device yet, please report if it works with yours.
+* Improved: More names are recognized when detecting the category of a multi-sample: Arabic and Samba (World), Anklung, Crotale, Timp and several Latin instruments, e.g. Caxixi, Pandeiro and Zabumba (Percussion) as well as single-cycle waveforms (Synth), which were detected as Vocal ('Sing') before.
+* Fixed: The destination (or source) area got wider when clicking on a drop-down list in a wide window, e.g. 'Output' of the Yamaha A3000/A4000/A5000. Both areas now always have the same width.
+* Fixed: The change of the filter cutoff by the velocity had different units: when converting from SoundFont 1/2, DLS and Emulator II to formats like SFZ and Kurzweil it was 4 times too strong, in the other direction too weak.
 * Akai MPC / Force (checked against the format documentation of the inMusic MPC SDK)
   * New: MPC 3 programs (XPM in JSON format, MPC 3.11 or later) of type drum are read, each pad becomes a zone on the MIDI note of the pad note map, including its trigger mode (e.g. one-shot) and whether its layers are cycled or chosen randomly. Other program types (plugin, MIDI, CV, audio) are reported as unsupported.
   * New: Drum tracks are read from track files (*.xtd) and projects (*.xpj), also as the instruments of a performance.
@@ -32,6 +37,10 @@
   * Fixed: Kits which were saved on the device could not be read, 'Sample file does not exist' was shown for all pads followed by 'The ISLA S2400 kit ... does not contain any tracks'.
 * Korg KMP
   * Fixed: A centered mono sample was only written to the KMP file of the right channel if it was the first one and all others were panned hard left or right.
+* NI Kontakt
+  * New: The portamento is read and written as a Glide modulator (not supported by Kontakt 1).
+  * New: The modulation of the attack of the volume envelope by the velocity is read and written (not supported by Kontakt 1).
+  * Fixed: Monophonic multi-samples with layers (or separate zones for the left and right side) were written with a polyphony of 1, so only one of the layers was heard. They now get one voice for each layer.
 * NI Maschine
   * New: Maschine 2/3 groups (*.mxgrp) can be read. A group is converted into one drum kit with the pads on the MIDI notes 36 to 51, incl. the volume, panning and choke group of the pads. Pads which do not contain a Sampler (e.g. plugins and drum synths) are ignored. Before, only the first pad was converted if the ending of such a file was changed to *.mxsnd.
   * Improved: Samples of libraries are looked up with their full path relative to the folder of the library, e.g. 'Samples/Drums/Kick', before searching only for their file name.
@@ -43,10 +52,15 @@
   * Fixed: Stereo and velocity-layered tones were written 12 dB too quiet (the wave gain of the partials was set to -12 dB).
   * Fixed: The level and the wave gain of the partials of a tone were not read.
 * SFZ
+  * New: The change of the attack time by the velocity (ampeg_vel2attack) is read and written, e.g. from the Akai S1000/S3000, Logic EXS24 and Yamaha A-series.
+  * Fixed: The center key of the filter key tracking (fil_keycenter) was ignored when reading, so the cutoff was wrong if it is not 60. Negative filter key tracking was neither written nor read.
   * Fixed: The tuning of a region (transpose and tune) was cut off at 36 semitones up and down when reading, it is now read up to 127 semitones.
+  * Fixed: Monophonic multi-samples with layers (or separate zones for the left and right side) were written with a polyphony of 1, so only one of the layers was heard. They now get one voice for each layer.
 * SoundFont 1/2
-  * Fixed: Mono samples were converted to stereo samples with 2 identical channels, which doubled their size (e.g. in the memory of a hardware sampler). They are now kept as mono samples.
   * Improved: Zones which play the same sample share its audio, so that destination formats which support it store the audio only once, e.g. the 17 samples of a piano with 1056 zones. This also applies if the samples are processed (e.g. trimmed, normalized or reduced in bit depth), with all source formats.
+  * Fixed: Presets which open the filter with the velocity were written with a cutoff which is much too low (e.g. 99Hz instead of 3.5kHz at the highest velocity) and with a wrong amount of the modulation. When reading, the amount was 4 times too large in formats like SFZ and the cutoff too high.
+  * Fixed: The key tracking of the cutoff, which SoundFont 2 does not support, was ignored. The cutoff in the middle of the key range of a zone is now written.
+  * Fixed: Mono samples were converted to stereo samples with 2 identical channels, which doubled their size (e.g. in the memory of a hardware sampler). They are now kept as mono samples.
   * Fixed: Samples in written SoundFont 2 files could start too early. Each sample with an odd length moved the start of all following samples by 1 more frame, e.g. by up to 576 frames in a file with 2112 samples, and the 2 channels of a stereo sample against each other.
   * Fixed: The filter cutoff in written SoundFont 2 files was limited to 1500Hz-13.5kHz, e.g. a cutoff of 115Hz was written as 1500Hz, which sounded far too bright. The full range of the format (about 20Hz to 20kHz) is now used.
   * Fixed: Written SoundFont 2 files which contain 16-bit as well as 24-bit samples had an invalid chunk for the additional 8 bits of the 24-bit samples (it was too short and shifted), so these samples were only read with 16-bit.
@@ -59,13 +73,41 @@
   * Fixed: Zones with different velocity ranges in the same group were written with one common velocity range and therefore overlapped.
   * Fixed: Zones with the velocity range 1-127 were written as velocity limited.
   * Fixed: Zones whose tuning differs by more than 125 cents from the other zones of the partial were written with a wrong pitch, e.g. +1.25 instead of +2 semitones. The exceeding semitones are now stored in the root key.
+* Yamaha A3000/A4000/A5000 (previously named Yamaha A4000/A5000)
+  * New: CD-ROM images (*.iso) of the A3000, A4000 and A5000 can be read, e.g. the factory CD-ROMs PSLCD-101 to PSLCD-202, by this as well as by the ISO/IMG source. Before, 'Plain ISO 9660 disk format' was shown.
+  * New: Floppy disk images (*.img, *.ima) and folders with the files of a floppy disk can be read. A volume which is distributed across several disks is read as a whole, incl. the waves which are split across 2 disks.
+  * New: A3kDisky archives (*.a3k) can be read.
+  * New: Hard disk images with the ending *.hda are read as well, before they were only read by the ISO/IMG source.
+  * New: The level scaling and the filter scaling of a sample or sample bank are read as the key tracking of the volume and the cutoff and written from it, e.g. the pianos on the CD-ROM PSLCD-101 get softer towards the high keys.
+  * New: The key and velocity cross-fades and the change of the cutoff by the velocity and the modulation wheel are read and written.
+  * New: The LFO depths which are controlled by the modulation wheel are read and written, e.g. the vibrato of 'M Lead' on the CD-ROM PSLCD-201.
+  * New: The key scaling and the velocity sensitivity of the envelope rates are applied to the envelope times of each sample, e.g. the high notes of a piano decay faster.
+  * New: The velocity sensitivity of the attack rate is read and written, e.g. 'MuteMx8A' on the CD-ROM PSLCD-104 has a slow attack only if it is played softly.
+  * New: The settings Mono and portamento are read and written, e.g. 'M Lead' on the CD-ROM PSLCD-201 and 'Sb Chem' on the CD-ROM PSLCD-101.
+  * Improved: If a volume does not contain any program, each sample bank becomes a multi-sample with the parameters of the bank. Before, the samples of all banks were combined into one multi-sample without them.
+  * Improved: If no category can be detected from the names of the program and its samples, it is detected from the name of the volume, e.g. '04 Synthe Bass 1', or of the partition.
+  * Improved: More categories are detected: 'Hoover' and the abbreviation 'Ld' (e.g. 'TechLd') as Lead, 'Cym' as Drum and 'Hi Hat' as Hi-Hat. Except for 'Ld' this applies to all formats.
+  * Improved: A message is shown if a partition of a hard disk image cannot be read since its header is damaged or the image ends before it. Before, it was skipped without any message.
+  * Improved: The messages about damaged and missing programs, sample banks, samples and waves contain the name of the volume, e.g. 'Could not read '001' of volume 'Orch Full': The data is damaged (not a valid A-series program).' instead of 'Could not read '001': Not an A-series program file.'
+  * Fixed: The attack mode of the amplitude envelope was ignored: samples which start with the full level and hold it had a slow attack instead, e.g. the pianos 'GRND1  A' and 'GRND2  A' on the CD-ROM PSLCD-101.
+  * Fixed: The right wave of a stereo sample was played with the tuning, the range and the loop of the left one. If they are different, 2 zones are created. E.g. the right side of 'Chor4.2M' on the CD-ROM 'A3000 ProSnd Lib' was off by about 50 cents from D#3 to A3.
+  * Fixed: The filter was too bright if the cutoff offset of a program lowers the cutoff below 0, e.g. 'Sb Chem' on the CD-ROM PSLCD-101. The offset was limited before the change by the velocity and the envelope was added.
+  * Fixed: The negative levels of a filter envelope which also has positive levels were converted as 0, which was too bright, e.g. 'CFGrand' on the CD-ROM 'A5000 Standards'.
+  * Fixed: The high-pass and band rejection filters cut too much if the velocity, the scaling or the envelope lower the cutoff below 0, e.g. the string ensemble 'Celli  1' on the CD-ROM PSLCD-104.
+  * Fixed: The level and the transposition of the program were ignored. Programs with a transposition were read one octave off, e.g. 'Vln vxt2' on the CD-ROM PSLCD-104.
+  * Fixed: The samples of a mounted factory CD-ROM were not found ('The object ... is missing in the volume') since the names were read from a wrong position of the index files. The volumes are now also named after their real name instead of e.g. 'F001'.
+  * Fixed: Very short waves with less than 512 bytes (incl. their header) could not be read from floppy disks.
+  * Fixed: Only the first partition of a hard disk image was read if there are gaps between its partitions, without any message.
+  * Fixed: Some waves with more than 200KB ('Invalid number of extents') and files which are stored in more than 4 parts on a fragmented disk could not be read from hard disk images.
+  * Fixed: The option 'Create folder structure' only created the folder of the volume or no folder at all. The folders of the source and a folder for each image or archive are now created as well, e.g. 'cdrom/Guitar-Bass/Ba12 Pick     2m', with a folder for the partition if there are several ones.
+  * Fixed: Programs were not written if the name of their volume is not possible as a folder name, e.g. '10 Bass    /3.1M' or '120 bpm* Hand' ('Could not create output folder').
 
 ## 22.1.0
 
 * New: Added support for the Yamaha A4000 and A5000 samplers. Programs are read from hard disk images (*.hds, *.img; the ISO/IMG source reads the ones ending with *.img as well) and from folders with volumes (PROG, SBNK, SMPL). Each program becomes a multi-sample with the key and velocity ranges, tuning, level, panning, velocity sensitivity, loops (incl. loop until release, reverse and one-shot), amplitude envelope, pitch bend range, alternate group, filter, filter envelope, pitch envelope and LFO (pitch, amplitude and cutoff) of its samples, incl. the settings of sample banks and the offsets of the program. Multi-samples are written as volumes with a program and its samples, into a hard disk image which the samplers mount as a SCSI disk or as volume folders. A library which does not fit on one disk is written into several images. The samples can be sent to effect 1 of the program instead of the stereo output.
 * New: Added support for Akai S612, S700 and X7000 QuickDisk images (*.qd, HxC/FlashFloppy format), read only. Each disk becomes a multi-sample. S700/X7000: the sample's loop, sample rate, root key, key range (first program in which it is used), loudness, filter, release and vibrato. S612: start, end, loop (forward or alternating), transposition, fine tuning, filter, decay and vibrato.
 * New: Added support for SoundFont 1 files (*.sbk, Creative Sound Blaster AWE32), read only. They are read with the SoundFont 2 code and their parameters are converted into the units of SoundFont 2. Zones which use samples from the ROM of the sound card are skipped since the samples are not contained in the file.
-* New: Added support for sound banks of the Dream SAM9407 (*.94b, e.g. Guillemot Maxi Studio ISIS, Terratec EWS64, Hoontech SoundTrack), read only. Each instrument and drum set becomes a multi-sample with its samples, key and velocity ranges, layers, loops and tuning. The format was reverse-engineered, envelopes and filter are not converted.
+* New: Added support for sound banks of the Dream SAM9407 (*.94b, e.g. Guillemot Maxi Studio ISIS, Terratec EWS64, Hoontech SoundTrack), read only. Each instrument and drum set becomes a multi-sample with its samples, key and velocity ranges, layers, loops and tuning. Envelopes and filter are not converted.
 * Akai S1000/S3000
   * New: Disk images (*.iso) can be written, which can be burned on a CD-ROM or used with a SCSI emulator. Each multi-sample becomes a volume with its programs and samples, the volumes are distributed over partitions of up to 60MB. The option "Target Sampler" selects the S1000 format (loaded by all S1000 and S3000 models) or the S3000 format. All groups of a multi-sample are combined into one program, the option "Write each group as a separate program" writes a program for each group instead.
   * New: Source option "Combine layered programs (same MIDI program number) into one multi-sample" (enabled by default). If disabled, each program becomes a multi-sample of its own. Also available in the ISO/IMG detector.

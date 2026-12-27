@@ -296,6 +296,7 @@ public class Sf2Detector extends AbstractDetector<Sf2DetectorUI>
         // destination add up.
         int attenuationAmount = 0;
         int cutoffAmount = 0;
+        int cutoffAmountAtZero = 0;
         boolean hasAttenuation = false;
         boolean hasCutoff = false;
         for (final Sf2Modulator sf2Modulator: getModulators (presetModulators, instrumentModulators, Sf2Modulator.MODULATOR_VELOCITY))
@@ -312,6 +313,8 @@ public class Sf2Detector extends AbstractDetector<Sf2DetectorUI>
             else if (destinationGenerator == Generator.INITIAL_FILTER_CUTOFF)
             {
                 cutoffAmount += amount;
+                if (sf2Modulator.isNegativeDirection ())
+                    cutoffAmountAtZero += amount;
                 hasCutoff = true;
             }
         }
@@ -321,7 +324,12 @@ public class Sf2Detector extends AbstractDetector<Sf2DetectorUI>
         {
             final Optional<IFilter> filterOpt = zone.getFilter ();
             if (filterOpt.isPresent ())
-                filterOpt.get ().getCutoffVelocityModulator ().setDepth (Math.clamp (cutoffAmount / -2400.0, -1, 1));
+            {
+                // The cutoff of the model is the one at the velocity 0
+                final IFilter filter = filterOpt.get ();
+                filter.setCutoff (filter.getCutoff () * Math.pow (2, cutoffAmountAtZero / 1200.0));
+                filter.getCutoffVelocityModulator ().setDepth (Math.clamp (-cutoffAmount / (double) IFilter.MAX_VELOCITY_CUTOFF_DEPTH, -1, 1));
+            }
         }
 
         parseModWheelModulators (zone, presetModulators, instrumentModulators);

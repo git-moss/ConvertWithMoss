@@ -24,8 +24,8 @@ import de.mossgrabers.convertwithmoss.core.INotifier;
  * command writes and which is the only kind of disk the sampler saves to. All numbers are
  * big-endian.
  * <ul>
- * <li>Sector 0 and 1: the disk header ('YAMAHA_dev3', the number of sectors of the disk at 0xA0,
- * the first sector of the first partition at 0xA8 and its number of sectors at 0xAC).</li>
+ * <li>Sector 0 and 1: the disk header ('YAMAHA_dev3', the number of sectors of the disk at 0xA0 and
+ * 8 partitions at 0xA8: the first sector and the number of sectors, 0 if not used).</li>
  * <li>Sector 2: the ID of the disk (8 hex digits). The sampler mounts only one of several disks
  * which have the same ID, therefore each disk needs its own.</li>
  * <li>A partition starts with 2 copies of its header (partition sector +0 and +2: 'YAMAHA_dev3',
@@ -34,11 +34,12 @@ import de.mossgrabers.convertwithmoss.core.INotifier;
  * and counted from the start of the partition.</li>
  * <li>2 copies of the block bitmap (blocks 2 and 2 + B, B = blocks / 8192 rounded up): bit b, MSB
  * first, is set if block b is in use.</li>
- * <li>The inode table: 358 blocks, each with a 2 byte header and 14 inodes of 72 bytes: the number
- * of blocks, the size, 4 extents (first block, number of blocks, number of bytes), 8 bytes 0xFF,
- * the mode (0x94 directory, 0x9E file, 0xBE a large file whose extents are listed in the block
- * which its first extent points to), 'dir' or 0, the link count and a flag. Inode 0 is 'sfserram',
- * inode 1 the root directory and inode 2 'sfserrlog'.</li>
+ * <li>The inode table: 358 blocks, each with 14 inodes of 72 bytes: the number of extents (2
+ * bytes), the number of blocks, the size, 4 extents (first block, number of blocks, number of
+ * bytes), 8 bytes 0xFF, the mode (0x94 directory, 0x9E file, 0xBE large file), 'dir' or 0 and the
+ * link count. If a file has more than 4 extents, all of them are listed in the block which the
+ * first extent points to. Inode 0 is 'sfserram', inode 1 the root directory and inode 2
+ * 'sfserrlog'.</li>
  * <li>Directories: 32 byte entries (32, the length of the name + 1, the inode, the name).</li>
  * </ul>
  * The root directory contains the volumes, each volume the folders SMPL, SBNK, SBAC, SEQU and PROG
@@ -62,10 +63,13 @@ public class ASeriesDiskImage
     private static final int          FIRST_FREE_INODE   = 3;
     private static final int          MODE_DIRECTORY     = 0x94;
     private static final int          MODE_FILE          = 0x9E;
-    /** The mode bit of a file whose extents are kept in a block of their own. */
-    private static final int          MODE_INDIRECT      = 0x20;
+    private static final int          MODE_LARGE_FILE    = 0xBE;
+    /** The number of extents which are stored in an inode. */
+    private static final int          INODE_EXTENTS      = 4;
+    /** The number of extents which fit into a block with a list of extents. */
+    private static final int          BLOCK_EXTENTS      = (BLOCK - 12) / 12;
     private static final int          FIRST_PARTITION    = 3;
-    private static final int          MAX_PARTITIONS     = 16;
+    private static final int          MAX_PARTITIONS     = 8;
 
     /**
      * The largest disk which is written, in MB. A partition has at most 1GB, the disks are written
@@ -156,8 +160,8 @@ public class ASeriesDiskImage
 
     /**
      * Read the volumes of all partitions of a disk image. The content of the files is read when it
-     * is needed, therefore a damaged file has no effect on the others. A damaged directory is
-     * logged and skipped.
+     * is needed, therefore a damaged file has no effect on the others. A damaged directory or
+     * partition is logged and skipped.
      *
      * @param file The disk image
      * @param notifier Where to report errors
@@ -170,20 +174,28 @@ public class ASeriesDiskImage
         try (final RandomAccessFile raf = new RandomAccessFile (file, "r"))
         {
             final long numSectors = raf.length () / SECTOR;
-            long partition = readInt (raf, SECTOR + 0xA8L);
-            for (int count = 0; count < MAX_PARTITIONS && partition > 0 && partition + 8 < numSectors; count++)
+            // There can be a gap between the partitions, their positions are only known from the
+            // table
+            for (int i = 0; i < MAX_PARTITIONS; i++)
             {
+                final long partition = readInt (raf, SECTOR + 0xA8L + 8L * i);
+                if (partition == 0)
+                    continue;
+                if (partition + 8 >= numSectors)
+                {
+                    notifier.logError ("IDS_ASERIES_PARTITION_OUTSIDE", Integer.toString (i + 1));
+                    continue;
+                }
                 final byte [] header = read (raf, (partition + 2) * SECTOR, SECTOR);
                 if (!DISK_TAG.equals (new String (header, 0, DISK_TAG.length (), StandardCharsets.US_ASCII)))
-                    break;
+                {
+                    notifier.logError ("IDS_ASERIES_PARTITION_BROKEN", Integer.toString (i + 1));
+                    continue;
+                }
                 final Partition p = new Partition (file, partition, ASeriesFile.readInt32 (header, 0x90), ASeriesFile.readInt32 (header, 0xA4));
                 final String partitionName = ASeriesFile.readName (header, 0x40, 16);
                 for (final DirEntry entry: p.list (raf, new DirEntry (partitionName, INODE_ROOT), notifier))
                     volumes.add (p.readVolume (raf, entry, partitionName, notifier));
-                final long length = ASeriesFile.readInt32 (header, 0x11C) & 0xFFFFFFFFL;
-                if (length == 0)
-                    break;
-                partition += length;
             }
         }
         return volumes;
@@ -376,11 +388,11 @@ public class ASeriesDiskImage
      * @param size The size in bytes
      * @param extents The 4 extents: the first block, the number of blocks and the number of bytes
      *            of each
-     * @param hasFurtherExtents True if there are more than the 4 extents (or if the inode is
-     *            damaged)
+     * @param numExtents The number of extents of the file. If there are more than 4, the first
+     *            extent points to a list with all of them
      * @param mode The mode, e.g. MODE_DIRECTORY or MODE_FILE
      */
-    private record Inode (long size, long [] [] extents, boolean hasFurtherExtents, int mode)
+    private record Inode (long size, long [] [] extents, int numExtents, int mode)
     {
         /** {@inheritDoc} */
         @Override
@@ -391,7 +403,7 @@ public class ASeriesDiskImage
             if (obj == null || this.getClass () != obj.getClass ())
                 return false;
             final Inode other = (Inode) obj;
-            return this.size == other.size && this.hasFurtherExtents == other.hasFurtherExtents && this.mode == other.mode && Arrays.deepEquals (this.extents, other.extents);
+            return this.size == other.size && this.numExtents == other.numExtents && this.mode == other.mode && Arrays.deepEquals (this.extents, other.extents);
         }
 
 
@@ -399,7 +411,7 @@ public class ASeriesDiskImage
         @Override
         public int hashCode ()
         {
-            final int result = Objects.hash (Long.valueOf (this.size), Boolean.valueOf (this.hasFurtherExtents), Integer.valueOf (this.mode));
+            final int result = Objects.hash (Long.valueOf (this.size), Integer.valueOf (this.numExtents), Integer.valueOf (this.mode));
             return 31 * result + Arrays.deepHashCode (this.extents);
         }
 
@@ -408,7 +420,7 @@ public class ASeriesDiskImage
         @Override
         public String toString ()
         {
-            return "Inode [size=" + this.size + ", extents=" + Arrays.deepToString (this.extents) + ", hasFurtherExtents=" + this.hasFurtherExtents + ", mode=" + this.mode + "]";
+            return "Inode [size=" + this.size + ", extents=" + Arrays.deepToString (this.extents) + ", numExtents=" + this.numExtents + ", mode=" + this.mode + "]";
         }
     }
 
@@ -465,16 +477,27 @@ public class ASeriesDiskImage
         {
             if (number < 0 || number >= MAX_INODES)
                 throw new IOException ("Inode out of range: " + number);
-            final long position = this.blockPosition (this.inodeTable + number / INODES_PER_BLOCK) + 2 + (long) INODE_SIZE * (number % INODES_PER_BLOCK);
+            final long position = this.blockPosition (this.inodeTable + number / INODES_PER_BLOCK) + (long) INODE_SIZE * (number % INODES_PER_BLOCK);
             final byte [] data = read (raf, position, INODE_SIZE);
-            final long [] [] extents = new long [4] [3];
-            for (int k = 0; k < 4; k++)
-                for (int j = 0; j < 3; j++)
-                    extents[k][j] = ASeriesFile.readInt32 (data, 8 + 12 * k + 4 * j) & 0xFFFFFFFFL;
-            boolean hasFurtherExtents = false;
-            for (int i = 0; i < 8; i++)
-                hasFurtherExtents |= data[0x38 + i] != (byte) 0xFF;
-            return new Inode (ASeriesFile.readInt32 (data, 4) & 0xFFFFFFFFL, extents, hasFurtherExtents, data[0x40] & 0xFF);
+            final long [] [] extents = new long [INODE_EXTENTS] [3];
+            for (int k = 0; k < INODE_EXTENTS; k++)
+                readExtent (data, 10 + 12 * k, extents[k]);
+            return new Inode (ASeriesFile.readInt32 (data, 6) & 0xFFFFFFFFL, extents, ASeriesFile.readUnsigned16 (data, 0), data[0x42] & 0xFF);
+        }
+
+
+        /**
+         * Read an extent.
+         *
+         * @param data The data which contains the extent
+         * @param offset The offset of the extent
+         * @param extent Where to store the first block, the number of blocks and the number of
+         *            bytes
+         */
+        private static void readExtent (final byte [] data, final int offset, final long [] extent)
+        {
+            for (int j = 0; j < extent.length; j++)
+                extent[j] = ASeriesFile.readInt32 (data, offset + 4 * j) & 0xFFFFFFFFL;
         }
 
 
@@ -489,8 +512,6 @@ public class ASeriesDiskImage
         byte [] readFile (final RandomAccessFile raf, final int number) throws IOException
         {
             final Inode inode = this.readInode (raf, number);
-            if (inode.hasFurtherExtents)
-                throw new IOException ("Inode " + number + " is damaged or has more than 4 extents, which are not supported.");
 
             // Check the extents first, the size of a damaged inode might be anything
             final long [] [] extents = this.getExtents (raf, inode);
@@ -517,30 +538,38 @@ public class ASeriesDiskImage
 
 
         /**
-         * Get the extents of a file. A large file (mode bit 0x20, e.g. a long recording) keeps its
-         * extents in a block of their own, which its first extent points to: the number of extents,
-         * 8 bytes, then the extents (first block, number of blocks, number of bytes).
+         * Get the extents of a file. Up to 4 extents are stored in the inode. More are stored in a
+         * list, which the first extent of the inode points to. The list consists of one or more
+         * blocks: the number of extents in this block, 4 bytes, the next block of the list (0 if it
+         * is the last one), then the extents (first block, number of blocks, number of bytes).
          *
          * @param raf The disk image
          * @param inode The inode of the file
          * @return The extents
-         * @throws IOException Could not read the block with the extents
+         * @throws IOException Could not read the list or it is damaged
          */
         private long [] [] getExtents (final RandomAccessFile raf, final Inode inode) throws IOException
         {
-            if ((inode.mode & MODE_INDIRECT) == 0)
-                return inode.extents;
-            final long block = inode.extents[0][0];
-            if (block <= 0 || block >= this.numBlocks)
-                throw new IOException ("The block with the extents is out of range.");
-            final byte [] data = read (raf, this.blockPosition (block), BLOCK);
-            final int count = ASeriesFile.readInt32 (data, 0);
-            if (count < 0 || count > (BLOCK - 12) / 12)
-                throw new IOException ("Invalid number of extents: " + count);
-            final long [] [] extents = new long [count] [3];
-            for (int k = 0; k < count; k++)
-                for (int j = 0; j < 3; j++)
-                    extents[k][j] = ASeriesFile.readInt32 (data, 12 + 12 * k + 4 * j) & 0xFFFFFFFFL;
+            if (inode.numExtents <= INODE_EXTENTS)
+                return Arrays.copyOf (inode.extents, inode.numExtents);
+
+            final long [] [] extents = new long [inode.numExtents] [3];
+            long block = inode.extents[0][0];
+            int pos = 0;
+            while (pos < extents.length)
+            {
+                if (block <= 0 || block >= this.numBlocks)
+                    throw new IOException ("The block with the extents is out of range.");
+                final byte [] data = read (raf, this.blockPosition (block), BLOCK);
+                // Each block adds at least 1 extent, therefore a loop in the list always ends
+                final int count = ASeriesFile.readInt32 (data, 0);
+                if (count <= 0 || count > Math.min (BLOCK_EXTENTS, extents.length - pos))
+                    throw new IOException ("Invalid number of extents: " + count);
+                for (int k = 0; k < count; k++)
+                    readExtent (data, 12 + 12 * k, extents[pos + k]);
+                pos += count;
+                block = ASeriesFile.readInt32 (data, 8) & 0xFFFFFFFFL;
+            }
             return extents;
         }
 
@@ -594,14 +623,51 @@ public class ASeriesDiskImage
         {
             final ASeriesVolume volume = new ASeriesVolume (volumeEntry.name, partitionName);
             for (final DirEntry folder: this.list (raf, volumeEntry, notifier))
-                for (final DirEntry entry: this.list (raf, folder, notifier))
-                    volume.addFile (folder.name, entry.name, () -> {
-                        try (final RandomAccessFile in = new RandomAccessFile (this.file, "r"))
-                        {
-                            return this.readFile (in, entry.inode);
-                        }
-                    });
+                // The SU700 stores the list of its songs next to the folders
+                if (this.isFile (raf, folder))
+                    volume.addFile (ASeriesVolume.NO_FOLDER, folder.name, this.createReader (folder));
+                else
+                    for (final DirEntry entry: this.list (raf, folder, notifier))
+                        volume.addFile (folder.name, entry.name, this.createReader (entry));
             return volume;
+        }
+
+
+        /**
+         * Test if a directory entry is a file.
+         *
+         * @param raf The disk image
+         * @param entry The directory entry
+         * @return True if it is a file, false if it is a directory or damaged
+         */
+        private boolean isFile (final RandomAccessFile raf, final DirEntry entry)
+        {
+            try
+            {
+                final int mode = this.readInode (raf, entry.inode).mode;
+                return mode == MODE_FILE || mode == MODE_LARGE_FILE;
+            }
+            catch (final IOException _)
+            {
+                return false;
+            }
+        }
+
+
+        /**
+         * Create a reader for the content of a file.
+         *
+         * @param entry The directory entry of the file
+         * @return The reader
+         */
+        private ASeriesVolume.FileReader createReader (final DirEntry entry)
+        {
+            return () -> {
+                try (final RandomAccessFile in = new RandomAccessFile (this.file, "r"))
+                {
+                    return this.readFile (in, entry.inode);
+                }
+            };
         }
     }
 

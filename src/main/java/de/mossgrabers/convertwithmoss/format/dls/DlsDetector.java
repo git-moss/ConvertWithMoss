@@ -50,15 +50,13 @@ import de.mossgrabers.tools.FileUtils;
 public class DlsDetector extends AbstractDetector<MetadataSettingsUI>
 {
     /** The value of the filter cutoff which disables the filter (the default of the format). */
-    private static final int    FILTER_CUTOFF_DISABLED          = 0x7FFFFFFF;
+    private static final int    FILTER_CUTOFF_DISABLED       = 0x7FFFFFFF;
     /**
      * A cutoff of 13500 cent (about 20kHz) and above leaves the filter open, as for SoundFont 2.
      */
-    private static final double FILTER_CUTOFF_OPEN_CENTS        = 13500;
-    /** The velocity to cutoff range of the model, 2 octaves (see the SoundFont 2 reader). */
-    private static final double VELOCITY_CUTOFF_REFERENCE_CENTS = 2400;
+    private static final double FILTER_CUTOFF_OPEN_CENTS     = 13500;
     /** The key number is applied with its full range of 128 keys, 100 cent per key. */
-    private static final double KEY_TRACKING_REFERENCE_CENTS    = 12800;
+    private static final double KEY_TRACKING_REFERENCE_CENTS = 12800;
 
 
     /**
@@ -346,7 +344,7 @@ public class DlsDetector extends AbstractDetector<MetadataSettingsUI>
 
         // A positive depth opens the filter with increasing velocity
         final double velocityDepthCents = getCutoffDepth (dlsInstrument, dlsRegion, DlsArticulation.CONN_SRC_KEYONVELOCITY, DlsArticulation.CONN_SRC_NONE);
-        filter.getCutoffVelocityModulator ().setDepth (Math.clamp (velocityDepthCents / VELOCITY_CUTOFF_REFERENCE_CENTS, -1, 1));
+        filter.getCutoffVelocityModulator ().setDepth (Math.clamp (velocityDepthCents / IFilter.MAX_VELOCITY_CUTOFF_DEPTH, -1, 1));
 
         final double keyDepthCents = getCutoffDepth (dlsInstrument, dlsRegion, DlsArticulation.CONN_SRC_KEYNUMBER, DlsArticulation.CONN_SRC_NONE);
         filter.setCutoffKeyTracking (Math.clamp (keyDepthCents / KEY_TRACKING_REFERENCE_CENTS, -1, 1));

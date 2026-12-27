@@ -19,8 +19,8 @@ import javafx.scene.layout.Pane;
 
 
 /**
- * Settings for the Yamaha A4000/A5000 creator: whether to write a hard disk image or the folder of
- * a volume and the output to which the samples are sent.
+ * Settings for the Yamaha A3000/A4000/A5000 creator: whether to write a hard disk image or the
+ * folder of a volume and the output to which the samples are sent.
  *
  * @author Jürgen Moßgraber
  */

@@ -36,7 +36,7 @@ import de.mossgrabers.convertwithmoss.file.wav.WaveFile;
 
 
 /**
- * Creates programs for the Yamaha A4000/A5000 samplers (the A3000 loads them as well, with the
+ * Creates programs for the Yamaha A3000/A4000/A5000 samplers (the A3000 loads them with the
  * restrictions of its firmware). Each multi-sample becomes a volume with one program and a sample
  * for each zone, a library becomes one volume with a program for each multi-sample (up to 128 per
  * volume). The volumes are written into a hard disk image (*.hds), which the A4000/A5000 mounts as
@@ -62,7 +62,7 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
      */
     public ASeriesCreator (final INotifier notifier)
     {
-        super ("Yamaha A4000/A5000", "ASeries", notifier, new ASeriesCreatorUI ("ASeries"));
+        super ("Yamaha A3000/A4000/A5000", "ASeries", notifier, new ASeriesCreatorUI ("ASeries"));
     }
 
 
@@ -180,6 +180,8 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
         this.recalculateSamplePositions (multisampleSource, 1, MAX_SAMPLE_RATE);
 
         final List<IGroup> groups = multisampleSource.getNonEmptyGroups (true);
+        final boolean isMonophonic = multisampleSource.getPolyphony () == 1 || multisampleSource.isMonophonicLegato ();
+        final double portamentoTime = multisampleSource.getPortamentoTime ();
         final double gainOffset = calculateGainOffset (groups);
         final List<ASeriesLibrary.Zone> result = new ArrayList<> ();
         final Map<ASeriesLibrary.AudioKey, byte []> audio = new HashMap<> ();
@@ -212,6 +214,11 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
 
                 final ASeriesSample sample = createSample (zone, numFrames, sampleRate, gainOffset);
                 sample.setOutput (this.settingsConfiguration.isSendToEffect () ? ASeriesSample.OUTPUT_EFFECT_1 : ASeriesSample.OUTPUT_STEREO);
+
+                if (isMonophonic)
+                    sample.setMonophonic ();
+                if (portamentoTime > 0)
+                    sample.setPortamento (portamentoTime);
 
                 final boolean isLooped = sample.getLoopMode () == ASeriesSample.LOOP_MODE_LOOP || sample.getLoopMode () == ASeriesSample.LOOP_MODE_LOOP_THEN_END;
                 if (isLooped && zone.getLoops ().get (0).getType () != LoopType.FORWARDS)
@@ -260,8 +267,48 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
         double offset = 0;
         for (final IGroup group: groups)
             for (final ISampleZone zone: group.getSampleZones ())
-                offset = Math.min (offset, ASeriesLaws.filterGainToDb (ASeriesLaws.MAX_FILTER_GAIN) - zone.getGain ());
+                offset = Math.min (offset, ASeriesLaws.filterGainToDb (ASeriesLaws.MAX_FILTER_GAIN) - getMaximumGain (zone));
         return offset;
+    }
+
+
+    /**
+     * Get the root key of a zone.
+     *
+     * @param zone The zone
+     * @return The root key, the lowest key of the zone if it is not set
+     */
+    private static int getRootKey (final ISampleZone zone)
+    {
+        return Math.clamp (zone.getKeyRoot () < 0 ? zone.getKeyLow () : zone.getKeyRoot (), 0, 127);
+    }
+
+
+    /**
+     * Get the gain which the amplitude key tracking of a zone adds at a key.
+     *
+     * @param zone The zone
+     * @param key The key
+     * @return The gain in dB
+     */
+    private static double getKeyGain (final ISampleZone zone, final int key)
+    {
+        return zone.getAmplitudeKeyTracking () * (key - getRootKey (zone));
+    }
+
+
+    /**
+     * Get the highest gain of a zone, which is at one of the ends of its key range if it has an
+     * amplitude key tracking.
+     *
+     * @param zone The zone
+     * @return The gain in dB
+     */
+    private static double getMaximumGain (final ISampleZone zone)
+    {
+        final int keyLow = Math.clamp (zone.getKeyLow (), 0, 127);
+        final int keyHigh = Math.clamp (zone.getKeyHigh (), keyLow, 127);
+        return zone.getGain () + Math.max (getKeyGain (zone, keyLow), getKeyGain (zone, keyHigh));
     }
 
 
@@ -280,12 +327,11 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
 
         final int keyLow = Math.clamp (zone.getKeyLow (), 0, 127);
         final int keyHigh = Math.clamp (zone.getKeyHigh (), keyLow, 127);
-        sample.setKeyRange (keyLow, keyHigh);
-        sample.setVelocityRange (Math.clamp (zone.getVelocityLow (), 1, 127), Math.clamp (zone.getVelocityHigh (), 1, 127));
+        writeRanges (sample, zone, keyLow, keyHigh);
 
         // Pitch: the tuning is split into the coarse tuning and the fine tuning, a step of which is
         // 1.2 cent
-        final int rootKey = Math.clamp (zone.getKeyRoot () < 0 ? keyLow : zone.getKeyRoot (), 0, 127);
+        final int rootKey = getRootKey (zone);
         final double tuning = zone.getTuning ();
         int coarse = (int) Math.round (tuning);
         int fine = (int) Math.round ((tuning - coarse) * 100.0 / ASeriesLaws.CENTS_PER_FINE_STEP);
@@ -320,8 +366,15 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
         sample.setPositions (loopMode, start, end, loopStart, loopEnd);
 
         // Amplitude: the level only lowers the amplitude, the filter gain (which works without a
-        // filter as well) raises it
-        final double gain = zone.getGain () + gainOffset;
+        // filter as well) raises it. The level scaling only lowers the level as well
+        final double maximumGain = getMaximumGain (zone);
+        if (zone.getAmplitudeKeyTracking () != 0)
+        {
+            final int levelLow = ASeriesLaws.dbToLevel (zone.getGain () + getKeyGain (zone, keyLow) - maximumGain);
+            final int levelHigh = ASeriesLaws.dbToLevel (zone.getGain () + getKeyGain (zone, keyHigh) - maximumGain);
+            sample.setLevelScaling (keyLow, keyHigh, levelLow, levelHigh);
+        }
+        final double gain = maximumGain + gainOffset;
         final int filterGain = ASeriesLaws.dbToFilterGain (gain);
         sample.setFilterGain (filterGain);
         sample.setLevel (ASeriesLaws.dbToLevel (gain - ASeriesLaws.filterGainToDb (filterGain)));
@@ -333,8 +386,19 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
         if (envelope.isSet ())
         {
             final double sustain = envelope.getSustainLevel () < 0 ? 1.0 : envelope.getSustainLevel ();
-            final double attack = Math.max (0, envelope.getAttackTime ()) + Math.max (0, envelope.getDelayTime ());
-            final double decay = Math.max (0, envelope.getHoldTime ()) + Math.max (0, envelope.getDecayTime ());
+            double attack = Math.max (0, envelope.getAttackTime ()) + Math.max (0, envelope.getDelayTime ());
+            double decay = Math.max (0, envelope.getDecayTime ());
+            final double hold = Math.max (0, envelope.getHoldTime ());
+            // The device can hold the level for the time of the attack
+            if (hold > 0 && attack < 0.001)
+            {
+                attack = hold;
+                sample.setAttackMode (ASeriesSample.ATTACK_MODE_HOLD);
+            }
+            else
+                decay += hold;
+            if (attack > 0)
+                sample.setAttackVelocitySensitivity (Math.clamp (Math.round (envelope.getTimeVelocityTracking () * ASeriesLaws.AEG_VELOCITY_RANGE), -63, 63));
             final int attackRate = ASeriesLaws.attackTimeToRate (attack);
             final int decayRate = decay <= 0 ? 127 : ASeriesLaws.decayTimeToDecayRate (decay, sustain);
             final int releaseRate = envelope.getReleaseTime () < 0 ? 126 : ASeriesLaws.decayTimeToRate (envelope.getReleaseTime ());
@@ -342,12 +406,89 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
         }
 
         // The range of the cutoff does not reach the ends of the audible range
-        final Optional<IFilter> filter = zone.getFilter ().filter (f -> !isOpen (f));
+        final Optional<IFilter> filter = zone.getFilter ().filter (f -> !isOpen (f, keyLow, keyHigh));
         if (filter.isPresent ())
-            writeFilter (sample, filter.get ());
+            writeFilter (sample, filter.get (), keyLow, keyHigh);
         writePitchEnvelope (sample, zone.getPitchEnvelopeModulator ());
         writeLfo (sample, zone, filter.orElse (null));
         return sample;
+    }
+
+
+    /**
+     * Get the change of the cutoff which the key tracking of a filter causes at a key.
+     *
+     * @param filter The filter
+     * @param key The key
+     * @return The change in cents
+     */
+    private static double getKeyCents (final IFilter filter, final int key)
+    {
+        return filter.getCutoffKeyTracking () * 100.0 * (key - ASeriesLaws.CUTOFF_CENTER_KEY);
+    }
+
+
+    /**
+     * Write the key and velocity range. The cross-fades of the model are a part of the ranges, the
+     * device fades out next to them.
+     *
+     * @param sample The sample
+     * @param zone The zone
+     * @param keyLow The lowest key of the zone
+     * @param keyHigh The highest key of the zone
+     */
+    private static void writeRanges (final ASeriesSample sample, final ISampleZone zone, final int keyLow, final int keyHigh)
+    {
+        // The width of the key cross-fade is fixed, therefore its middle is matched. It can only be
+        // enabled for both ends
+        final int fadeLow = zone.getNoteCrossfadeLow ();
+        final int fadeHigh = zone.getNoteCrossfadeHigh ();
+        final int low = fadeLow > 0 ? keyLow + (fadeLow + ASeriesLaws.KEY_CROSSFADE) / 2 : keyLow;
+        final int high = fadeHigh > 0 ? keyHigh - (fadeHigh + ASeriesLaws.KEY_CROSSFADE) / 2 : keyHigh;
+        final boolean isFaded = (fadeLow > 0 || keyLow == 0) && (fadeHigh > 0 || keyHigh == 127) && (fadeLow > 0 || fadeHigh > 0) && low <= high;
+        if (isFaded)
+        {
+            sample.setKeyRange (low, high);
+            sample.setKeyCrossfade ();
+        }
+        else
+            sample.setKeyRange (keyLow, keyHigh);
+
+        final int velocityLow = Math.clamp (zone.getVelocityLow (), 1, 127);
+        final int velocityHigh = Math.clamp (zone.getVelocityHigh (), velocityLow, 127);
+        int velocityFadeLow = Math.clamp (zone.getVelocityCrossfadeLow (), 0, velocityHigh - velocityLow);
+        int velocityFadeHigh = Math.clamp (zone.getVelocityCrossfadeHigh (), 0, velocityHigh - velocityLow);
+        // Overlapping fades meet in the middle
+        final int overlap = velocityLow + velocityFadeLow - (velocityHigh - velocityFadeHigh);
+        if (overlap > 0)
+        {
+            velocityFadeLow -= overlap / 2;
+            velocityFadeHigh -= overlap - overlap / 2;
+        }
+        sample.setVelocityRange (velocityLow + velocityFadeLow, velocityHigh - velocityFadeHigh);
+        sample.setVelocityCrossfade (velocityFadeLow, velocityFadeHigh);
+    }
+
+
+    /**
+     * Write the key tracking of the filter as the filter scaling between the ends of the key range
+     * of the sample.
+     *
+     * @param sample The sample, its filter must already be set
+     * @param filter The filter
+     * @param frequency The cutoff in the middle of the key range
+     * @param keyLow The lowest key
+     * @param keyHigh The highest key
+     */
+    private static void writeFilterScaling (final ASeriesSample sample, final IFilter filter, final double frequency, final int keyLow, final int keyHigh)
+    {
+        if (filter.getCutoffKeyTracking () == 0)
+            return;
+        final int type = sample.getFilterType ();
+        final double cents = filter.getCutoffKeyTracking () * 100.0 * (keyHigh - keyLow) / 2.0;
+        final int cutoffLow = ASeriesLaws.frequencyToCutoff (type, frequency * ASeriesLaws.centsToFactor (-cents)) - sample.getCutoff ();
+        final int cutoffHigh = ASeriesLaws.frequencyToCutoff (type, frequency * ASeriesLaws.centsToFactor (cents)) - sample.getCutoff ();
+        sample.setFilterScaling (keyLow, keyHigh, Math.clamp (cutoffLow, -127, 127), Math.clamp (cutoffHigh, -127, 127));
     }
 
 
@@ -356,28 +497,36 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
      * rejection above or a high pass below the range of the cutoff of the device.
      *
      * @param filter The filter
+     * @param keyLow The lowest key
+     * @param keyHigh The highest key
      * @return True if the filter is open
      */
-    private static boolean isOpen (final IFilter filter)
+    private static boolean isOpen (final IFilter filter, final int keyLow, final int keyHigh)
     {
+        final double centsLow = getKeyCents (filter, keyLow);
+        final double centsHigh = getKeyCents (filter, keyHigh);
+        final double velocityCents = filter.getCutoffVelocityModulator ().getDepth () * IFilter.MAX_VELOCITY_CUTOFF_DEPTH;
+        final double wheelCents = filter.getCutoffModWheelModulator ().getDepth () * IEnvelope.MAX_ENVELOPE_DEPTH;
         final double envelopeCents = filter.getCutoffEnvelopeModulator ().getDepth () * IEnvelope.MAX_ENVELOPE_DEPTH;
         final double lfoCents = Math.abs (filter.getCutoffLfoModulator ().getDepth () * IEnvelope.MAX_ENVELOPE_DEPTH);
         return switch (filter.getType ())
         {
-            case LOW_PASS, BAND_REJECTION -> filter.getCutoff () * ASeriesLaws.centsToFactor (Math.min (0, envelopeCents) - lfoCents) >= ASeriesLaws.OPEN_LOW_PASS;
-            case HIGH_PASS -> filter.getCutoff () * ASeriesLaws.centsToFactor (Math.max (0, envelopeCents) + lfoCents) <= ASeriesLaws.OPEN_HIGH_PASS;
+            case LOW_PASS, BAND_REJECTION -> filter.getCutoff () * ASeriesLaws.centsToFactor (Math.min (0, envelopeCents) - lfoCents + Math.min (centsLow, centsHigh) + Math.min (0, velocityCents) + Math.min (0, wheelCents)) >= ASeriesLaws.OPEN_LOW_PASS;
+            case HIGH_PASS -> filter.getCutoff () * ASeriesLaws.centsToFactor (Math.max (0, envelopeCents) + lfoCents + Math.max (centsLow, centsHigh) + Math.max (0, velocityCents) + Math.max (0, wheelCents)) <= ASeriesLaws.OPEN_HIGH_PASS;
             case BAND_PASS -> false;
         };
     }
 
 
     /**
-     * Write the filter and its envelope.
+     * Write the filter with its envelope and modulations.
      *
      * @param sample The sample
      * @param filter The filter
+     * @param keyLow The lowest key
+     * @param keyHigh The highest key
      */
-    private static void writeFilter (final ASeriesSample sample, final IFilter filter)
+    private static void writeFilter (final ASeriesSample sample, final IFilter filter, final int keyLow, final int keyHigh)
     {
         final int poles = filter.getPoles ();
         final int type = switch (filter.getType ())
@@ -387,7 +536,10 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
             case BAND_PASS -> ASeriesSample.FILTER_BAND_PASS;
             case BAND_REJECTION -> ASeriesSample.FILTER_BAND_REJECTION;
         };
-        final double frequency = filter.getCutoff ();
+        // The cutoff in the middle of the key range at the velocity which does not change it
+        final double velocityCents = filter.getCutoffVelocityModulator ().getDepth () * IFilter.MAX_VELOCITY_CUTOFF_DEPTH / 127.0;
+        final double keyCents = (getKeyCents (filter, keyLow) + getKeyCents (filter, keyHigh)) / 2.0;
+        final double frequency = filter.getCutoff () * ASeriesLaws.centsToFactor (keyCents + velocityCents * ASeriesLaws.CENTER_VELOCITY);
         final int cutoff = Math.clamp (ASeriesLaws.frequencyToCutoff (type, frequency), 0, 127);
         sample.setFilter (type, cutoff, ASeriesLaws.resonanceToSetting (type, filter.getResonance ()));
 
@@ -397,6 +549,12 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
         final int [] values = createEnvelope (modulator.getSource (), level -> ASeriesLaws.frequencyToCutoff (type, frequency * ASeriesLaws.centsToFactor (level * cents)) - cutoff, ASeriesLaws.FILTER_ENVELOPE_TIME);
         if (values.length > 0)
             sample.setFilterEnvelope (values);
+
+        writeFilterScaling (sample, filter, frequency, keyLow, keyHigh);
+        sample.setVelocityToCutoff (Math.clamp (Math.round (velocityCents / ASeriesLaws.CENTS_PER_CUTOFF_STEP * ASeriesLaws.CONTROL_PER_STEP), -63, 63));
+        final double wheelCents = filter.getCutoffModWheelModulator ().getDepth () * IEnvelope.MAX_ENVELOPE_DEPTH;
+        if (wheelCents != 0)
+            sample.setModWheelSteps (ASeriesSample.FUNCTION_CUTOFF, wheelCents / ASeriesLaws.CENTS_PER_CUTOFF_STEP);
     }
 
 
@@ -511,20 +669,28 @@ public class ASeriesCreator extends AbstractCreator<ASeriesCreatorUI>
         final int amplitudeDepth = Math.clamp (Math.round (Math.abs (amplitudeDb) * 2.0 / ASeriesLaws.LFO_AMPLITUDE_DB), 0, 127);
         final int cutoffDepth = Math.clamp (Math.round (Math.abs (cutoffCents) * 2.0 / ASeriesLaws.CENTS_PER_CUTOFF_STEP / ASeriesLaws.LFO_CUTOFF_STEPS), 0, 127);
 
+        final double pitchWheel = Math.abs (pitchModulator.getDepthModWheelModulator ().getDepth ()) * IEnvelope.MAX_ENVELOPE_DEPTH / ASeriesLaws.LFO_PITCH_CENTS;
+        final double amplitudeWheel = Math.abs (amplitudeModulator.getDepthModWheelModulator ().getDepth ()) * ILfoModulator.MAX_VOLUME_DEPTH * 2.0 / ASeriesLaws.LFO_AMPLITUDE_DB;
+        final double cutoffWheel = cutoffModulator == null ? 0 : Math.abs (cutoffModulator.getDepthModWheelModulator ().getDepth ()) * IEnvelope.MAX_ENVELOPE_DEPTH * 2.0 / ASeriesLaws.CENTS_PER_CUTOFF_STEP / ASeriesLaws.LFO_CUTOFF_STEPS;
+
         final ILfo lfo;
-        if (pitchDepth > 0 && pitchModulator.getSource ().isSet ())
+        if ((pitchDepth > 0 || pitchWheel > 0) && pitchModulator.getSource ().isSet ())
             lfo = pitchModulator.getSource ();
-        else if (amplitudeDepth > 0 && amplitudeModulator.getSource ().isSet ())
+        else if ((amplitudeDepth > 0 || amplitudeWheel > 0) && amplitudeModulator.getSource ().isSet ())
             lfo = amplitudeModulator.getSource ();
-        else if (cutoffModulator != null && cutoffDepth > 0 && cutoffModulator.getSource ().isSet ())
+        else if (cutoffModulator != null && (cutoffDepth > 0 || cutoffWheel > 0) && cutoffModulator.getSource ().isSet ())
             lfo = cutoffModulator.getSource ();
         else
             return;
 
+        sample.setModWheelSteps (ASeriesSample.FUNCTION_LFO_PITCH, pitchWheel);
+        sample.setModWheelSteps (ASeriesSample.FUNCTION_LFO_AMPLITUDE, amplitudeWheel);
+        sample.setModWheelSteps (ASeriesSample.FUNCTION_LFO_CUTOFF, cutoffWheel);
+
         int flags = lfo.isKeySync () ? 1 : 0;
-        if (pitchCents < 0)
+        if (pitchCents < 0 || pitchCents == 0 && pitchModulator.getDepthModWheelModulator ().getDepth () < 0)
             flags |= 4;
-        if (cutoffCents < 0)
+        if (cutoffCents < 0 || cutoffCents == 0 && cutoffModulator != null && cutoffModulator.getDepthModWheelModulator ().getDepth () < 0)
             flags |= 2;
         final int wave = switch (lfo.getWaveform ())
         {

@@ -1,0 +1,17 @@
+            <K2_IntMod index="%GLIDE_INDEX%" version="0.60">
+              <Targets>
+                <Target index="0">
+                  <V name="target" value="pitch"/>
+                  <V name="intensity" value="1"/>
+                </Target>
+              </Targets>
+              <V name="routersOpen" value="no"/>
+              <V name="bypass" value="no"/>
+              <V name="retrigger" value="yes"/>
+              <V name="legacyVolumeEnvBehaviour" value="no"/>
+              <V name="classID" value="-1"/>
+              <V name="name" value="Glide"/>
+              <Glide type="time" version="0.50">
+                <V name="coef" value="%GLIDE_TIME%"/>
+              </Glide>
+            </K2_IntMod>

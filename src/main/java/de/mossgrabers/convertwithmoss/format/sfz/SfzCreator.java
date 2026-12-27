@@ -267,10 +267,9 @@ public class SfzCreator extends AbstractWavCreator<SfzCreatorUI>
 
         // The polyphony is a plain number of voices. Note: SFZ does not have an opcode for the
         // portamento time or for playing monophonic with legato, therefore a monophonic instrument
-        // is expressed by limiting the number of voices to 1
-        int polyphony = multisampleSource.getPolyphony ();
-        if (multisampleSource.isMonophonicLegato ())
-            polyphony = 1;
+        // is expressed by limiting the number of voices. Each region is a voice, therefore 1 voice
+        // is needed for each layer
+        final int polyphony = multisampleSource.getZonePolyphony ();
         if (polyphony > 0)
             sb.append (addIntegerAttribute (SfzOpcode.POLYPHONY, polyphony, true));
 
@@ -633,7 +632,7 @@ public class SfzCreator extends AbstractWavCreator<SfzCreatorUI>
         final IEnvelope amplitudeEnvelope = zone.getAmplitudeEnvelopeModulator ().getSource ();
 
         addEnvelopeTimeAttribute (envelopeStr, SfzOpcode.AMPEG_DELAY, amplitudeEnvelope.getDelayTime ());
-        addEnvelopeTimeAttribute (envelopeStr, SfzOpcode.AMPEG_ATTACK, amplitudeEnvelope.getAttackTime ());
+        createVolumeAttack (envelopeStr, amplitudeEnvelope, zone);
         addEnvelopeTimeAttribute (envelopeStr, SfzOpcode.AMPEG_HOLD, amplitudeEnvelope.getHoldTime ());
         addEnvelopeTimeAttribute (envelopeStr, SfzOpcode.AMPEG_DECAY, amplitudeEnvelope.getDecayTime ());
         addEnvelopeTimeAttribute (envelopeStr, SfzOpcode.AMPEG_RELEASE, amplitudeEnvelope.getReleaseTime ());
@@ -647,6 +646,54 @@ public class SfzCreator extends AbstractWavCreator<SfzCreatorUI>
 
         if (!envelopeStr.isEmpty ())
             buffer.append (envelopeStr).append (LINE_FEED);
+    }
+
+
+    /**
+     * Create the attack time of the volume envelope and its change by the velocity. SFZ changes the
+     * time linearly but the model exponentially. Both are identical at the center velocity and at
+     * the end of the velocity range with the shorter time, in which differences are heard best.
+     *
+     * @param envelopeStr Where to add the opcodes
+     * @param envelope The envelope
+     * @param zone The sample zone
+     */
+    private static void createVolumeAttack (final StringBuilder envelopeStr, final IEnvelope envelope, final ISampleZone zone)
+    {
+        final double attack = envelope.getAttackTime ();
+        final double tracking = envelope.getTimeVelocityTracking ();
+        final int velocityLow = Math.max (1, zone.getVelocityLow ());
+        final int velocityHigh = zone.getVelocityHigh () <= 0 ? 127 : zone.getVelocityHigh ();
+        if (attack <= 0 || tracking == 0 || velocityLow >= velocityHigh)
+        {
+            addEnvelopeTimeAttribute (envelopeStr, SfzOpcode.AMPEG_ATTACK, attack);
+            return;
+        }
+
+        final int center = Math.clamp (IEnvelope.TIME_TRACKING_VELOCITY_CENTER, velocityLow, velocityHigh);
+        int end = tracking > 0 ? velocityHigh : velocityLow;
+        if (end == center)
+            end = tracking > 0 ? velocityLow : velocityHigh;
+        final double centerTime = getTrackedTime (attack, tracking, center);
+        final double change = (getTrackedTime (attack, tracking, end) - centerTime) / (end - center);
+        addEnvelopeTimeAttribute (envelopeStr, SfzOpcode.AMPEG_ATTACK, centerTime - center * change);
+        if (!envelopeStr.isEmpty ())
+            envelopeStr.append (' ');
+        envelopeStr.append (SfzOpcode.AMPEG_VEL2ATTACK).append ('=').append (formatAsFloat (Math.clamp (127.0 * change, -100.0, 100.0)));
+    }
+
+
+    /**
+     * Get an envelope time at a velocity.
+     *
+     * @param time The time at the center velocity
+     * @param tracking The velocity tracking of the time
+     * @param velocity The velocity
+     * @return The time
+     */
+    private static double getTrackedTime (final double time, final double tracking, final int velocity)
+    {
+        return time * Math.pow (2, tracking * (IEnvelope.TIME_TRACKING_VELOCITY_CENTER - velocity) / IEnvelope.VELOCITIES_PER_HALF_TIME);
     }
 
 
@@ -678,12 +725,13 @@ public class SfzCreator extends AbstractWavCreator<SfzCreatorUI>
 
         final double velFilterDepth = filter.getCutoffVelocityModulator ().getDepth ();
         if (velFilterDepth != 0)
-            buffer.append (addAttribute (SfzOpcode.FIL_VELOCITY_TRACK, Integer.toString ((int) Math.round (velFilterDepth * 9600.0)), false));
+            buffer.append (addAttribute (SfzOpcode.FIL_VELOCITY_TRACK, Integer.toString ((int) Math.round (velFilterDepth * IFilter.MAX_VELOCITY_CUTOFF_DEPTH)), false));
 
         final double filterKeyTracking = filter.getCutoffKeyTracking ();
-        buffer.append (addAttribute (SfzOpcode.RESONANCE, formatDouble (filter.getResonance () * IFilter.MAX_RESONANCE, 2), filterKeyTracking <= 0));
-        if (filterKeyTracking > 0)
-            // In cent per key, 100 is the cutoff following the keyboard one to one
+        buffer.append (addAttribute (SfzOpcode.RESONANCE, formatDouble (filter.getResonance () * IFilter.MAX_RESONANCE, 2), filterKeyTracking == 0));
+        if (filterKeyTracking != 0)
+            // In cent per key, 100 is the cutoff following the keyboard one to one. The center key
+            // of the model (60) is the default of fil_keycenter
             buffer.append (addAttribute (SfzOpcode.FIL_KEY_TRACK, Integer.toString ((int) Math.round (filter.getCutoffKeyTracking () * 100.0)), true));
 
         // The depth of the model covers IEnvelope#MAX_ENVELOPE_DEPTH cent, the opcode is limited to

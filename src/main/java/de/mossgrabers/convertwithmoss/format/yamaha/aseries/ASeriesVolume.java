@@ -39,8 +39,12 @@ public class ASeriesVolume
         ASeriesFile.KIND_PROGRAM
     };
 
+    /** The name of the folder for files which are stored directly in the volume. */
+    public static final String       NO_FOLDER          = "";
     /** The name of the index file which the factory CD-ROMs store in their folders. */
-    private static final String      INDEX_FILE         = "0000";
+    protected static final String    INDEX_FILE         = "0000";
+    /** The name of the object in the index of a partition which contains the name of the CD-ROM. */
+    protected static final String    DISK_NAME_OBJECT   = "_DSKNAME";
 
     /** The characters which cannot be part of a file name on all operating systems. */
     private static final String      ESCAPED_CHARACTERS = "%/\\:*?\"<>|";
@@ -160,7 +164,8 @@ public class ASeriesVolume
     public static ASeriesVolume readFolder (final File folder)
     {
         final File parent = folder.getParentFile ();
-        final ASeriesVolume volume = new ASeriesVolume (decodeName (folder.getName ()), parent == null ? "" : decodeName (parent.getName ()));
+        final Map<String, String> volumeIndex = parent == null ? Map.of () : readIndex (parent);
+        final ASeriesVolume volume = new ASeriesVolume (getObjectName (folder.getName (), volumeIndex), parent == null ? "" : readPartitionName (parent, volumeIndex));
         final File [] children = folder.listFiles (File::isDirectory);
         if (children == null)
             return volume;
@@ -179,32 +184,68 @@ public class ASeriesVolume
 
 
     /**
-     * Read the index file of a folder of a factory CD-ROM, which names the files Fxxx: 32 byte
-     * entries with the object name (16 characters) and the name of the file which contains it.
+     * Get the name of the partition or disk which contains a volume. The folder of a mounted
+     * factory CD-ROM only has a number, its name is stored in a file.
+     *
+     * @param folder The folder which contains the volume
+     * @param index The index of the folder
+     * @return The name
+     */
+    private static String readPartitionName (final File folder, final Map<String, String> index)
+    {
+        for (final Map.Entry<String, String> entry: index.entrySet ())
+            if (DISK_NAME_OBJECT.equals (entry.getValue ()))
+                try
+                {
+                    return ASeriesFile.readName (Files.readAllBytes (new File (folder, entry.getKey ()).toPath ()), 0, ASeriesFile.NAME_LENGTH);
+                }
+                catch (final IOException _)
+                {
+                    // Use the name of the folder
+                }
+        return decodeName (folder.getName ());
+    }
+
+
+    /**
+     * Read the index file of a folder of a factory CD-ROM, which names the files Fxxx.
      *
      * @param folder The folder
      * @return The object names by their (upper case) file names, empty if there is no index
      */
     private static Map<String, String> readIndex (final File folder)
     {
-        final Map<String, String> index = new TreeMap<> ();
         final File indexFile = new File (folder, INDEX_FILE);
-        if (!indexFile.isFile ())
-            return index;
-        try
-        {
-            final byte [] data = Files.readAllBytes (indexFile.toPath ());
-            for (int offset = 0; offset + 32 <= data.length; offset += 32)
+        if (indexFile.isFile ())
+            try
             {
-                final String objectName = ASeriesFile.readName (data, offset, 16);
-                final String fileName = ASeriesFile.readName (data, offset + 16, 16).trim ();
-                if (!objectName.isBlank () && !fileName.isBlank ())
-                    index.put (fileName.toUpperCase (Locale.US), objectName);
+                return readIndex (Files.readAllBytes (indexFile.toPath ()));
             }
-        }
-        catch (final IOException _)
+            catch (final IOException _)
+            {
+                // No index
+            }
+        return new TreeMap<> ();
+    }
+
+
+    /**
+     * Read the entries of an index file: 32 bytes each with an unknown byte (seems to be a
+     * checksum), the object name (16 characters), another unknown byte and the name of the file
+     * which contains the object.
+     *
+     * @param data The content of the index file
+     * @return The object names by their (upper case) file names
+     */
+    static Map<String, String> readIndex (final byte [] data)
+    {
+        final Map<String, String> index = new TreeMap<> ();
+        for (int offset = 0; offset + 32 <= data.length; offset += 32)
         {
-            // No index
+            final String objectName = ASeriesFile.readName (data, offset + 1, ASeriesFile.NAME_LENGTH);
+            final String fileName = ASeriesFile.readName (data, offset + 18, 14).trim ();
+            if (!objectName.isBlank () && !fileName.isBlank ())
+                index.put (fileName.toUpperCase (Locale.US), objectName);
         }
         return index;
     }

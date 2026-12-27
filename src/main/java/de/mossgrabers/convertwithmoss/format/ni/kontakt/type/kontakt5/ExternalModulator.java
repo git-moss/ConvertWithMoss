@@ -6,6 +6,7 @@ package de.mossgrabers.convertwithmoss.format.ni.kontakt.type.kontakt5;
 
 import java.io.IOException;
 
+import de.mossgrabers.convertwithmoss.format.ni.kontakt.AttackVelocityModulation;
 import de.mossgrabers.tools.ui.Functions;
 
 
@@ -111,9 +112,9 @@ public class ExternalModulator
 
 
     /**
-     * Get the index of the slot of the internal modulator whose intensity is modulated.
+     * Get the index of the slot of the internal modulator whose intensity or attack is modulated.
      *
-     * @return The index or -1 if the target is not the intensity of an internal modulator
+     * @return The index or -1 if the target is not the intensity or attack of an internal modulator
      */
     public int getTargetIndex ()
     {
@@ -209,9 +210,9 @@ public class ExternalModulator
                 {
                     this.targetName = name;
                     this.intensity = (flags & FLAG_INVERT) > 0 ? -paramIntensity : paramIntensity;
-                    // The intensity of an internal modulator is followed by the slot index of
-                    // that modulator
-                    if (TARGET_INTENSITY.equals (name) && pos < data.length)
+                    // The intensity and the attack of an internal modulator are followed by the
+                    // slot index of that modulator
+                    if ((TARGET_INTENSITY.equals (name) || AttackVelocityModulation.TARGET_ATTACK.equals (name)) && pos < data.length)
                         this.targetIndex = data[pos] & 0xFF;
                 }
                 return true;

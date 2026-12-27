@@ -34,87 +34,85 @@ import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultFilter;
 class Emulator2VoiceSettings
 {
     /** Fine tuning, a signed byte in 1/64 semi-tone. */
-    static final int                  FINE_TUNE                       = 0x1A;
+    static final int                  FINE_TUNE                      = 0x1A;
     /** Velocity to VCA attack in the high nibble, velocity to VCF attack in the low nibble. */
-    private static final int          VELOCITY_TO_ATTACK              = 0x1B;
+    private static final int          VELOCITY_TO_ATTACK             = 0x1B;
     /** LFO delay in 10 ms, less one. */
-    static final int                  LFO_DELAY                       = 0x1C;
+    static final int                  LFO_DELAY                      = 0x1C;
     /** LFO rate. */
-    static final int                  LFO_RATE                        = 0x1D;
+    static final int                  LFO_RATE                       = 0x1D;
     /** Filter keyboard tracking in the high nibble, 8 = one octave per octave. */
-    private static final int          KEY_TRACKING                    = 0x1F;
+    private static final int          KEY_TRACKING                   = 0x1F;
     /** The amount of the filter envelope. */
-    private static final int          ENVELOPE_AMOUNT                 = 0x25;
+    private static final int          ENVELOPE_AMOUNT                = 0x25;
     /** The copy of the amount, the level from which the decay of the filter envelope starts. */
-    private static final int          ENVELOPE_AMOUNT_COPY            = 0x93;
+    private static final int          ENVELOPE_AMOUNT_COPY           = 0x93;
     /** The pointers into the LFO depth tables: LFO to pitch, to filter and to level. */
-    static final int                  LFO_TO_PITCH                    = 0x28;
-    static final int                  LFO_TO_FILTER                   = 0x2A;
-    static final int                  LFO_TO_LEVEL                    = 0x2C;
+    static final int                  LFO_TO_PITCH                   = 0x28;
+    static final int                  LFO_TO_FILTER                  = 0x2A;
+    static final int                  LFO_TO_LEVEL                   = 0x2C;
     /** The sustain level of the filter envelope. */
-    private static final int          VCF_SUSTAIN                     = 0x2E;
+    private static final int          VCF_SUSTAIN                    = 0x2E;
     /** The VCF sustain value which holds the full amount. */
-    private static final int          VCF_SUSTAIN_FULL                = 0x1F;
+    private static final int          VCF_SUSTAIN_FULL               = 0x1F;
     /**
      * Flags; the top bit inverts the filter envelope, the bits 0 to 6 enable the real-time control
      * destinations 1 to 7 for the voice (see Emulator2Constants.REALTIME_*).
      */
-    static final int                  FLAGS                           = 0x2F;
+    static final int                  FLAGS                          = 0x2F;
     /** The flags of all real-time control destinations which a voice can enable. */
-    static final int                  REALTIME_ENABLE_ALL             = 0x7F;
-    private static final int          FLAG_NEGATIVE_ENVELOPE          = 0x80;
+    static final int                  REALTIME_ENABLE_ALL            = 0x7F;
+    private static final int          FLAG_NEGATIVE_ENVELOPE         = 0x80;
     /** The 16 entry velocity tables, entry 0 for the highest velocity. */
-    private static final int          CUTOFF_TABLE                    = 0x30;
-    static final int                  LEVEL_TABLE                     = 0x40;
-    private static final int          VCF_ATTACK_HIGH                 = 0x50;
-    private static final int          VCF_ATTACK_LOW                  = 0x60;
-    private static final int          VCA_ATTACK_HIGH                 = 0x70;
-    private static final int          VCA_ATTACK_LOW                  = 0x80;
-    private static final int          Q_TABLE                         = 0xF0;
-    private static final int          TABLE_LAST_ENTRY                = 15;
+    private static final int          CUTOFF_TABLE                   = 0x30;
+    static final int                  LEVEL_TABLE                    = 0x40;
+    private static final int          VCF_ATTACK_HIGH                = 0x50;
+    private static final int          VCF_ATTACK_LOW                 = 0x60;
+    private static final int          VCA_ATTACK_HIGH                = 0x70;
+    private static final int          VCA_ATTACK_LOW                 = 0x80;
+    private static final int          Q_TABLE                        = 0xF0;
+    private static final int          TABLE_LAST_ENTRY               = 15;
     /**
      * The counters of the decay and release stages: the number of passes and the negative
      * increment.
      */
-    private static final int          VCF_DECAY_HIGH                  = 0x90;
-    private static final int          VCF_DECAY_LOW                   = 0x92;
-    private static final int          VCF_RELEASE_HIGH                = 0x9E;
-    private static final int          VCF_RELEASE_LOW                 = 0xA0;
-    private static final int          VCA_DECAY_HIGH                  = 0xA5;
-    private static final int          VCA_DECAY_LOW                   = 0xA7;
+    private static final int          VCF_DECAY_HIGH                 = 0x90;
+    private static final int          VCF_DECAY_LOW                  = 0x92;
+    private static final int          VCF_RELEASE_HIGH               = 0x9E;
+    private static final int          VCF_RELEASE_LOW                = 0xA0;
+    private static final int          VCA_DECAY_HIGH                 = 0xA5;
+    private static final int          VCA_DECAY_LOW                  = 0xA7;
     /** The sustain level of the VCA envelope. */
-    private static final int          VCA_SUSTAIN                     = 0xA9;
+    private static final int          VCA_SUSTAIN                    = 0xA9;
     /** The VCA sustain value which silences the sustain. */
-    private static final int          VCA_SUSTAIN_OFF                 = 0x07;
-    private static final int          VCA_RELEASE_HIGH                = 0xB3;
-    private static final int          VCA_RELEASE_LOW                 = 0xB5;
+    private static final int          VCA_SUSTAIN_OFF                = 0x07;
+    private static final int          VCA_RELEASE_HIGH               = 0xB3;
+    private static final int          VCA_RELEASE_LOW                = 0xB5;
 
     /** One pass of an envelope counter takes 255 ticks of 10 ms. */
-    private static final double       COUNTER_PASS                    = 2.55;
+    private static final double       COUNTER_PASS                   = 2.55;
     /**
      * The time which stands for a stage that holds its level, as the SoundFont conversions use it.
      */
-    private static final double       HOLD_TIME                       = 100;
+    private static final double       HOLD_TIME                      = 100;
     /** The LFO depth pointers point into tables which start at this page. */
-    private static final int          LFO_TABLE_PAGE                  = 0x1C;
+    private static final int          LFO_TABLE_PAGE                 = 0x1C;
     /** The cutoff value from which on the filter is open. */
-    private static final int          CUTOFF_OPEN                     = 0xF9;
+    private static final int          CUTOFF_OPEN                    = 0xF9;
     /** A cutoff value which means no cutoff parameter at all. */
-    private static final int          ENVELOPE_AMOUNT_NONE            = 0x04;
+    private static final int          ENVELOPE_AMOUNT_NONE           = 0x04;
     /** A Q table value below this holds no resonance. */
-    private static final int          Q_NONE                          = 0x17;
+    private static final int          Q_NONE                         = 0x17;
     /** The Q table value which the factory voices without a resonance hold. */
-    private static final int          Q_OFF                           = 0x0F;
+    private static final int          Q_OFF                          = 0x0F;
     /** The cutoff table value of a filter which is fully open. */
-    private static final int          CUTOFF_FULLY_OPEN               = 0xFF;
+    private static final int          CUTOFF_FULLY_OPEN              = 0xFF;
     /** The largest velocity to level attenuation in dB, the reference of the depth of the model. */
-    static final double               MAX_LEVEL_DEPTH_DB              = 96;
-    /** The velocity to cutoff range of the model, 2 octaves (see the SoundFont 2 reader). */
-    private static final double       VELOCITY_CUTOFF_REFERENCE_CENTS = -2400;
+    static final double               MAX_LEVEL_DEPTH_DB             = 96;
     /** One unit of the cutoff table is this many cents of velocity to cutoff. */
-    private static final double       VELOCITY_CUTOFF_CENTS_PER_UNIT  = -59.4;
+    private static final double       VELOCITY_CUTOFF_CENTS_PER_UNIT = 59.4;
     /** The fine tune unit in cents. */
-    private static final double       FINE_TUNE_CENTS                 = 100.0 / 64;
+    private static final double       FINE_TUNE_CENTS                = 100.0 / 64;
 
     /**
      * The levels of the stages of the envelopes are stored a second time in the record: the sustain
@@ -123,13 +121,13 @@ class Emulator2VoiceSettings
      * decay stage, the level of its sustain stage and the start of its release stage. All 3,624
      * voices of the factory library hold the same value in all of them.
      */
-    private static final int []       VCA_SUSTAIN_COPIES              =
+    private static final int []       VCA_SUSTAIN_COPIES             =
     {
         0xAF,
         0xB6
     };
     /** The VCF sustain level as the target of the decay and the level of the following stages. */
-    private static final int []       VCF_SUSTAIN_TARGETS             =
+    private static final int []       VCF_SUSTAIN_TARGETS            =
     {
         0x94,
         0x9A,
@@ -137,7 +135,7 @@ class Emulator2VoiceSettings
     };
 
     /** The cutoff table value to Hertz. */
-    private static final double [] [] CUTOFF_HZ                       =
+    private static final double [] [] CUTOFF_HZ                      =
     {
         {
             0x0F,
@@ -489,7 +487,7 @@ class Emulator2VoiceSettings
         }
     };
     /** The Q table value to resonance in dB. */
-    private static final double [] [] RESONANCE_DB                    =
+    private static final double [] [] RESONANCE_DB                   =
     {
         {
             0x17,
@@ -589,7 +587,7 @@ class Emulator2VoiceSettings
         }
     };
     /** The level table value to attenuation in dB. */
-    private static final double [] [] ATTENUATION_DB                  =
+    private static final double [] [] ATTENUATION_DB                 =
     {
         {
             0xAC,
@@ -635,7 +633,7 @@ class Emulator2VoiceSettings
     /**
      * The difference between the first and the last level table entry to the velocity range in dB.
      */
-    private static final double [] [] VELOCITY_LEVEL_DB               =
+    private static final double [] [] VELOCITY_LEVEL_DB              =
     {
         {
             0,
@@ -687,7 +685,7 @@ class Emulator2VoiceSettings
         }
     };
     /** The envelope amount value to cents. */
-    private static final double [] [] ENVELOPE_AMOUNT_CENTS           =
+    private static final double [] [] ENVELOPE_AMOUNT_CENTS          =
     {
         {
             0x08,
@@ -835,7 +833,7 @@ class Emulator2VoiceSettings
         }
     };
     /** The VCF sustain value to the sustain level. */
-    private static final double [] [] VCF_SUSTAIN_LEVEL               =
+    private static final double [] [] VCF_SUSTAIN_LEVEL              =
     {
         {
             0x00,
@@ -907,7 +905,7 @@ class Emulator2VoiceSettings
         }
     };
     /** The VCA sustain value to the attenuation of the sustain in dB. */
-    private static final double [] [] VCA_SUSTAIN_DB                  =
+    private static final double [] [] VCA_SUSTAIN_DB                 =
     {
         {
             0x47,
@@ -991,7 +989,7 @@ class Emulator2VoiceSettings
         }
     };
     /** The LFO to pitch table index to cents. */
-    private static final double [] [] LFO_PITCH_CENTS                 =
+    private static final double [] [] LFO_PITCH_CENTS                =
     {
         {
             0,
@@ -1035,7 +1033,7 @@ class Emulator2VoiceSettings
         }
     };
     /** The LFO to filter table index to cents. */
-    private static final double [] [] LFO_FILTER_CENTS                =
+    private static final double [] [] LFO_FILTER_CENTS               =
     {
         {
             0,
@@ -1079,7 +1077,7 @@ class Emulator2VoiceSettings
         }
     };
     /** The LFO to level table index to dB. */
-    private static final double [] [] LFO_LEVEL_DB                    =
+    private static final double [] [] LFO_LEVEL_DB                   =
     {
         {
             0,
@@ -1127,7 +1125,7 @@ class Emulator2VoiceSettings
      * envelope drives the cutoff through the exponential response of the filter, which EMXP
      * accounts for with this curve.
      */
-    private static final double [] [] VCF_TIME                        =
+    private static final double [] [] VCF_TIME                       =
     {
         {
             0.01,
@@ -1257,7 +1255,7 @@ class Emulator2VoiceSettings
      * low value (from the second pair on), the hold (255 / 0) aside. The time of a pair is 2.55
      * seconds times the passes divided by the increment.
      */
-    private static final int [] []    ENVELOPE_STEPS                  =
+    private static final int [] []    ENVELOPE_STEPS                 =
     {
         {
             0,
@@ -1467,9 +1465,9 @@ class Emulator2VoiceSettings
 
         final int q = voiceRecord[Q_TABLE] & 0xFF;
         final double resonance = q < Q_NONE ? 0 : lookup (RESONANCE_DB, q);
-        final IFilter filter = new DefaultFilter (FilterType.LOW_PASS, 4, lookup (CUTOFF_HZ, cutoff), resonance / IFilter.MAX_RESONANCE);
+        final IFilter filter = new DefaultFilter (FilterType.LOW_PASS, 4, lookup (CUTOFF_HZ, cutoff) * Math.pow (2, -velocityToCutoff / 1200.0), resonance / IFilter.MAX_RESONANCE);
         filter.setCutoffKeyTracking (Math.min (1, ((voiceRecord[KEY_TRACKING] & 0xFF) >> 4) / 8.0));
-        filter.getCutoffVelocityModulator ().setDepth (Math.clamp (velocityToCutoff / VELOCITY_CUTOFF_REFERENCE_CENTS, -1, 1));
+        filter.getCutoffVelocityModulator ().setDepth (Math.clamp (velocityToCutoff / IFilter.MAX_VELOCITY_CUTOFF_DEPTH, -1, 1));
         final IEnvelopeModulator envelopeModulator = filter.getCutoffEnvelopeModulator ();
         envelopeModulator.setDepth (envelopeAmount / IEnvelope.MAX_ENVELOPE_DEPTH);
         if (envelopeAmount != 0)
@@ -1798,14 +1796,17 @@ class Emulator2VoiceSettings
         if (optFilter.isEmpty () || optFilter.get ().getType () != FilterType.LOW_PASS)
             return 0;
         final IFilter filter = optFilter.get ();
-        final int cutoff = inverseLookup (CUTOFF_HZ, filter.getCutoff ());
-        if (cutoff >= CUTOFF_OPEN)
+        // The cutoff at the highest velocity, the one of the model is at the lowest velocity
+        final double velocityToCutoff = filter.getCutoffVelocityModulator ().getDepth () * IFilter.MAX_VELOCITY_CUTOFF_DEPTH;
+        final int softCutoff = inverseLookup (CUTOFF_HZ, filter.getCutoff ());
+        final int hardCutoff = inverseLookup (CUTOFF_HZ, filter.getCutoff () * Math.pow (2, velocityToCutoff / 1200.0));
+        if (softCutoff >= CUTOFF_OPEN && hardCutoff >= CUTOFF_OPEN)
             return 0;
+        final int cutoff = Math.min (hardCutoff, CUTOFF_OPEN - 1);
 
         // The cutoff table runs from the cutoff at the highest velocity down to the one at the
         // lowest velocity, linearly as for the level table; a positive depth opens the filter the
         // harder the key is played
-        final double velocityToCutoff = filter.getCutoffVelocityModulator ().getDepth () * VELOCITY_CUTOFF_REFERENCE_CENTS;
         final int lowestCutoff = Math.clamp (Math.round (cutoff - velocityToCutoff / VELOCITY_CUTOFF_CENTS_PER_UNIT), 0, CUTOFF_FULLY_OPEN);
         final double resonance = filter.getResonance () * IFilter.MAX_RESONANCE;
         final int q = resonance < RESONANCE_DB[0][1] ? Q_OFF : Math.clamp (inverseLookup (RESONANCE_DB, resonance), Q_NONE, 255);

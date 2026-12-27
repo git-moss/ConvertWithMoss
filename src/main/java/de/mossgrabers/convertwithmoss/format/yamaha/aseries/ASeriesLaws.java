@@ -32,6 +32,16 @@ package de.mossgrabers.convertwithmoss.format.yamaha.aseries;
  * (at most 2.4 seconds). A pitch depth step is 4.72 cent (up and down), an amplitude depth step
  * lowers the level by up to 0.734dB, a cutoff depth step lowers the cutoff by up to 0.57
  * steps.</li>
+ * <li>Key cross-fade: the sample fades out over the 5 keys next to its key range, velocity
+ * cross-fade: over as many velocities as set. The amplitude is (1 - distance / width)^2.</li>
+ * <li>The velocity changes the cutoff by sensitivity x (velocity - 64) / 32 steps, a controller by
+ * range x value / 32 steps (bipolar: value - 64).</li>
+ * <li>The key scaling of the envelope rates adds scaling x (key - 50) / 11.3 to all rates of the
+ * amplitude and filter envelope and scaling x (key - 24) / 6 to the ones of the pitch envelope. The
+ * velocity adds sensitivity x (velocity - 64) / 32 to the attack rate of the amplitude envelope, /
+ * 96 to all rates of the filter and / 80 to the ones of the pitch envelope.</li>
+ * <li>Portamento: a rate glides with 2434 x 2^(-rate / 16) semi-tones per second, a time takes 0.06
+ * x time seconds for each interval.</li>
  * </ul>
  *
  * @author Jürgen Moßgraber
@@ -60,6 +70,42 @@ public final class ASeriesLaws
     public static final double     LFO_AMPLITUDE_DB      = 0.734;
     /** Cutoff steps per step of the cutoff depth of the LFO (peak to peak). */
     public static final double     LFO_CUTOFF_STEPS      = 0.57;
+
+    /** The number of keys next to a key range over which the key cross-fade fades out. */
+    public static final int        KEY_CROSSFADE         = 5;
+    /** The velocity at which the velocity does not change the cutoff. */
+    public static final int        CENTER_VELOCITY       = 64;
+    /**
+     * A sensitivity or controller range of 1 changes the cutoff by one step for each 32 values of
+     * the velocity or controller.
+     */
+    public static final double     CONTROL_PER_STEP      = 32.0;
+    /** The key to which the model relates the key tracking of the cutoff. */
+    public static final int        CUTOFF_CENTER_KEY     = 60;
+
+    /** The key at which the key scaling does not change the rates of the envelopes. */
+    private static final double    RATE_CENTER_KEY       = 50;
+    /** The number of keys which change the rates by one step at a key scaling of 1. */
+    private static final double    RATE_KEYS_PER_STEP    = 11.3;
+    /** Like the ones above but for the pitch envelope. */
+    private static final double    PEG_CENTER_KEY        = 24;
+    private static final double    PEG_KEYS_PER_STEP     = 6;
+    /** The number of velocities which change a rate by one step at a sensitivity of 1. */
+    private static final double    AEG_VELOCITIES        = 32;
+    /** The velocity sensitivity of the attack rate which is a time velocity tracking of 1. */
+    public static final double     AEG_VELOCITY_RANGE    = 32;
+    private static final double    FEG_VELOCITIES        = 96;
+    private static final double    PEG_VELOCITIES        = 80;
+
+    /** The speed of the portamento in semi-tones per second at the rate 0. */
+    private static final double    PORTAMENTO_SPEED      = 2434;
+    /** The number of steps of the portamento rate which halve the speed. */
+    private static final double    PORTAMENTO_STEPS      = 16;
+    /** The number of seconds of one step of the portamento time. */
+    private static final double    PORTAMENTO_SECONDS    = 0.06;
+
+    /** The lowest cutoff to convert (about 20Hz), see getMinimumCutoff. */
+    private static final int       MINIMUM_CUTOFF        = -24;
 
     /** The maximum filter gain. */
     public static final int        MAX_FILTER_GAIN       = 31;
@@ -111,6 +157,116 @@ public final class ASeriesLaws
     private ASeriesLaws ()
     {
         // Intentionally empty
+    }
+
+
+    /**
+     * Get the changes of the rates of the amplitude envelope. The velocity only changes the attack.
+     *
+     * @param scaling The key scaling and the velocity sensitivity
+     * @param key The key
+     * @param velocity The velocity
+     * @return The change of the attack, the decay and the release rate
+     */
+    public static double [] getAmplitudeRateChanges (final int [] scaling, final double key, final double velocity)
+    {
+        final double keyChange = scaling[0] * (key - RATE_CENTER_KEY) / RATE_KEYS_PER_STEP;
+        return new double []
+        {
+            keyChange + scaling[1] * (velocity - CENTER_VELOCITY) / AEG_VELOCITIES,
+            keyChange,
+            keyChange
+        };
+    }
+
+
+    /**
+     * Get the change of the rates of the filter envelope.
+     *
+     * @param scaling The key scaling and the velocity sensitivity
+     * @param key The key
+     * @param velocity The velocity
+     * @return The change
+     */
+    public static double getFilterRateChange (final int [] scaling, final double key, final double velocity)
+    {
+        return scaling[0] * (key - RATE_CENTER_KEY) / RATE_KEYS_PER_STEP + scaling[1] * (velocity - CENTER_VELOCITY) / FEG_VELOCITIES;
+    }
+
+
+    /**
+     * Get the change of the rates of the pitch envelope.
+     *
+     * @param scaling The key scaling and the velocity sensitivity
+     * @param key The key
+     * @param velocity The velocity
+     * @return The change
+     */
+    public static double getPitchRateChange (final int [] scaling, final double key, final double velocity)
+    {
+        return scaling[0] * (key - PEG_CENTER_KEY) / PEG_KEYS_PER_STEP + scaling[1] * (velocity - CENTER_VELOCITY) / PEG_VELOCITIES;
+    }
+
+
+    /**
+     * Change a rate.
+     *
+     * @param rate The rate 0..127
+     * @param change The change
+     * @return The rate limited to 0..127
+     */
+    public static int changeRate (final int rate, final double change)
+    {
+        return Math.clamp (Math.round (rate + change), 0, 127);
+    }
+
+
+    /**
+     * Convert a portamento rate to the time which it takes to glide by one octave.
+     *
+     * @param rate The rate 1..127
+     * @return The time in seconds
+     */
+    public static double portamentoRateToTime (final int rate)
+    {
+        return 12.0 / PORTAMENTO_SPEED * Math.pow (2, rate / PORTAMENTO_STEPS);
+    }
+
+
+    /**
+     * Convert the time which it takes to glide by one octave to a portamento rate.
+     *
+     * @param time The time in seconds
+     * @return The rate, larger than 127 if the glide is too slow to be written as a rate
+     */
+    public static long timeToPortamentoRate (final double time)
+    {
+        return Math.max (1, Math.round (PORTAMENTO_STEPS * Math.log (time * PORTAMENTO_SPEED / 12.0) / Math.log (2)));
+    }
+
+
+    /**
+     * Convert a portamento time parameter to the time of a glide, which does not depend on the
+     * interval.
+     *
+     * @param value The value 1..127
+     * @return The time in seconds
+     */
+    public static double portamentoValueToTime (final int value)
+    {
+        return value * PORTAMENTO_SECONDS;
+    }
+
+
+    /**
+     * Convert the time of a glide to the portamento time parameter.
+     *
+     * @param time The time in seconds
+     * @return The value 1..127
+     */
+    public static int timeToPortamentoValue (final double time)
+    {
+        return Math.clamp (Math.round (time / PORTAMENTO_SECONDS), 1, 127);
     }
 
 
@@ -243,6 +399,24 @@ public final class ASeriesLaws
 
 
     /**
+     * Get the value of a level or filter scaling at a key.
+     *
+     * @param scaling The 2 breakpoints (MIDI notes) and the 2 values
+     * @param key The MIDI note
+     * @return The value: the first one up to the first breakpoint, the second one from the second
+     *         breakpoint on and a linear change in between
+     */
+    public static int scalingToValue (final int [] scaling, final int key)
+    {
+        if (key <= scaling[0])
+            return scaling[2];
+        if (key >= scaling[1])
+            return scaling[3];
+        return scaling[2] + (int) Math.round ((double) (scaling[3] - scaling[2]) * (key - scaling[0]) / (scaling[1] - scaling[0]));
+    }
+
+
+    /**
      * Convert a filter gain to a gain in dB.
      *
      * @param filterGain The filter gain -31..31
@@ -298,6 +472,25 @@ public final class ASeriesLaws
         if (distance == 0)
             return 127;
         return timeToRate (seconds * 127.0 / Math.abs (distance), timeAt0);
+    }
+
+
+    /**
+     * Get the lowest cutoff to convert. The sum of the cutoff and its modulations can be negative.
+     * The high-pass and band rejection filters do not change the sound anymore if it is 0 or less,
+     * which needs a lower frequency than the one of the cutoff 0. The other filters would get
+     * silent, they are kept at the cutoff 0.
+     *
+     * @param filterType The filter type, one of the ASeriesSample.FILTER_* constants
+     * @return The cutoff
+     */
+    public static int getMinimumCutoff (final int filterType)
+    {
+        return switch (filterType)
+        {
+            case ASeriesSample.FILTER_HIGH_PASS_12, ASeriesSample.FILTER_HIGH_PASS_24, ASeriesSample.FILTER_BAND_REJECTION -> MINIMUM_CUTOFF;
+            default -> 0;
+        };
     }
 
 

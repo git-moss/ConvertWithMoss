@@ -93,6 +93,15 @@ public abstract class AbstractNKIMetadataFileHandler
     private static final String                LFO_SAWTOOTH              = "sawtooth";
     // The index of the first oscillator in the internal and external modulators of the templates
     private static final int                   FIRST_LFO_MODULATOR_INDEX = 3;
+
+    /** The type of a glide whose time is the one of a semi-tone. The other one is 'time'. */
+    private static final String                GLIDE_SPEED               = "speed";
+    /** Set if a modulated envelope time is scaled like in Kontakt 2. */
+    private static final String                SIMULATE_K2_ENVELOPE_TIME = "simulateK2EnvTimeModulation";
+    /** The time of a glide in milliseconds. */
+    private static final String                GLIDE_TIME                = "coef";
+    /** Only present if the time of the glide is synchronized to the tempo. */
+    private static final String                GLIDE_NOTE_VALUE          = "notevalue_coef";
     private static final int                   FIRST_LFO_EXT_MOD_INDEX   = 3;
     // Kontakt 2 references the filter (insert effect at index 0) in the target of the modulator
     private static final String                LFO_FILTER_TARGET_OBJECT  = "                  <V name=\"targetObjIdx\" value=\"0\"/>";
@@ -489,12 +498,12 @@ public abstract class AbstractNKIMetadataFileHandler
         final String description = metadata.getDescription ();
         text = text.replace ("%PROGRAM_CREDITS%", description == null || description.isBlank () ? NULL_ENTRY : XMLUtils.escapeAttribute (description));
         text = this.replaceMetadataPlaceholders (text, metadata);
-        final int polyphony = multisampleSource.getPolyphony ();
+        final int polyphony = multisampleSource.getZonePolyphony ();
         text = text.replace ("%PROGRAM_MAX_VOICES%", Integer.toString (polyphony > 0 ? polyphony : DEFAULT_MAX_VOICES));
         text = createVoiceGroups (text, multisampleSource.getNonEmptyGroups (false));
 
         // Add all groups
-        final String result = this.addGroups (templatePrefix, safeSampleFolderName, multisampleSource.getNonEmptyGroups (false));
+        final String result = this.addGroups (templatePrefix, safeSampleFolderName, multisampleSource.getNonEmptyGroups (false), multisampleSource.getPortamentoTime ());
         return text + result + Functions.textFileFor (TEMPLATE_FOLDER + templatePrefix + "_06_Program_End.xml");
     }
 
@@ -521,7 +530,7 @@ public abstract class AbstractNKIMetadataFileHandler
     }
 
 
-    protected String addGroups (final String templatePrefix, final String safeSampleFolderName, final List<IGroup> groups) throws IOException
+    protected String addGroups (final String templatePrefix, final String safeSampleFolderName, final List<IGroup> groups, final double portamentoTime) throws IOException
     {
         final String groupTemplate = Functions.textFileFor (TEMPLATE_FOLDER + templatePrefix + "_02_Group.xml");
         final String zoneTemplate = Functions.textFileFor (TEMPLATE_FOLDER + templatePrefix + "_04_Zone.xml");
@@ -530,6 +539,8 @@ public abstract class AbstractNKIMetadataFileHandler
         final boolean hasLfos = groupTemplate.contains ("%LFO_MODULATORS%");
         final String lfoTemplate = hasLfos ? Functions.textFileFor (TEMPLATE_FOLDER + templatePrefix + "_07_Lfo.xml") : "";
         final String modWheelTemplate = hasLfos ? Functions.textFileFor (TEMPLATE_FOLDER + templatePrefix + "_09_ModWheel_Intensity.xml") : "";
+        final String glideTemplate = portamentoTime > 0 && this.supportsGlide () ? Functions.textFileFor (TEMPLATE_FOLDER + templatePrefix + "_10_Glide.xml") : "";
+        final String attackTemplate = this.supportsAttackModulation () ? Functions.textFileFor (TEMPLATE_FOLDER + templatePrefix + "_11_Velocity_Attack.xml") : "";
         final String startCriteriaTemplate = groupTemplate.contains (GROUP_START_CRITERIA) ? Functions.textFileFor (TEMPLATE_FOLDER + templatePrefix + "_08_Start_Criteria.xml") : "";
 
         final StringBuilder groupsText = new StringBuilder ();
@@ -583,8 +594,9 @@ public abstract class AbstractNKIMetadataFileHandler
             // its end, which means it is a one-shot. Only supported by the Kontakt 2 template.
             final boolean isOneShot = firstZone != null && firstZone.isOneShot ();
             final boolean isReverse = firstZone != null && firstZone.isReversed ();
-            groupContent = addModulators (firstZone, groupContent);
-            final String [] lfoModulators = this.createLfoModulators (firstZone, lfoTemplate, modWheelTemplate);
+            final Optional<AttackVelocityModulation> attackModulation = firstZone == null || attackTemplate.isEmpty () ? Optional.empty () : Optional.of (AttackVelocityModulation.create (firstZone.getAmplitudeEnvelopeModulator ().getSource ()));
+            groupContent = addModulators (firstZone, groupContent, attackModulation);
+            final String [] lfoModulators = this.createLfoModulators (firstZone, lfoTemplate, modWheelTemplate, glideTemplate.replace ("%GLIDE_TIME%", formatDouble (portamentoTime * 1000.0)), createAttackModulator (attackModulation, attackTemplate));
             groupContent = groupContent.replace ("%LFO_MODULATORS%", lfoModulators[0]);
             groupContent = groupContent.replace ("%LFO_MOD_WHEEL_MODULATORS%", lfoModulators[1]);
             groupContent = replaceStartCriteria (groupContent, firstZone, group.getKeySwitch (), startCriteriaTemplate);
@@ -696,9 +708,12 @@ public abstract class AbstractNKIMetadataFileHandler
      * @param lfoTemplate The template of an oscillator modulator
      * @param modWheelTemplate The template of an external modulator which controls the intensity of
      *            an internal modulator with the modulation wheel
+     * @param glideContent The glide modulator to add after the oscillators, empty if none
+     * @param attackContent The external modulator to add which controls the attack of the volume
+     *            envelope with the velocity, empty if none
      * @return The internal modulators (index 0) and the external modulators (index 1)
      */
-    private String [] createLfoModulators (final ISampleZone zone, final String lfoTemplate, final String modWheelTemplate)
+    private String [] createLfoModulators (final ISampleZone zone, final String lfoTemplate, final String modWheelTemplate, final String glideContent, final String attackContent)
     {
         final StringBuilder lfoContent = new StringBuilder ();
         final StringBuilder modWheelContent = new StringBuilder ();
@@ -717,12 +732,41 @@ public abstract class AbstractNKIMetadataFileHandler
             final Optional<IFilter> filter = zone.getFilter ();
             if (filter.isPresent ())
                 createLfoModulator (filter.get ().getCutoffLfoModulator (), this.tags.targetFilterCutoffValue (), true, CUTOFF_LFO_CONVERTER, lfoTemplate, modWheelTemplate, indices, lfoContent, modWheelContent);
+
+            if (!glideContent.isEmpty ())
+            {
+                if (!lfoContent.isEmpty ())
+                    lfoContent.append ("\r\n");
+                lfoContent.append (glideContent.replace ("%GLIDE_INDEX%", Integer.toString (indices[0])));
+            }
+            if (!attackContent.isEmpty ())
+            {
+                if (!modWheelContent.isEmpty ())
+                    modWheelContent.append ("\r\n");
+                modWheelContent.append (attackContent.replace ("%EXT_MOD_INDEX%", Integer.toString (indices[1])));
+            }
         }
         return new String []
         {
             lfoContent.toString (),
             modWheelContent.toString ()
         };
+    }
+
+
+    /**
+     * Creates the external modulator which controls the attack of the volume envelope with the
+     * velocity.
+     *
+     * @param modulation The modulation
+     * @param template The template of the modulator
+     * @return The modulator with a placeholder for its index, empty if there is no modulation
+     */
+    private static String createAttackModulator (final Optional<AttackVelocityModulation> modulation, final String template)
+    {
+        if (modulation.isEmpty () || modulation.get ().intensity () == 0)
+            return "";
+        return template.replace ("%EXT_MOD_INTENSITY%", formatDouble (modulation.get ().intensity ()));
     }
 
 
@@ -949,13 +993,14 @@ public abstract class AbstractNKIMetadataFileHandler
     }
 
 
-    private static String addModulators (final ISampleZone sampleMetadata, final String groupContentTemplate)
+    private static String addModulators (final ISampleZone sampleMetadata, final String groupContentTemplate, final Optional<AttackVelocityModulation> attackModulation)
     {
         final IEnvelopeModulator amplitudeModulator = sampleMetadata == null ? new DefaultEnvelopeModulator (1) : sampleMetadata.getAmplitudeEnvelopeModulator ();
         final IEnvelope amplitudeEnvelope = amplitudeModulator.getSource ();
         String groupContent = groupContentTemplate.replace ("%ENVELOPE_INTENSITY%", formatDouble (amplitudeModulator.getDepth ()));
         groupContent = groupContent.replace ("%ENVELOPE_ATTACK_CURVE%", formatDouble (-amplitudeEnvelope.getAttackSlope ()));
-        groupContent = groupContent.replace ("%ENVELOPE_ATTACK%", formatDouble (limitToDefault (amplitudeEnvelope.getAttackTime (), 0) * 1000.0d));
+        final double attackTime = attackModulation.isPresent () ? attackModulation.get ().attackTime () : limitToDefault (amplitudeEnvelope.getAttackTime (), 0);
+        groupContent = groupContent.replace ("%ENVELOPE_ATTACK%", formatDouble (attackTime * 1000.0d));
         groupContent = groupContent.replace ("%ENVELOPE_DECAY%", formatDouble (limitToDefault (amplitudeEnvelope.getDecayTime (), 0) * 1000.0d));
         groupContent = groupContent.replace ("%ENVELOPE_HOLD%", formatDouble (limitToDefault (amplitudeEnvelope.getHoldTime (), 0) * 1000.0d));
         groupContent = groupContent.replace ("%ENVELOPE_RELEASE%", formatDouble (limitToDefault (amplitudeEnvelope.getReleaseTime (), 1) * 1000.0d));
@@ -1105,6 +1150,7 @@ public abstract class AbstractNKIMetadataFileHandler
         // Present only in K1
         this.readInstrumentParameters (instrumentSource, programParameters);
         this.readPolyphony (programElement, multisampleSource);
+        this.readPortamento (programElement, multisampleSource);
         this.isAdditiveTuning = this.isAdditiveTuning (programElement);
 
         final List<Element> groupElements = this.getGroupElements (programElement);
@@ -1188,6 +1234,84 @@ public abstract class AbstractNKIMetadataFileHandler
                     multisampleSource.setPolyphony (maxNumVoices);
                 return;
             }
+    }
+
+
+    /**
+     * Read the portamento time from the first glide which modulates the pitch of a group. The glide
+     * is a setting of the group but the model has only one for the instrument.
+     *
+     * @param programElement The program element
+     * @param multisampleSource Where to store the portamento time
+     */
+    private void readPortamento (final Element programElement, final IMultisampleSource multisampleSource)
+    {
+        final Element groupsElement = XMLUtils.getChildElementByName (programElement, this.tags.groups ());
+        if (groupsElement == null)
+            return;
+
+        for (final Element groupElement: XMLUtils.getChildElementsByName (groupsElement, this.tags.group ()))
+        {
+            final Element modulatorsElement = XMLUtils.getChildElementByName (groupElement, this.tags.intModulatorsElement ());
+            if (modulatorsElement == null)
+                continue;
+            for (final Element modulatorElement: XMLUtils.getChildElementsByName (modulatorsElement, this.tags.intModulatorElement ()))
+            {
+                final double glideTime = this.readGlideTime (modulatorElement);
+                if (glideTime > 0)
+                {
+                    multisampleSource.setPortamentoTime (glideTime);
+                    return;
+                }
+            }
+        }
+    }
+
+
+    /**
+     * Read the time of a glide. A time which is synchronized to the tempo is not supported.
+     *
+     * @param modulatorElement The internal modulator element
+     * @return The time in seconds to glide by one octave, 0 if the modulator is not a glide of the
+     *         pitch
+     */
+    private double readGlideTime (final Element modulatorElement)
+    {
+        final Element glideElement = XMLUtils.getChildElementByName (modulatorElement, this.tags.glideElement ());
+        if (glideElement == null || this.hasNameValuePairs (modulatorElement, this.tags.bypassParam (), this.tags.yes ()))
+            return 0;
+        final Optional<String> target = this.getModulationTarget (modulatorElement);
+        // An inverted glide starts at the opposite side of the note
+        if (target.isEmpty () || !this.tags.targetPitchValue ().equals (target.get ()) || this.getModulationIntensity (modulatorElement) <= 0)
+            return 0;
+
+        final Map<String, String> glideParameters = this.readValueMap (glideElement);
+        if (glideParameters.containsKey (GLIDE_NOTE_VALUE))
+            return 0;
+        final double time = Math.max (0, parseDouble (glideParameters.get (GLIDE_TIME), 0)) / 1000.0;
+        return GLIDE_SPEED.equals (glideElement.getAttribute (this.tags.envTypeAttribute ())) ? time * 12.0 : time;
+    }
+
+
+    /**
+     * Check if the format supports a glide modulator.
+     *
+     * @return True if it is supported
+     */
+    protected boolean supportsGlide ()
+    {
+        return false;
+    }
+
+
+    /**
+     * Check if the format supports the modulation of the attack by the velocity.
+     *
+     * @return True if it is supported
+     */
+    protected boolean supportsAttackModulation ()
+    {
+        return false;
     }
 
 
@@ -1386,6 +1510,7 @@ public abstract class AbstractNKIMetadataFileHandler
         final Map<String, IEnvelopeModulator> groupInternalModulators = this.readGroupInternalModulators (groupElement, filterEffectIndex);
         final List<ExternalModulation> extModulators = this.readExtModulators (groupElement);
         final Map<String, ILfoModulator> groupLfoModulators = this.readGroupLfoModulators (groupElement, filterEffectIndex, extModulators);
+        this.applyAttackModulation (groupInternalModulators.get (this.tags.targetVolValue ()), extModulators);
         final int pitchBend = this.readGroupPitchBend (extModulators);
         final double ampVelocityMod = this.readGroupAmplitudeVelocityModulator (extModulators);
         if (groupFilter.isPresent ())
@@ -1786,6 +1911,7 @@ public abstract class AbstractNKIMetadataFileHandler
             final IEnvelope amplitudeEnvelope = amplitudeModulator.getSource ();
             amplitudeEnvelope.setAttackSlope (source.getAttackSlope ());
             amplitudeEnvelope.setAttackTime (source.getAttackTime ());
+            amplitudeEnvelope.setTimeVelocityTracking (source.getTimeVelocityTracking ());
             amplitudeEnvelope.setHoldTime (source.getHoldTime ());
             amplitudeEnvelope.setDecayTime (source.getDecayTime ());
             amplitudeEnvelope.setSustainLevel (source.getSustainLevel ());
@@ -2340,6 +2466,26 @@ public abstract class AbstractNKIMetadataFileHandler
 
 
     /**
+     * Applies the modulation of the attack by the velocity to the volume envelope of the group.
+     *
+     * @param volumeModulator The volume envelope modulator, might be null
+     * @param extModulators All external modulators of the group
+     */
+    private void applyAttackModulation (final IEnvelopeModulator volumeModulator, final List<ExternalModulation> extModulators)
+    {
+        if (volumeModulator == null)
+            return;
+        for (final ExternalModulation extModulator: extModulators)
+            // The volume envelope is always the first internal modulator
+            if (AttackVelocityModulation.TARGET_ATTACK.equals (extModulator.target) && extModulator.targetIndex <= 0 && this.tags.velocityValue ().equals (extModulator.source))
+            {
+                AttackVelocityModulation.apply (volumeModulator.getSource (), extModulator.intensity, extModulator.isK2EnvelopeTime);
+                return;
+            }
+    }
+
+
+    /**
      * Applies the modulations of the filter cutoff to the filter of the group.
      *
      * @param groupFilter The filter of the group
@@ -2842,6 +2988,7 @@ public abstract class AbstractNKIMetadataFileHandler
         extModulator.targetIndex = parseIndex (targetElementParams.get (this.tags.targetObjectIndexParam ()));
         if (extModulator.targetIndex < 0)
             extModulator.targetIndex = parseIndex (targetElementParams.get (this.tags.targetModIndexParam ()));
+        extModulator.isK2EnvelopeTime = this.tags.yes ().equals (modulatorElementParams.get (SIMULATE_K2_ENVELOPE_TIME));
         extModulator.ccNumber = parseIndex (modulatorElementParams.get (this.tags.ccNumberParam ()));
         try
         {
@@ -2906,11 +3053,12 @@ public abstract class AbstractNKIMetadataFileHandler
 
     private static class ExternalModulation
     {
-        String source;
-        String target;
-        double intensity;
-        int    targetIndex = -1;
-        int    ccNumber    = -1;
+        String  source;
+        String  target;
+        double  intensity;
+        int     targetIndex = -1;
+        int     ccNumber    = -1;
+        boolean isK2EnvelopeTime;
     }
 
 

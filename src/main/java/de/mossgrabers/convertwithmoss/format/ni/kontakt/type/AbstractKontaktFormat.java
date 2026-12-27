@@ -40,6 +40,7 @@ import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultSampleLoo
 import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultSampleZone;
 import de.mossgrabers.convertwithmoss.file.AudioFileUtils;
 import de.mossgrabers.convertwithmoss.format.TagDetector;
+import de.mossgrabers.convertwithmoss.format.ni.kontakt.AttackVelocityModulation;
 import de.mossgrabers.convertwithmoss.format.ni.kontakt.LfoIntensityConverter;
 import de.mossgrabers.convertwithmoss.format.ni.kontakt.type.kontakt2.Kontakt2Header;
 import de.mossgrabers.convertwithmoss.format.ni.kontakt.type.kontakt5.Bank;
@@ -256,6 +257,11 @@ public abstract class AbstractKontaktFormat implements IKontaktFormat
             // Set amplitude and pitch modulator
             for (final InternalModulator modulator: kontaktGroup.getInternalModulators ())
             {
+                // The glide is a setting of the group but the model has only one for the instrument
+                final double glideTime = modulator.getGlideTime ();
+                if (glideTime > 0)
+                    multiSample.setPortamentoTime (glideTime);
+
                 final Optional<IEnvelopeModulator> volumeEnvelope = modulator.getVolumeEnvelope ();
                 if (volumeEnvelope.isPresent ())
                 {
@@ -291,6 +297,7 @@ public abstract class AbstractKontaktFormat implements IKontaktFormat
                 applyLfoModulator (modulator.getPitchLfo (), zone.getPitchLfoModulator (), PITCH_LFO_CONVERTER);
             }
             applyModWheelLfoModulation (kontaktGroup, zone, filter);
+            applyAttackModulation (kontaktGroup, zone);
 
             for (final ZoneLoop zoneLoop: kontaktZone.getLoops ())
             {
@@ -345,6 +352,33 @@ public abstract class AbstractKontaktFormat implements IKontaktFormat
     public static double dbToValue (final double db)
     {
         return Math.pow (2, db / DB_PER_DOUBLING);
+    }
+
+
+    /**
+     * Applies the modulation of the attack of the volume envelope by the velocity.
+     *
+     * @param kontaktGroup The group which contains the modulators
+     * @param zone The zone to which to apply the modulation
+     */
+    private static void applyAttackModulation (final Group kontaktGroup, final ISampleZone zone)
+    {
+        // The envelope is shared by all zones of the group, apply the modulation only once
+        final IEnvelope envelope = zone.getAmplitudeEnvelopeModulator ().getSource ();
+        if (envelope.getTimeVelocityTracking () != 0)
+            return;
+        for (final ExternalModulator extModulator: kontaktGroup.getExternalModulators ())
+        {
+            final long sourceType = extModulator.getSourceType ();
+            if (!AttackVelocityModulation.TARGET_ATTACK.equals (extModulator.getTargetName ()) || sourceType != ExternalModulator.SOURCE_VELOCITY && sourceType != ExternalModulator.SOURCE_VELOCITY2)
+                continue;
+            for (final InternalModulator modulator: kontaktGroup.getInternalModulators ())
+                if (modulator.getSlotIndex () == extModulator.getTargetIndex () && modulator.getVolumeEnvelope ().isPresent ())
+                {
+                    AttackVelocityModulation.apply (envelope, extModulator.getIntensity (), false);
+                    return;
+                }
+        }
     }
 
 

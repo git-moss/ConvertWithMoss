@@ -473,9 +473,9 @@ public class S2400Detector extends AbstractDetector<MetadataSettingsUI>
     private record S2400Record (int type, int id, long value, byte [] blob)
     {
         /**
-         * Decode the blob as a null-terminated ASCII string. Kits which were saved on the device store
-         * the string in a fixed-size buffer which contains left-overs of previous content after the
-         * terminating zero, e.g. 'Kick\0wav\0av\0'.
+         * Decode the blob as a null-terminated ASCII string. Kits which were saved on the device
+         * store the string in a fixed-size buffer which contains left-overs of previous content
+         * after the terminating zero, e.g. 'Kick\0wav\0av\0'.
          *
          * @return The string
          */

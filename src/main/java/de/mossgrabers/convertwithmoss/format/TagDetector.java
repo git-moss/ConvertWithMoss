@@ -294,6 +294,7 @@ public class TagDetector
             "Gong",
             "Ride",
             "Kit",
+            "Cym",
             "Tom",
             "707",
             "808",
@@ -411,6 +412,7 @@ public class TagDetector
         CATEGORIES.put (CATEGORY_HI_HAT, new String []
         {
             CATEGORY_HI_HAT,
+            "Hi Hat",
             "HiHat",
             "HH",
             "Hats"
@@ -436,6 +438,7 @@ public class TagDetector
             CATEGORY_LEAD,
             "Solo",
             "Unisono",
+            "Hoover",
             "Sync",
             "Supersaw"
         });
@@ -487,18 +490,27 @@ public class TagDetector
         {
             CATEGORY_PERCUSSION,
             "Tambourine",
+            "Reco-reco",
+            "Triangulo",
+            "Chequere",
+            "Marracas",
+            "Pandeiro",
             "Wood block",
             "Woodblock",
             "Triangle",
             "Castanet",
             "Angklung",
+            "Anklung",
+            "Crotale",
             "Cowbell",
             "Gamelan",
             "Timbale",
             "Timpani",
             "Tympani",
             "Maracas",
+            "Zabumba",
             "Cabasa",
+            "Caxixi",
             "Djembe",
             "Shaker",
             "Tombak",
@@ -518,7 +530,9 @@ public class TagDetector
             "Cuica",
             "Tabla",
             "Taiko",
+            "Timba",
             "Perc",
+            "Timp",
             "Zarb",
             "Zap"
         });
@@ -620,6 +634,9 @@ public class TagDetector
         CATEGORIES.put (CATEGORY_SYNTH, new String []
         {
             "Electronic-Music",
+            "Single-Cycle",
+            "Single Cycle",
+            "SingleCycle",
             "Sequence",
             "Prophet",
             "Trance",
@@ -676,12 +693,14 @@ public class TagDetector
             "Jamaica",
             "Mideast",
             "Africa",
+            "Arabic",
             "Tribal",
             "Ethnic",
             "India",
             "Asian",
             "Korea",
             "Japan",
+            "Samba",
             "Cuba"
         });
 
