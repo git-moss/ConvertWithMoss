@@ -155,6 +155,66 @@ public class Music1010Tag
     /** Mutes the pad of an instrument: 0 (not muted), 1 (muted). */
     public static final String ATTR_PAD_MUTE              = "padmute";
 
+    // -----------------------------------------------------------
+    // Bento projects
+
+    /** The sequence tag. */
+    public static final String SEQUENCE                   = "sequence";
+    /** The tag for one event of a sequence. */
+    public static final String SEQUENCE_EVENT             = "seqevent";
+
+    /** The position of a track, pad, sequence or scene on the device. */
+    public static final String ATTR_POSITION              = "celldisppos";
+    /** The tempo in BPM. */
+    public static final String ATTR_TEMPO                 = "globtempo";
+    /** The swing in percent, 50 is off. */
+    public static final String ATTR_SWING                 = "swing";
+    /** Song mode is active if set to 1. */
+    public static final String ATTR_SONG_MODE             = "songmode";
+    /** The master volume in dB * 1000. */
+    public static final String ATTR_MASTER_GAIN           = "maingain";
+    /** The level of the send to the delay in the range of [0..1000]. */
+    public static final String ATTR_TRACK_FX1_SEND        = "trkfx1send";
+    /** The level of the send to the reverb in the range of [0..1000]. */
+    public static final String ATTR_TRACK_FX2_SEND        = "trkfx2send";
+
+    /** The index of the length of a step. */
+    public static final String ATTR_STEP_LENGTH           = "notesteplen";
+    /** The number of steps of a sequence. */
+    public static final String ATTR_STEP_COUNT            = "notestepcount";
+    /** The step of an event. */
+    public static final String ATTR_EVENT_STEP            = "step";
+    /** The start of an event in ticks. */
+    public static final String ATTR_EVENT_START           = "strtks";
+    /** The length of an event in steps. */
+    public static final String ATTR_EVENT_STEP_COUNT      = "lencount";
+    /** The length of an event in ticks. */
+    public static final String ATTR_EVENT_LENGTH          = "lentks";
+    /** The velocity of an event. */
+    public static final String ATTR_EVENT_VELOCITY        = "velocity";
+    /** The pad of an event, not present for the first pad. */
+    public static final String ATTR_EVENT_PAD             = "chan";
+
+    /** The loop mode of a loop track, 0 (off) or 1 (on). */
+    public static final String ATTR_LOOP_TRACK_LOOP_MODE  = "loopmode";
+    /** The number of beats of a loop, 0 is automatic. */
+    public static final String ATTR_BEAT_COUNT            = "beatcount";
+    /** The interval to synchronize a loop with the tempo, 0 is off. */
+    public static final String ATTR_SYNC_TYPE             = "synctype";
+    /** The length of a loop in ticks which was detected by the device. */
+    public static final String ATTR_CLIP_LENGTH           = "cliplength";
+    /** The index of a loop group. */
+    public static final String ATTR_LOOP_GROUP_INDEX      = "lgindex";
+    /** The loops of a loop group, 1 bit for each position. */
+    public static final String ATTR_LOOP_GROUP_MASK       = "lgmask";
+
+    /** The number of repetitions of a scene. */
+    public static final String ATTR_SCENE_PLAY_COUNT      = "sceneplaycount";
+    /** The position of the track of a scene entry. */
+    public static final String ATTR_SCENE_TRACK_INDEX     = "scenetrackindex";
+    /** The position of the sequence of a scene entry plus 1, 0 if there is none. */
+    public static final String ATTR_SCENE_SEQUENCE_INDEX  = "sceneseqindex";
+
 
     /**
      * Private constructor for utility class.

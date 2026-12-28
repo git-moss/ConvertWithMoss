@@ -79,7 +79,7 @@ public final class AudioFileUtils
     {
         try
         {
-            return getLength (AudioSystem.getAudioFileFormat (audioFile));
+            return getLength (AudioFileReaders.getAudioFileFormat (audioFile));
         }
         catch (final UnsupportedAudioFileException ex)
         {
@@ -99,7 +99,7 @@ public final class AudioFileUtils
     {
         try
         {
-            return getMetadata (AudioSystem.getAudioFileFormat (audioFile));
+            return getMetadata (AudioFileReaders.getAudioFileFormat (audioFile));
         }
         catch (final UnsupportedAudioFileException ex)
         {
@@ -119,7 +119,7 @@ public final class AudioFileUtils
     {
         try
         {
-            return getMetadata (AudioSystem.getAudioFileFormat (new BufferedInputStream (audioFileStream)));
+            return getMetadata (AudioFileReaders.getAudioFileFormat (new BufferedInputStream (audioFileStream)));
         }
         catch (final UnsupportedAudioFileException ex)
         {
@@ -154,6 +154,27 @@ public final class AudioFileUtils
             return 0;
 
         return frameLength;
+    }
+
+
+    /**
+     * De-compresses an audio file to PCM data with 16 bit (little-endian, signed).
+     *
+     * @param inputStream The stream which contains the audio file, must support mark and reset
+     * @return The PCM data without a header
+     * @throws IOException Could not read or de-compress the file
+     */
+    public static byte [] decompress (final InputStream inputStream) throws IOException
+    {
+        try (final AudioInputStream audioInputStream = AudioFileReaders.getAudioInputStream (inputStream))
+        {
+            final AudioFormat format = audioInputStream.getFormat ();
+            return readAudioData (audioInputStream, new AudioFormat (format.getSampleRate (), 16, format.getChannels (), true, false));
+        }
+        catch (final UnsupportedAudioFileException ex)
+        {
+            throw new IOException (ex);
+        }
     }
 
 
@@ -288,7 +309,7 @@ public final class AudioFileUtils
             // number of frames and drifts in phase, which shifts the audio against the sample and
             // loop positions which the creators re-calculate with the exact rate ratio - audible
             // as a click in the loop.
-            final AudioFormat audioFormat = AudioSystem.getAudioFileFormat (new ByteArrayInputStream (data)).getFormat ();
+            final AudioFormat audioFormat = AudioFileReaders.getAudioFileFormat (new ByteArrayInputStream (data)).getFormat ();
             final int sampleRate = (int) audioFormat.getSampleRate ();
             final int destinationSampleRate = getMatchingSampleRate (sampleRate, destinationFormat);
             if (destinationSampleRate != sampleRate)
@@ -305,7 +326,7 @@ public final class AudioFileUtils
 
     private static byte [] convertToWav (final InputStream inputStream, final DestinationAudioFormat destinationFormat) throws IOException
     {
-        try (final AudioInputStream audioInputStream = AudioSystem.getAudioInputStream (inputStream))
+        try (final AudioInputStream audioInputStream = AudioFileReaders.getAudioInputStream (inputStream))
         {
             final AudioFormat audioFormat = audioInputStream.getFormat ();
             final int [] bitResolutions = destinationFormat.getBitResolutions ();
@@ -517,7 +538,7 @@ public final class AudioFileUtils
         final InputStream markableStream = inputStream.markSupported () ? inputStream : new BufferedInputStream (inputStream);
 
         // The conversion needs to be a 2 step process to get the length of the data
-        try (final AudioInputStream audioInputStream = AudioSystem.getAudioInputStream (markableStream))
+        try (final AudioInputStream audioInputStream = AudioFileReaders.getAudioInputStream (markableStream))
         {
             final AudioFormat sourceFormat = audioInputStream.getFormat ();
             final int channels = sourceFormat.getChannels ();

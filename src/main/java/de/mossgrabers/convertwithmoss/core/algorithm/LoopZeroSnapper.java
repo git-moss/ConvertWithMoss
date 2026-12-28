@@ -13,13 +13,13 @@ import java.util.Optional;
 
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioInputStream;
-import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.UnsupportedAudioFileException;
 
 import de.mossgrabers.convertwithmoss.core.model.ISampleData;
 import de.mossgrabers.convertwithmoss.core.model.ISampleLoop;
 import de.mossgrabers.convertwithmoss.core.model.ISampleZone;
 import de.mossgrabers.convertwithmoss.core.model.enumeration.LoopType;
+import de.mossgrabers.convertwithmoss.file.AudioFileReaders;
 
 
 /**
@@ -460,7 +460,7 @@ public final class LoopZeroSnapper
         if (sampleData.isEmpty ())
             throw new IOException ("Empty sample data in zone: " + zone.getName ());
         sampleData.get ().writeSample (out);
-        try (final AudioInputStream audioInputStream = AudioSystem.getAudioInputStream (new ByteArrayInputStream (out.toByteArray ())))
+        try (final AudioInputStream audioInputStream = AudioFileReaders.getAudioInputStream (new ByteArrayInputStream (out.toByteArray ())))
         {
             final AudioFormat format = audioInputStream.getFormat ();
             final int numberOfChannels = Math.max (1, format.getChannels ());

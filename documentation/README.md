@@ -18,6 +18,8 @@ date: \today
 
 This tool converts multisamples in a [specific source format to a different destination format](README-FORMATS.md#). Furthermore, it can create multisample files from plain sample files like AIFF and WAV.
 
+It also converts DAW projects between Cockos Reaper, the 1010music Bento and the open DAWproject format, see the chapter [Converting projects](#converting-projects).
+
 Additionally, the conversion process reads and writes metadata (name, category, creator, description and keywords) as well as envelopes and filter settings, if supported by the format. If the source format does not support metadata a guessing algorithm is applied based on the samples names.
 
 Details about the specific converted parameters can be found in a [spreadsheet][1].
@@ -92,6 +94,8 @@ For Linux (BSD not tested) there is also a `Makefile` for build and install with
 
 # Usage via the user interface
 
+The buttons *Multi-Samples* and *Projects* in the middle of the right column switch between the two kinds of conversions. Each one has its own source, destination and formats, so nothing is lost if you switch between them. The last used one is selected again when the application is started. This chapter describes the conversion of multi-samples, see the chapter [Converting projects](#converting-projects) for the projects.
+
 1. Select the source format on the left.
 2. Now the source file(s) need to be selected. There are 2 conversion modes: 1) Convert several source files (batch mode) or 2) one single source file. Select either "Folder" for batch mode or "File" for single file conversion with the choice box in front of the source text field.
 3. Select the source folder/file with the *Select* button (or type/copy it into the text field). In the default batch mode, the files can also be located in sub-folders.
@@ -147,8 +151,34 @@ Clicking the *Process* button open a dialog to configure processing options whic
 * **Warn about sample pitch**: If enabled, the pitch of the samples of every multi-sample is measured and a note is logged if they sound away from the root keys they are mapped to ('Note: the samples of ... sound +23.8 semitones from their root keys'), e.g. an octave because the instrument was transposed when it was recorded. Nothing is changed, see *Transpose: Auto* above for correcting it. Measuring the pitch takes time, therefore the option is off by default. The *Transpose: Auto* processing option measures the pitch independently of this option. On the command line use `-cp`.
 * **Warn about loop clicks**: If enabled, the loops of every multi-sample are measured and a note is logged if they wrap with an audible step ('Note: 1 of the 14 loops of ... wrap with an audible step, the largest is 25% of the sample level'). The step is measured on the audio after the processing. Nothing is changed, see *Snap loops which click* and *Only loops which still click* above for removing such clicks. Measuring the loops takes time, therefore the option is off by default. The processing options measure the loops independently of this option. On the command line use `-cl`.
 
-[1]: https://github.com/git-moss/ConvertWithMoss/blob/main/documentation/SupportedFeaturesSampleFormats.ods
+[1]: https://github.com/git-moss/ConvertWithMoss/blob/main/documentation/SupportedFeaturesSampleFormats.fods
 [2]: https://mossgrabers.de/Software/ConvertWithMoss/ConvertWithMoss.html
+
+# Converting projects
+
+Press the button *Projects* in the middle of the right column to convert DAW projects. The available formats and their options are described in the chapter [Supported Project Formats](README-PROJECT-FORMATS.md).
+
+1. Select the source format on the left. Choosing the same source and destination format is possible and might be helpful to check which information is converted and what is lost.
+2. Select what to convert with the choice box in front of the source text field: *File* converts one single project, *Folder* converts all projects of the source format which are found in a folder and its sub-folders.
+3. Select the source file or folder with the *Select* button (or type/copy it into the text field). The path completion and the path history work as described for the multi-samples.
+4. Select the destination format on the right.
+5. Select the output folder where you want to create the project(s). A folder which does not exist is created.
+6. Press the *Convert* button to start the conversion. The progress is shown with notification messages in the log area. All parts of a project which cannot be converted are listed there. This log is also written to a file in the output folder.
+
+Press *Analyse* to only read the projects without writing them. Use this to check for errors and for parts of the source project which are not supported. Restrictions of the destination format are only reported by the conversion.
+
+The *Process* button is not available for projects.
+
+## Converting several projects
+
+The projects are converted in alphabetical order. If there is an error in one of them, it is logged and the next one is converted. The number of converted projects and a list of the failed ones is shown at the end. If the output folder is located inside of the source folder, it is not searched for projects.
+
+If some of the projects already exist in the output folder, you are asked once if all of them should be overwritten. A project is never overwritten with its own conversion, a number is added to the name instead.
+
+Two of the options are used for projects as well:
+
+* **Create folder structure**: If enabled, the sub-folders of the source folder are created in the output folder too. Otherwise, all projects are created directly in the output folder and a number is added to equal names, e.g. `Song (2)`.
+* **Add new files**: If enabled, projects which already exist in the output folder are skipped. This has no effect on the conversion of a single file.
 
 # Usage via the command line interface (CLI)
 
@@ -201,8 +231,10 @@ Usage: ConvertWithMoss [-afhPV] [-ad] [-cl] [-cp] -d=DESTINATION [-l=LIBRARY]
                              requested by setting the environment variable
                              CWM_MACHINE_PROGRESS to 1.
   -s, --source=SOURCE      The source format.
-  -t, --type=TYPE          Set to either 'preset' (the default if absent) or
-                             'performance' (without the quotes).
+  -t, --type=TYPE          Set to either 'preset' (the default if absent),
+                             'performance' or 'project' (without the quotes).
+                             Use 'project' to convert DAW projects, which have
+                             their own source and destination formats.
   -V, --version            Print version information and exit.
 ```
 
@@ -250,6 +282,33 @@ Finally, an example for creating a library of performances:
 A destination format which cannot hold what was asked for - a library of several presets, or performances at all - is reported as an error and nothing is converted. The user interface only offers the output types which the chosen destination supports; the command line accepts '-l' and '-t performance' for every destination, so they are checked before the detection starts.
 
 Additionally, there are several parameters for processing the samples as well. They use 2 letters and always start with a 'Z'. Note that processing needs to be enabled by adding '-Ze'.
+
+## Projects
+
+Add `-t project` to convert DAW projects. The source and destination formats are `bento`, `dawproject` and `reaper`. The source can be a folder, which is searched including its sub-folders, or one or more project files:
+
+```./ConvertWithMoss -s bento -d reaper -t project D:\Bento\Projects C:\ConversionOutput```
+
+```./ConvertWithMoss -s reaper -d dawproject -t project -pDawProjectReplaceArrangement=1 "My Song.rpp" C:\ConversionOutput```
+
+The following settings can be applied with the -p attribute:
+
+* `ReaperDoNotCompressAudioFiles` (source): Set to 1 to not add the audio files to the DAWproject file.
+* `DawProjectReplaceArrangement` (destination): Set to 1 to create the arrangement from the clips of the Clip Launcher.
+* `DawProjectUseBuiltinDevices` (destination): Set to 1 to convert ReaEQ, ReaComp, ReaGate and ReaLimit to built-in devices.
+* `ReaperClipsSource`, `BentoClipsSource` (destination): Set to `arrangement` (the default) or `scenes` to select from what the project is created.
+
+The options `-a`, `-f` and `-P` can be used for projects as well. All options for the samples (`-l`, `-ad`, `-cp`, `-cl` and the processing parameters which start with a 'Z') are reported as an error.
+
+An existing project is never overwritten since there is nobody who can confirm it. A number is added to the name of the new project instead.
+
+## Exit codes
+
+The application returns one of the following exit codes, which can be checked in a script:
+
+* **0**: There was no error. This is also the case if nothing was found which could be converted.
+* **1**: At least one file could not be read or converted. All others are converted nevertheless. See the log messages for the reason.
+* **2**: There is something wrong with the arguments, e.g. an unknown format or a source which does not exist. Nothing was converted.
 
 ## Machine-readable progress
 

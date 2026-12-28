@@ -29,6 +29,7 @@ import de.mossgrabers.convertwithmoss.core.model.enumeration.LoopType;
 import de.mossgrabers.convertwithmoss.core.model.implementation.AbstractFileSampleData;
 import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultAudioMetadata;
 import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultSampleLoop;
+import de.mossgrabers.convertwithmoss.file.AudioFileReaders;
 import de.mossgrabers.convertwithmoss.file.wav.WaveFile;
 import de.mossgrabers.tools.ui.Functions;
 
@@ -130,7 +131,7 @@ public class AiffFileSampleData extends AbstractFileSampleData
             final AudioInputStream audioIn;
             try
             {
-                audioIn = AudioSystem.getAudioInputStream (new BufferedInputStream (inputStream));
+                audioIn = AudioFileReaders.getAudioInputStream (new BufferedInputStream (inputStream));
             }
             catch (final UnsupportedAudioFileException | IOException ex)
             {

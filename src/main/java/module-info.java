@@ -2,6 +2,8 @@
  * The ConvertWithMoss module.
  *
  * @author Jürgen Moßgraber
+ *
+ * @uses javax.sound.sampled.spi.AudioFileReader The readers for the audio file formats
  */
 module de.mossgrabers.convertwithmoss
 {
@@ -17,6 +19,11 @@ module de.mossgrabers.convertwithmoss
     requires com.fasterxml.jackson.databind;
     requires javafx.base;
     requires jdk.compiler;
+    requires com.bitwig.dawproject;
+    requires jakarta.xml.bind;
+
+
+    uses javax.sound.sampled.spi.AudioFileReader;
 
 
     exports de.mossgrabers.convertwithmoss.ui;

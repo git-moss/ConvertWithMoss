@@ -1042,6 +1042,25 @@ public class StreamUtils
 
 
     /**
+     * Reads bytes from an input stream until a zero appears and interprets it as text with the
+     * given character set.
+     *
+     * @param in The stream to read from
+     * @param charset The character set to use, must not encode characters with zero bytes
+     * @return The read text
+     * @throws IOException Could not read
+     */
+    public static String readNullTerminated (final InputStream in, final Charset charset) throws IOException
+    {
+        final ByteArrayOutputStream out = new ByteArrayOutputStream ();
+        int b;
+        while ((b = in.read ()) > 0)
+            out.write (b);
+        return new String (out.toByteArray (), charset);
+    }
+
+
+    /**
      * Reads bytes from an input stream until a zero appears or the maximum length is reached and
      * interprets it as ASCII text.
      *
@@ -1129,6 +1148,21 @@ public class StreamUtils
     public static void writeAsciiNullTerminated (final OutputStream out, final String text) throws IOException
     {
         out.write (text.getBytes (StandardCharsets.US_ASCII));
+        out.write (0);
+    }
+
+
+    /**
+     * Writes the bytes of a text with the given character set and appends them with a null byte.
+     *
+     * @param out The stream to write to
+     * @param text The text to write
+     * @param charset The character set to use, must not encode characters with zero bytes
+     * @throws IOException Could not write
+     */
+    public static void writeNullTerminated (final OutputStream out, final String text, final Charset charset) throws IOException
+    {
+        out.write (text.getBytes (charset));
         out.write (0);
     }
 

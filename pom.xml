@@ -5,7 +5,7 @@
 	<modelVersion>4.0.0</modelVersion>
 	<groupId>de.mossgrabers</groupId>
 	<artifactId>convertwithmoss</artifactId>
-	<version>22.2.0</version>
+	<version>23.0.0</version>
 	<packaging>jar</packaging>
 	<name>ConvertWithMoss</name>
 	<organization>
@@ -42,6 +42,17 @@
 			<artifactId>com.io7m.flannel.core</artifactId>
 			<version>1.0.0</version>
 		</dependency>
+		<dependency>
+			<groupId>com.googlecode.soundlibs</groupId>
+			<artifactId>mp3spi</artifactId>
+			<version>1.9.5.4</version>
+		</dependency>
+		<!-- DAWproject support -->
+		<dependency>
+			<groupId>com.bitwig.open</groupId>
+			<artifactId>dawproject</artifactId>
+			<version>1-SNAPSHOT</version>
+		</dependency>
 		<!-- Command line support -->		
 		<dependency>
 			<groupId>info.picocli</groupId>
@@ -63,7 +74,7 @@
 		<dependency>
 			<groupId>com.fasterxml.jackson.core</groupId>
 			<artifactId>jackson-databind</artifactId>
-			<version>2.23.0</version>
+			<version>2.23.1</version>
 		</dependency>
 	</dependencies>
 
@@ -74,7 +85,7 @@
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-enforcer-plugin</artifactId>
-				<version>3.7.0</version>
+				<version>3.8.0</version>
 				<executions>
 					<execution>
 						<id>enforce-maven</id>
@@ -163,7 +174,7 @@
 			<plugin>
 				<groupId>org.panteleyev</groupId>
 				<artifactId>jpackage-maven-plugin</artifactId>
-				<version>1.8.0</version>
+				<version>1.9.0</version>
 				<configuration>
 					<input>target/lib</input>
 					<destination>target/release</destination>
@@ -224,7 +235,7 @@
 			<plugin>
 				<groupId>org.codehaus.mojo</groupId>
 				<artifactId>versions-maven-plugin</artifactId>
-				<version>2.25.2</version>
+				<version>2.26.0</version>
 				<configuration>
 					<ignoredVersions>.*-M.*,.*-alpha.*,.*-beta.*,.*-ea.*,.*-RC.*</ignoredVersions>
 					<generateBackupPoms>false</generateBackupPoms>
@@ -260,7 +271,7 @@
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-surefire-plugin</artifactId>
-				<version>3.6.1</version>
+				<version>3.7.0</version>
 			</plugin>
 
 		</plugins>

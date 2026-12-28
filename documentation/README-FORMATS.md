@@ -50,7 +50,7 @@ Some parameters are supported by many formats but need a common reference point 
 
 # Supported Formats
 
-The following multi-sample formats are supported:
+The following multi-sample formats are supported. See the chapter [Supported Project Formats](README-PROJECT-FORMATS.md) for DAW projects.
 
 * [1010music bento](#1010music-bento)
 * [1010music blackbox, tangerine, bitbox](#1010music-blackbox-tangerine-bitbox)
@@ -107,7 +107,7 @@ The following multi-sample formats are supported:
 * [Roland S-770 Series](#roland-s-770-series)
 * [Roland SP-404MK2](#roland-sp-404mk2)
 * [Roland ZEN-Core](#roland-zen-core)
-* [Sample files (AIFF, CAF, FLAC, NCW, OGG, WAV)](#sample-files-aiff-caf-flac-ncw-ogg-wav)
+* [Sample files (AIFF, CAF, FLAC, MP3, NCW, OGG, WAV)](#sample-files-aiff-caf-flac-mp3-ncw-ogg-wav)
 * [Sequential Prophet X](#sequential-prophet-x)
 * [SFZ](#sfz)
 * [SoundFont 1](#soundfont-1) - read only
@@ -1072,7 +1072,7 @@ User samples are written at the device-native 48 kHz / 16-bit. As the ZEN-Core v
 
 * Shorten the name for the device display: Keeps only the last separated part of the name (after " - ", " / ", " : " or " | "), e.g. *Greek Bazouki - Dark Tremolo* becomes *Dark Tremolo*. The name field of this format holds only 16 characters, so a source whose name is qualified with the bank it comes from otherwise loses exactly the part which tells its presets apart. The dropped part is not written anywhere else, therefore this is disabled by default. CLI: `ZenCoreShortenName=1`.
 
-## Sample files (AIFF, CAF, FLAC, NCW, OGG, WAV)
+## Sample files (AIFF, CAF, FLAC, MP3, NCW, OGG, WAV)
 
 This powerful algorithm allows to create multi-samples from single sample files incl. detection of metadata.
 
@@ -1087,6 +1087,8 @@ WAV files can already contain metadata to configure a complete multi-sample (but
 AIFF files are read with integer sound data, AIFC files with integer sound data in either byte order (e.g. the little-endian 'sowt') or with 32-bit floating-point sound data ('fl32'). Compressed AIFC files are not supported.
 
 CAF (Apple Core Audio Format) files are read when they contain linear PCM (integer or float in either byte order), IMA4 (Apple's IMA 4:1 ADPCM), µLaw, aLaw, Apple Lossless (ALAC) or MPEG-4 AAC (the low complexity profile, i.e. plain AAC without the high efficiency extensions) audio data. This includes the sample files which the instruments of Logic Pro reference. Files with other codecs are reported with the name of their codec. Root note, key/velocity ranges, gain and tuning are read from the Instrument chunk, loops from the referenced regions or the sustain loop markers and metadata texts from the Information chunk. The ALAC and AAC codecs are ports of their reference implementations (Apple and FFmpeg) and work on all platforms.
+
+MP3 files are only read. The option is off by default since many sample libraries contain demo songs in this format. The silence which the encoder adds at the start and the end is removed if its length is stored in the file, which is the case for files written with the LAME encoder. Otherwise, the sample starts a bit late (about 25ms at 44.1kHz).
 
 As the destination, the audio file format of the written sample files can be selected: WAV, AIFF, CAF (with linear PCM), CAF-ALAC (CAF compressed with Apple Lossless), CAF-AAC (CAF compressed with MPEG-4 AAC, which is lossy - prefer CAF or CAF-ALAC when fidelity matters) or FLAC. This turns the format into a general audio file converter, e.g. from WAV to AIFF or from AIFF to FLAC. All conversions except CAF-AAC are lossless with one exception: FLAC supports at maximum 24-bit, therefore 32-bit samples are reduced. The AAC encoder chooses its scalefactors for a fixed quantization precision instead of using a psychoacoustic model, which results in a simple, high bit rate encoding. AIFF and FLAC files are written with at most 24 bit, 32-bit integer and floating point samples are converted to 24 bit; CAF-ALAC converts floating point samples to 32-bit integer (WAV and CAF keep them as float). The WAV chunk options are applied to the other formats accordingly: the instrument and sample (loop) information is written to the Instrument and Marker chunks of AIFF files and to the Instrument and Region chunks of CAF files, the metadata texts to the Author/Annotation chunks of AIFF files and to the Information chunk of CAF files. FLAC files carry no instrument information.
 
@@ -1132,7 +1134,7 @@ Writing creates, by default, the import archive in the USB layout: copy the *px*
 
 "The SFZ format is a file format to define how a collection of samples are arranged for performance. The goal behind the SFZ format is to provide a free, simple, minimalistic and expandable format to arrange, distribute and use audio samples with the highest possible quality and the highest possible performance flexibility" (cited from https://sfzformat.com/).
 
-The SFZ file contains only the description of the multi-sample. The related samples are normally kept in a separate folder. The converter supports samples in WAV, OGG and FLAC format.
+The SFZ file contains only the description of the multi-sample. The related samples are normally kept in a separate folder. The converter supports samples in WAV, OGG and FLAC format. MP3 samples are read as well, although they are not part of the SFZ specification.
 
 SFZ can only mark a sample as a one-shot (`loop_mode=one_shot`) if it has no loop. A looped zone therefore keeps its loop and is not written as a one-shot.
 

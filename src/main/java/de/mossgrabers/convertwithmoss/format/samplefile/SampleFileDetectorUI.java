@@ -54,8 +54,11 @@ public class SampleFileDetectorUI extends MetadataSettingsUI
         new FlacSampleFileType (),
         new NcwSampleFileType (),
         new OggSampleFileType (),
-        new WavSampleFileType ()
+        new WavSampleFileType (),
+        // The settings are stored by index, therefore only add new types at the end
+        new Mp3SampleFileType ()
     };
+    private static final int                         MP3_INDEX                          = 6;
 
     private static final Map<String, SampleFileType> SAMPLE_FILE_TYPES_BY_NAME          = new HashMap<> ();
     static
@@ -66,6 +69,7 @@ public class SampleFileDetectorUI extends MetadataSettingsUI
         SAMPLE_FILE_TYPES_BY_NAME.put ("NCW", FILE_TYPES[3]);
         SAMPLE_FILE_TYPES_BY_NAME.put ("OGG", FILE_TYPES[4]);
         SAMPLE_FILE_TYPES_BY_NAME.put ("WAV", FILE_TYPES[5]);
+        SAMPLE_FILE_TYPES_BY_NAME.put ("MP3", FILE_TYPES[MP3_INDEX]);
     }
 
     private TextField                  detectionPatternField;
@@ -137,8 +141,9 @@ public class SampleFileDetectorUI extends MetadataSettingsUI
     {
         super.loadSettings (config);
 
+        // MP3 is off by default since many sample libraries contain demo songs in this format
         for (int i = 0; i < FILE_TYPES.length; i++)
-            this.sampleFileTypeCheckBoxes[i].setSelected (config.getBoolean (SAMPLEFILE_TYPE + i, true));
+            this.sampleFileTypeCheckBoxes[i].setSelected (config.getBoolean (SAMPLEFILE_TYPE + i, i != MP3_INDEX));
 
         this.detectionPatternField.setText (config.getProperty (SAMPLEFILE_GROUP_DETECTION_PATTERN, "_ms*_,S_*_"));
         this.sortAscendingGroup.selectToggle (this.sortAscendingGroup.getToggles ().get (config.getBoolean (SAMPLEFILE_IS_ASCENDING, true) ? 1 : 0));

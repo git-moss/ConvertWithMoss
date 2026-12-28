@@ -121,6 +121,43 @@
 .log-view .list-cell:error {
     -fx-text-fill: red;
 }
+
+/*********************
+ * The connected buttons to switch between multi-samples and projects
+ *********************/
+
+.mode-switch {
+    -fx-padding: 0.0 15.0 0.0 15.0;
+}
+
+.mode-switch-top {
+    -fx-background-radius: 3 3 0 0, 2 2 0 0, 1 1 0 0;
+    -fx-background-insets: 0, 1, 2;
+}
+
+.mode-switch-bottom {
+    -fx-background-radius: 0 0 3 3, 0 0 2 2, 0 0 1 1;
+    -fx-background-insets: 0, 0 1 1 1, 1 2 2 2;
+}
+
+.mode-switch .toggle-button {
+    -fx-background-color: -fx-outer-border, -fx-inner-border, -fx-body-color;
+}
+
+.mode-switch .toggle-button:selected {
+    -mode-selected-color: derive(-fx-base, -12%);
+    -fx-background-color: -fx-outer-border, derive(-mode-selected-color, -8%), -mode-selected-color;
+    -fx-font-weight: bold;
+}
+
+.mode-switch .toggle-button:focused {
+    -fx-background-color: -fx-focus-color, -fx-inner-border, -fx-body-color;
+}
+
+.mode-switch .toggle-button:selected:focused {
+    -fx-background-color: -fx-focus-color, derive(-mode-selected-color, -8%), -mode-selected-color;
+}
+
 /** The buttons next to the source path and in the contents dialog. */
 .contentsToolbar {
     -fx-spacing: 5.0;

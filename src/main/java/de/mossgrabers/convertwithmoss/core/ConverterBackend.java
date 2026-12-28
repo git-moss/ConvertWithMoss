@@ -518,6 +518,7 @@ public class ConverterBackend
             catch (final IOException | RuntimeException | OutOfMemoryError ex)
             {
                 this.notifier.logError (IDS_NOTIFY_SAVE_FAILED, ex);
+                this.notifier.conversionFailed ();
             }
 
         this.notifier.log (cancelled ? "IDS_NOTIFY_CANCELLED" : "IDS_NOTIFY_FINISHED");
@@ -604,7 +605,10 @@ public class ConverterBackend
             // Checked before the output folder is created, so that a source which the creator
             // declines does not leave an empty folder behind
             if (!this.creator.canCreatePreset (multisampleSource))
+            {
+                this.notifier.conversionFailed ();
                 return;
+            }
             final File multisampleOutputFolder = calcOutputFolder (this.detectionSettings.outputFolder, multisampleSource.getSubPath (), this.detectionSettings.createFolderStructure);
             this.ensureUniquePresetName (multisampleOutputFolder, multisampleSource);
             this.creator.createPreset (multisampleOutputFolder, multisampleSource);
@@ -612,10 +616,12 @@ public class ConverterBackend
         catch (final NoSuchFileException | FileNotFoundException ex)
         {
             this.notifier.logError ("IDS_NOTIFY_FILE_NOT_FOUND", ex);
+            this.notifier.conversionFailed ();
         }
         catch (final IOException | RuntimeException ex)
         {
             this.notifier.logError (IDS_NOTIFY_SAVE_FAILED, ex);
+            this.notifier.conversionFailed ();
         }
     }
 
@@ -672,10 +678,12 @@ public class ConverterBackend
         catch (final NoSuchFileException | FileNotFoundException ex)
         {
             this.notifier.logError ("IDS_NOTIFY_FILE_NOT_FOUND", ex);
+            this.notifier.conversionFailed ();
         }
         catch (final IOException | RuntimeException ex)
         {
             this.notifier.logError (IDS_NOTIFY_SAVE_FAILED, ex);
+            this.notifier.conversionFailed ();
         }
     }
 

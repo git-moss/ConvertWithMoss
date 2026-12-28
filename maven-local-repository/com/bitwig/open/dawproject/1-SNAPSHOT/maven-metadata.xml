@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata modelVersion="1.1.0">
+  <groupId>com.bitwig.open</groupId>
+  <artifactId>dawproject</artifactId>
+  <versioning>
+    <lastUpdated>20241122211116</lastUpdated>
+    <snapshot>
+      <timestamp>20241122.211116</timestamp>
+      <buildNumber>16</buildNumber>
+    </snapshot>
+    <snapshotVersions>
+      <snapshotVersion>
+        <extension>jar</extension>
+        <value>1-20241122.211116-16</value>
+        <updated>20241122211116</updated>
+      </snapshotVersion>
+      <snapshotVersion>
+        <extension>pom</extension>
+        <value>1-20241122.211116-16</value>
+        <updated>20241122211116</updated>
+      </snapshotVersion>
+      <snapshotVersion>
+        <classifier>sources</classifier>
+        <extension>jar</extension>
+        <value>1-20241122.211116-16</value>
+        <updated>20241122211116</updated>
+      </snapshotVersion>
+    </snapshotVersions>
+  </versioning>
+  <version>1-SNAPSHOT</version>
+</metadata>

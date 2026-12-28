@@ -26,6 +26,11 @@
     -fx-text-fill: white;
 }
 
+.mode-switch .toggle-button:selected {
+    -mode-selected-color: derive(-fx-base, -30%);
+    -fx-text-fill: white;
+}
+
 .separator .line { 
     -fx-background-color: transparent;
     -fx-border-style: solid;

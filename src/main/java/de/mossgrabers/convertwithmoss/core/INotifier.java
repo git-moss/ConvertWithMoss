@@ -77,4 +77,25 @@ public interface INotifier
      * @param cancelled True if cancelled otherwise finished normally
      */
     void finished (boolean cancelled);
+
+
+    /**
+     * Called after a source file was read. Only required to detect if a file could not be read.
+     *
+     * @param numberOfSources The number of multi-samples or performances which were found in it
+     */
+    default void sourceFileRead (final int numberOfSources)
+    {
+        // Intentionally empty
+    }
+
+
+    /**
+     * Called if a multi-sample or performance could not be converted. The reason is logged
+     * separately.
+     */
+    default void conversionFailed ()
+    {
+        // Intentionally empty
+    }
 }

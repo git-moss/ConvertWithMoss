@@ -20,6 +20,7 @@ import java.util.Set;
 
 import de.mossgrabers.convertwithmoss.core.creator.ICreator;
 import de.mossgrabers.convertwithmoss.core.detector.IDetector;
+import de.mossgrabers.convertwithmoss.project.core.ProjectCLI;
 import de.mossgrabers.tools.ui.EndApplicationException;
 import de.mossgrabers.tools.ui.Functions;
 import picocli.CommandLine;
@@ -36,8 +37,19 @@ import picocli.CommandLine.ParseResult;
  */
 public class CLIBackend implements INotifier
 {
-    private static final Set<Integer> ALLOWED_FREQUENCIES = new HashSet<> ();
-    private static final Set<Integer> ALLOWED_BIT_DEPTHS  = new HashSet<> ();
+    /** Everything was converted. */
+    private static final int          EXIT_CODE_OK              = 0;
+    /** At least one file could not be converted. */
+    private static final int          EXIT_CODE_FAILED          = 1;
+    /** This is also the exit code of picocli for wrong arguments. */
+    private static final int          EXIT_CODE_WRONG_ARGUMENTS = 2;
+
+    private static final String       TYPE_PROJECT              = "project";
+    /** The options, besides the processing ones, which cannot be used for projects. */
+    private static final Set<String>  MULTI_SAMPLE_OPTIONS      = Set.of ("-l", "-ad", "-cp", "-cl");
+
+    private static final Set<Integer> ALLOWED_FREQUENCIES       = new HashSet<> ();
+    private static final Set<Integer> ALLOWED_BIT_DEPTHS        = new HashSet<> ();
     static
     {
         ALLOWED_FREQUENCIES.add (Integer.valueOf (48000));
@@ -61,7 +73,10 @@ public class CLIBackend implements INotifier
 
     private final Map<String, IDetector<?>> detectorsByName = new HashMap<> ();
     private final Map<String, ICreator<?>>  creatorsByName  = new HashMap<> ();
-    private boolean                         hasFinished     = false;
+    private volatile boolean                hasFinished     = false;
+    private volatile boolean                hasFailed       = false;
+    /** True if there was an error since the last source file was read. */
+    private boolean                         hasError        = false;
     private final ConverterBackend          backend;
 
 
@@ -95,7 +110,7 @@ public class CLIBackend implements INotifier
 
             spec.addOption (OptionSpec.builder ("-s", "--source").paramLabel ("SOURCE").type (String.class).description ("The source format.").required (true).build ());
             spec.addOption (OptionSpec.builder ("-d", "--destination").paramLabel ("DESTINATION").type (String.class).description ("The destination format.").required (true).build ());
-            spec.addOption (OptionSpec.builder ("-t", "--type").paramLabel ("TYPE").type (String.class).description ("Set to either 'preset' (the default if absent) or 'performance' (without the quotes).").build ());
+            spec.addOption (OptionSpec.builder ("-t", "--type").paramLabel ("TYPE").type (String.class).description ("Set to either 'preset' (the default if absent), 'performance' or 'project' (without the quotes). Use 'project' to convert DAW projects, which have their own source and destination formats.").build ());
             spec.addOption (OptionSpec.builder ("-a", "--analyze").paramLabel ("ANALYZE").description ("If present, only analyzes the potential source files.").build ());
             spec.addOption (OptionSpec.builder ("-ad", "--analyze-details").paramLabel ("ANALYZE_DETAILS").description ("Like --analyze, but additionally logs for every found multi-sample what it contains: the mapping of its zones, the sample format, loops, envelopes, LFOs and the filter. Only attributes which a source actually uses are logged, so searching the output finds the source files which use a specific feature.").build ());
             spec.addOption (OptionSpec.builder ("-cp", "--check-pitch").paramLabel ("CHECK_PITCH").description ("If present, the pitch of the samples is measured and a note is logged for every multi-sample whose samples sound away from their root keys.").build ());
@@ -130,7 +145,7 @@ public class CLIBackend implements INotifier
         catch (final Exception ex)
         {
             ex.printStackTrace ();
-            System.exit (0);
+            System.exit (EXIT_CODE_FAILED);
         }
     }
 
@@ -149,28 +164,31 @@ public class CLIBackend implements INotifier
         final String sourceFormat = parseResult.matchedOptionValue ('s', "");
         final String destinationFormat = parseResult.matchedOptionValue ('d', "");
 
+        if (TYPE_PROJECT.equalsIgnoreCase (parseResult.matchedOptionValue ('t', "")))
+            return this.runProject (parseResult, sourceFormat, destinationFormat);
+
         final IDetector<?> detector = this.detectorsByName.get (sourceFormat.toLowerCase ());
         if (detector == null)
         {
             System.err.println (Functions.getMessage ("IDS_CLI_UNKNOWN_SOURCE_FORMAT", sourceFormat, this.detectorsByName.keySet ().toString ()));
-            return 0;
+            return EXIT_CODE_WRONG_ARGUMENTS;
         }
         final ICreator<?> creator = this.creatorsByName.get (destinationFormat.toLowerCase ());
         if (creator == null)
         {
             System.err.println (Functions.getMessage ("IDS_CLI_UNKNOWN_DESTINATION_FORMAT", destinationFormat, this.creatorsByName.keySet ().toString ()));
-            return 0;
+            return EXIT_CODE_WRONG_ARGUMENTS;
         }
         // Parameter options for the specific detector and creator
         final Map<String, String> parameters = parseResult.matchedOptionValue ('p', Collections.emptyMap ());
         if (!detector.getSettings ().checkSettingsCLI (this, parameters) || !creator.getSettings ().checkSettingsCLI (this, parameters))
-            return 0;
+            return EXIT_CODE_WRONG_ARGUMENTS;
         if (!parameters.isEmpty ())
         {
             final String [] detectorCliParameterNames = detector.getSettings ().getCLIParameterNames ();
             final String [] creatorCliParameterNames = creator.getSettings ().getCLIParameterNames ();
             System.err.println (Functions.getMessage ("IDS_CLI_UNKNOWN_PARAMETER", parameters.keySet ().iterator ().next (), Arrays.toString (detectorCliParameterNames), Arrays.toString (creatorCliParameterNames)));
-            return 0;
+            return EXIT_CODE_WRONG_ARGUMENTS;
         }
 
         final DetectSettings detectSettings = new DetectSettings ();
@@ -187,7 +205,7 @@ public class CLIBackend implements INotifier
             if (!ALLOWED_BIT_DEPTHS.contains (bitDepth))
             {
                 System.err.println (Functions.getMessage ("IDS_CLI_WRONG_BIT_DEPTH", bitDepth.toString ()));
-                return 0;
+                return EXIT_CODE_WRONG_ARGUMENTS;
             }
             detectSettings.reduceBitDepth = bitDepth.intValue ();
         }
@@ -197,7 +215,7 @@ public class CLIBackend implements INotifier
             if (!ALLOWED_FREQUENCIES.contains (frequency))
             {
                 System.err.println (Functions.getMessage ("IDS_CLI_WRONG_FREQUENCY", frequency.toString ()));
-                return 0;
+                return EXIT_CODE_WRONG_ARGUMENTS;
             }
             detectSettings.reduceFrequency = frequency.intValue ();
         }
@@ -211,7 +229,7 @@ public class CLIBackend implements INotifier
             if (Math.abs (transpose.intValue ()) > 24)
             {
                 System.err.println (Functions.getMessage ("IDS_CLI_WRONG_TRANSPOSE", transpose.toString ()));
-                return 0;
+                return EXIT_CODE_WRONG_ARGUMENTS;
             }
             detectSettings.transposeSemitones = transpose.intValue ();
         }
@@ -220,7 +238,7 @@ public class CLIBackend implements INotifier
         // The destination may need to adjust or reject the processing options, e.g. because it
         // writes a fixed sample rate. The graphical interface asks it here as well (see MainFrame).
         if (detectSettings.enableProcessing && !creator.checkProcessingCompatibility (detectSettings))
-            return 0;
+            return EXIT_CODE_WRONG_ARGUMENTS;
 
         // Renaming option & folder check
         try
@@ -230,7 +248,7 @@ public class CLIBackend implements INotifier
         catch (final IllegalArgumentException ex)
         {
             System.err.println (ex.getMessage ());
-            return 0;
+            return EXIT_CODE_WRONG_ARGUMENTS;
         }
 
         final String type = parseResult.matchedOptionValue ('t', null);
@@ -251,12 +269,12 @@ public class CLIBackend implements INotifier
             if (detectSettings.wantsMultipleFiles && !(detectPerformances ? creator.supportsPerformanceLibraries () : creator.supportsPresetLibraries ()))
             {
                 System.err.println (Functions.getMessage ("IDS_CLI_NO_LIBRARY_SUPPORT", creator.getName ()));
-                return 0;
+                return EXIT_CODE_WRONG_ARGUMENTS;
             }
             if (detectPerformances && !(creator.supportsPerformances () || creator.supportsPerformanceLibraries ()))
             {
                 System.err.println (Functions.getMessage ("IDS_CLI_NO_PERFORMANCE_SUPPORT", creator.getName ()));
-                return 0;
+                return EXIT_CODE_WRONG_ARGUMENTS;
             }
         }
 
@@ -272,7 +290,47 @@ public class CLIBackend implements INotifier
                 Thread.currentThread ().interrupt ();
             }
 
-        return 0;
+        return this.hasFailed ? EXIT_CODE_FAILED : EXIT_CODE_OK;
+    }
+
+
+    /**
+     * Convert DAW projects.
+     *
+     * @param parseResult The parsed command line
+     * @param sourceFormat The name of the source format
+     * @param destinationFormat The name of the destination format
+     * @return The exit code
+     */
+    private int runProject (final ParseResult parseResult, final String sourceFormat, final String destinationFormat)
+    {
+        for (final OptionSpec option: parseResult.matchedOptions ())
+        {
+            final String optionName = option.shortestName ();
+            if (MULTI_SAMPLE_OPTIONS.contains (optionName) || optionName.startsWith ("-Z"))
+            {
+                System.err.println (Functions.getMessage ("IDS_CLI_NOT_FOR_PROJECTS", optionName));
+                return EXIT_CODE_WRONG_ARGUMENTS;
+            }
+        }
+
+        final ProjectCLI projectCLI = new ProjectCLI (this);
+        if (!projectCLI.configure (sourceFormat, destinationFormat, parseResult.matchedOptionValue ('p', Collections.emptyMap ())))
+            return EXIT_CODE_WRONG_ARGUMENTS;
+
+        final DetectSettings settings = new DetectSettings ();
+        try
+        {
+            applyPaths (settings, parseResult.matchedPositionalValue (0, Collections.<File> emptyList ()));
+        }
+        catch (final IllegalArgumentException ex)
+        {
+            System.err.println (ex.getMessage ());
+            return EXIT_CODE_WRONG_ARGUMENTS;
+        }
+        settings.createFolderStructure = parseResult.matchedOptionValue ('f', null) == null;
+
+        return projectCLI.convert (settings, parseResult.matchedOptionValue ('a', null) != null) ? EXIT_CODE_OK : EXIT_CODE_FAILED;
     }
 
 
@@ -288,6 +346,7 @@ public class CLIBackend implements INotifier
     @Override
     public void logError (final String messageID, final String... replaceStrings)
     {
+        this.hasError = true;
         System.err.print (Functions.getMessage (messageID, replaceStrings));
     }
 
@@ -296,6 +355,7 @@ public class CLIBackend implements INotifier
     @Override
     public void logError (final String messageID, final Throwable throwable)
     {
+        this.hasError = true;
         System.err.print (Functions.getMessage (messageID, throwable));
     }
 
@@ -304,6 +364,7 @@ public class CLIBackend implements INotifier
     @Override
     public void logError (final Throwable throwable)
     {
+        this.hasError = true;
         System.err.print (throwable.getMessage ());
     }
 
@@ -312,6 +373,7 @@ public class CLIBackend implements INotifier
     @Override
     public void logError (final Throwable throwable, final boolean logExceptionStack)
     {
+        this.hasError = true;
         String message = throwable.getMessage ();
         if (message == null)
             message = throwable.getClass ().getName ();
@@ -333,6 +395,25 @@ public class CLIBackend implements INotifier
     public void logText (final String text)
     {
         System.out.print (text);
+    }
+
+
+    /** {@inheritDoc} */
+    @Override
+    public void sourceFileRead (final int numberOfSources)
+    {
+        // An error is only a warning if there is something to convert nevertheless
+        if (this.hasError && numberOfSources == 0)
+            this.hasFailed = true;
+        this.hasError = false;
+    }
+
+
+    /** {@inheritDoc} */
+    @Override
+    public void conversionFailed ()
+    {
+        this.hasFailed = true;
     }
 
 

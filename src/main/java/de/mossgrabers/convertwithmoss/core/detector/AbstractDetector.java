@@ -32,7 +32,6 @@ import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 import javax.sound.sampled.AudioFileFormat;
-import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.UnsupportedAudioFileException;
 
 import org.w3c.dom.Element;
@@ -55,8 +54,10 @@ import de.mossgrabers.convertwithmoss.core.settings.ICoreTaskSettings;
 import de.mossgrabers.convertwithmoss.core.settings.IMetadataConfig;
 import de.mossgrabers.convertwithmoss.core.settings.MetadataSettingsUI;
 import de.mossgrabers.convertwithmoss.exception.MethodNotImplemented;
+import de.mossgrabers.convertwithmoss.file.AudioFileReaders;
 import de.mossgrabers.convertwithmoss.file.AudioFileUtils;
 import de.mossgrabers.convertwithmoss.file.FlacFileSampleData;
+import de.mossgrabers.convertwithmoss.file.Mp3FileSampleData;
 import de.mossgrabers.convertwithmoss.file.OggFileSampleData;
 import de.mossgrabers.convertwithmoss.file.aiff.AiffCommonChunk;
 import de.mossgrabers.convertwithmoss.file.aiff.AiffFile;
@@ -336,6 +337,7 @@ public abstract class AbstractDetector<T extends ICoreTaskSettings> extends Abst
         if (!this.matchesFileEnding (file))
         {
             this.notifier.logError ("IDS_NOTIFY_ERR_WRONG_FILE_ENDING", file.getName (), this.getName (), String.join (", ", this.fileEndings));
+            this.notifier.sourceFileRead (0);
             return;
         }
 
@@ -370,9 +372,12 @@ public abstract class AbstractDetector<T extends ICoreTaskSettings> extends Abst
     {
         MachineProgressReporter.startFile (file);
 
+        int numberOfSources = 0;
         try
         {
-            for (final IMultisampleSource multisample: this.readPresetFile (file))
+            final List<IMultisampleSource> multisamples = this.readPresetFile (file);
+            numberOfSources = multisamples.size ();
+            for (final IMultisampleSource multisample: multisamples)
             {
                 if (this.waitForDelivery ())
                     break;
@@ -384,9 +389,11 @@ public abstract class AbstractDetector<T extends ICoreTaskSettings> extends Abst
         catch (final RuntimeException ex)
         {
             this.notifier.logError (ex);
+            this.notifier.conversionFailed ();
         }
         finally
         {
+            this.notifier.sourceFileRead (numberOfSources);
             MachineProgressReporter.finishFile (file);
         }
     }
@@ -396,9 +403,11 @@ public abstract class AbstractDetector<T extends ICoreTaskSettings> extends Abst
     {
         MachineProgressReporter.startFile (file);
 
+        int numberOfSources = 0;
         try
         {
             final List<IPerformanceSource> performances = this.readPerformanceFile (file);
+            numberOfSources = performances.size ();
             if (performances.isEmpty () || this.waitForDelivery ())
                 return;
 
@@ -414,9 +423,11 @@ public abstract class AbstractDetector<T extends ICoreTaskSettings> extends Abst
         catch (final RuntimeException ex)
         {
             this.notifier.logError (ex);
+            this.notifier.conversionFailed ();
         }
         finally
         {
+            this.notifier.sourceFileRead (numberOfSources);
             MachineProgressReporter.finishFile (file);
         }
     }
@@ -444,6 +455,7 @@ public abstract class AbstractDetector<T extends ICoreTaskSettings> extends Abst
             // Logged with its stack since an unexpected error of the conversion is a defect, and
             // the stack is what tells where to look for it
             this.notifier.logError (ex, true);
+            this.notifier.conversionFailed ();
         }
     }
 
@@ -486,6 +498,7 @@ public abstract class AbstractDetector<T extends ICoreTaskSettings> extends Abst
         catch (final RuntimeException | OutOfMemoryError err)
         {
             this.notifier.logError (err);
+            this.notifier.conversionFailed ();
         }
 
         MachineProgressReporter.finish (this.isCancelled ());
@@ -938,7 +951,7 @@ public abstract class AbstractDetector<T extends ICoreTaskSettings> extends Abst
 
     /**
      * Check the type of the source sample for compatibility and handle them accordingly. This
-     * method supports WAV, AIF, AIFF, OGG and FLAC files.
+     * method supports WAV, AIF, AIFF, OGG, FLAC and MP3 files.
      *
      * @param sampleFile The sample file for which to create sample metadata
      * @return The matching sample metadata, support is WAV and AIFF
@@ -996,7 +1009,7 @@ public abstract class AbstractDetector<T extends ICoreTaskSettings> extends Abst
 
     /**
      * Check the type of the source sample for compatibility and handle them accordingly. This
-     * method supports WAV, AIF, AIFF, OGG and FLAC files.
+     * method supports WAV, AIF, AIFF, OGG, FLAC and MP3 files.
      *
      * @param sampleFile The sample file for which to create sample metadata
      * @param notifier Where to report errors
@@ -1013,7 +1026,7 @@ public abstract class AbstractDetector<T extends ICoreTaskSettings> extends Abst
 
     /**
      * Check the type of the source sample for compatibility and handle them accordingly. This
-     * method supports WAV, AIF, AIFF, OGG and FLAC files.
+     * method supports WAV, AIF, AIFF, OGG, FLAC and MP3 files.
      *
      * @param sampleFile The sample file for which to create sample metadata
      * @param notifier Where to report errors
@@ -1056,8 +1069,11 @@ public abstract class AbstractDetector<T extends ICoreTaskSettings> extends Abst
                 return new WavFileSampleData (sampleFile, oggInWav.get ());
 
             IFileBasedSampleData sampleData = null;
-            final AudioFileFormat audioFileFormat = AudioSystem.getAudioFileFormat (sampleFile);
-            final AudioFileFormat.Type type = audioFileFormat.getType ();
+            final Optional<AudioFileFormat.Type> optType = getAudioFileType (sampleFile);
+            // MP3 is very rare, therefore only check for it if it is none of the other formats
+            if (optType.isEmpty ())
+                return new Mp3FileSampleData (sampleFile);
+            final AudioFileFormat.Type type = optType.get ();
             if (AudioFileFormat.Type.WAVE.equals (type))
             {
                 if (AudioFileUtils.checkSampleFile (sampleFile, notifier))
@@ -1074,9 +1090,29 @@ public abstract class AbstractDetector<T extends ICoreTaskSettings> extends Abst
                 throw new IOException (Functions.getMessage (IDS_ERR_SOURCE_FORMAT_NOT_SUPPORTED, type.toString ()));
             return sampleData;
         }
-        catch (final UnsupportedAudioFileException | IOException ex)
+        catch (final IOException ex)
         {
             throw new IOException (Functions.getMessage (IDS_ERR_SOURCE_FORMAT_NOT_SUPPORTED, sampleFile.getName ()), ex);
+        }
+    }
+
+
+    /**
+     * Get the type of an audio file.
+     *
+     * @param sampleFile The sample file
+     * @return The type or empty if it is not supported by any of the audio file readers
+     * @throws IOException Could not read the file
+     */
+    private static Optional<AudioFileFormat.Type> getAudioFileType (final File sampleFile) throws IOException
+    {
+        try
+        {
+            return Optional.of (AudioFileReaders.getSampleFileFormat (sampleFile).getType ());
+        }
+        catch (final UnsupportedAudioFileException _)
+        {
+            return Optional.empty ();
         }
     }
 

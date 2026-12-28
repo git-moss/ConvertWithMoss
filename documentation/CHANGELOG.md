@@ -1,5 +1,20 @@
 # Changes
 
+## 23.0.0 (work-in-progress)
+
+* New: ProjectConverter is integrated: DAW projects can be converted between Cockos Reaper, DAWproject and the 1010music Bento.
+  * New: The buttons 'Multi-Samples' and 'Projects' switch between the two kinds of conversions. Each one has its own source, destination and formats. The last used one is selected again after a restart.
+  * New: All projects of a folder and its sub-folders can be converted at once. If there is an error in one of them, the next one is converted. The failed ones are listed at the end.
+  * New: 'Analyse' reads the projects and shows what is not supported without writing them.
+  * New: Projects can be converted from the command line with the option '-t project', e.g. '-s reaper -d dawproject -t project'. Existing projects are never overwritten, a number is added to the name instead.
+  * Improved: A project is never overwritten with its own conversion, a number is added to the name instead.
+  * Improved: Canceling a conversion also stops in the middle of a large audio file. Incomplete projects are deleted and an already existing DAWproject file is kept.
+  * Fixed: Reaper to DAWproject: The length and sample rate of WAV files which contain another chunk before the format (e.g. written by Cubase) were wrong, since they were detected as MP3.
+  * New: The automation of the enabled state (mute) of sends is converted between DAWproject and Reaper.
+* Improved: The command line returns an exit code: 0 if there was no error, 1 if at least one file could not be converted and 2 if the arguments are wrong. Before, it was 0 in nearly all cases. Please check scripts which rely on it.
+* Sample files
+  * New: MP3 samples are supported as a source, also if they are stored inside of a WAV file. The option is off by default.
+
 ## 22.2.0
 
 * New: Added support for reading the files of the Yamaha EX5, EX5R and EX7 synthesizers: samples (*.s1m), voices (*.s1v), all synthesizer data (*.s1y) and the full memory (*.s1a). Voices which play own samples are converted incl. drum kits, envelopes, filters and LFO, as well as the waves and samples which are not used by a voice. The files with the voices need the matching S1M file in the same folder.

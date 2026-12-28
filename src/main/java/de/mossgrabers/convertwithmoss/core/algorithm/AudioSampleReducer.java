@@ -31,6 +31,7 @@ import de.mossgrabers.convertwithmoss.core.model.ISampleData;
 import de.mossgrabers.convertwithmoss.core.model.ISampleLoop;
 import de.mossgrabers.convertwithmoss.core.model.ISampleZone;
 import de.mossgrabers.convertwithmoss.core.model.enumeration.LoopType;
+import de.mossgrabers.convertwithmoss.file.AudioFileReaders;
 import de.mossgrabers.convertwithmoss.format.wav.WavFileSampleData;
 
 
@@ -175,7 +176,7 @@ public class AudioSampleReducer
     {
         if (loops.isEmpty ())
             return Optional.empty ();
-        try (final AudioInputStream ais = AudioSystem.getAudioInputStream (new ByteArrayInputStream (wavData)))
+        try (final AudioInputStream ais = AudioFileReaders.getAudioInputStream (new ByteArrayInputStream (wavData)))
         {
             return getResampledLoop (loops, ais.getFrameLength ());
         }
@@ -250,7 +251,7 @@ public class AudioSampleReducer
 
         boolean needsBitDepthResampling = false;
         boolean needsFrequencyResampling = false;
-        try (final AudioInputStream ais = AudioSystem.getAudioInputStream (new ByteArrayInputStream (wavData)))
+        try (final AudioInputStream ais = AudioFileReaders.getAudioInputStream (new ByteArrayInputStream (wavData)))
         {
             final AudioFormat format = ais.getFormat ();
             needsBitDepthResampling = shouldResampleBitDepth && (alwaysResample || format.getSampleSizeInBits () > reduceBitDepth);
@@ -311,7 +312,7 @@ public class AudioSampleReducer
      */
     private static byte [] trimSampleData (final byte [] wavData, final int startFrame, final int stopFrame, final ISampleZone sampleZone) throws IOException, UnsupportedAudioFileException
     {
-        try (final AudioInputStream ais = AudioSystem.getAudioInputStream (new ByteArrayInputStream (wavData)))
+        try (final AudioInputStream ais = AudioFileReaders.getAudioInputStream (new ByteArrayInputStream (wavData)))
         {
             final AudioFormat format = ais.getFormat ();
             final int frameSize = format.getFrameSize ();
@@ -351,7 +352,7 @@ public class AudioSampleReducer
      */
     private static byte [] convertToMono (final byte [] wavData) throws IOException, UnsupportedAudioFileException
     {
-        try (final AudioInputStream ais = AudioSystem.getAudioInputStream (new ByteArrayInputStream (wavData)))
+        try (final AudioInputStream ais = AudioFileReaders.getAudioInputStream (new ByteArrayInputStream (wavData)))
         {
             final byte [] sourceData = ais.readAllBytes ();
             final AudioFormat sourceFormat = ais.getFormat ();
@@ -395,7 +396,7 @@ public class AudioSampleReducer
      */
     private static byte [] reduceBitDepth (final byte [] wavData, final int targetBits, final boolean alwaysResample) throws IOException, UnsupportedAudioFileException
     {
-        try (final AudioInputStream ais = AudioSystem.getAudioInputStream (new ByteArrayInputStream (wavData)))
+        try (final AudioInputStream ais = AudioFileReaders.getAudioInputStream (new ByteArrayInputStream (wavData)))
         {
             final AudioFormat sourceFormat = ais.getFormat ();
             final AudioFormat.Encoding sourceEncoding = sourceFormat.getEncoding ();
@@ -509,7 +510,7 @@ public class AudioSampleReducer
      */
     private static ConvertedSample convertFrequency (final byte [] wavData, final int targetRate, final boolean alwaysResample, final ISampleLoop loop, final boolean attenuate) throws IOException, UnsupportedAudioFileException
     {
-        try (final AudioInputStream ais = AudioSystem.getAudioInputStream (new ByteArrayInputStream (wavData)))
+        try (final AudioInputStream ais = AudioFileReaders.getAudioInputStream (new ByteArrayInputStream (wavData)))
         {
             final AudioFormat sourceFormat = ais.getFormat ();
             final float sourceRate = sourceFormat.getSampleRate ();
@@ -627,7 +628,7 @@ public class AudioSampleReducer
      */
     private static double findMaxAmplitude (final byte [] wavData) throws IOException, UnsupportedAudioFileException
     {
-        try (final AudioInputStream ais = AudioSystem.getAudioInputStream (new ByteArrayInputStream (wavData)))
+        try (final AudioInputStream ais = AudioFileReaders.getAudioInputStream (new ByteArrayInputStream (wavData)))
         {
             final AudioFormat format = ais.getFormat ();
             final byte [] data = ais.readAllBytes ();
@@ -674,7 +675,7 @@ public class AudioSampleReducer
      */
     private static byte [] normalize (final byte [] wavData, final double maximumPeak) throws IOException, UnsupportedAudioFileException
     {
-        try (final AudioInputStream ais = AudioSystem.getAudioInputStream (new ByteArrayInputStream (wavData)))
+        try (final AudioInputStream ais = AudioFileReaders.getAudioInputStream (new ByteArrayInputStream (wavData)))
         {
             if (maximumPeak == 0)
                 return wavData;

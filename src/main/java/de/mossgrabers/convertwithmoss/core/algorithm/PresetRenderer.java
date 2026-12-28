@@ -27,6 +27,7 @@ import de.mossgrabers.convertwithmoss.core.model.ISampleLoop;
 import de.mossgrabers.convertwithmoss.core.model.ISampleZone;
 import de.mossgrabers.convertwithmoss.core.model.enumeration.FilterType;
 import de.mossgrabers.convertwithmoss.core.model.enumeration.LoopType;
+import de.mossgrabers.convertwithmoss.file.AudioFileReaders;
 
 
 /**
@@ -414,7 +415,7 @@ public class PresetRenderer
         final ByteArrayOutputStream out = new ByteArrayOutputStream ();
         sampleData.get ().writeSample (out);
 
-        try (final AudioInputStream in = AudioSystem.getAudioInputStream (new ByteArrayInputStream (out.toByteArray ())))
+        try (final AudioInputStream in = AudioFileReaders.getAudioInputStream (new ByteArrayInputStream (out.toByteArray ())))
         {
             final AudioFormat format = in.getFormat ();
             final AudioFormat target = new AudioFormat (format.getSampleRate (), 16, format.getChannels (), true, false);

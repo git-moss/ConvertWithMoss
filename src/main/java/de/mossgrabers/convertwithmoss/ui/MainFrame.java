@@ -11,30 +11,25 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Map.Entry;
 import java.util.Optional;
-import java.util.Set;
-import java.util.TreeSet;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.stream.Stream;
 
 import de.mossgrabers.convertwithmoss.core.ContentsEntry;
 import de.mossgrabers.convertwithmoss.core.ConverterBackend;
 import de.mossgrabers.convertwithmoss.core.DetectSettings;
-import de.mossgrabers.convertwithmoss.core.ICoreTask;
 import de.mossgrabers.convertwithmoss.core.IMultisampleSource;
 import de.mossgrabers.convertwithmoss.core.INotifier;
 import de.mossgrabers.convertwithmoss.core.creator.ICreator;
 import de.mossgrabers.convertwithmoss.core.detector.IDetector;
-import de.mossgrabers.convertwithmoss.core.settings.ICoreTaskSettings;
+import de.mossgrabers.convertwithmoss.project.core.ProjectBackend;
+import de.mossgrabers.convertwithmoss.project.core.ProjectSettings;
 import de.mossgrabers.tools.OperatingSystem;
 import de.mossgrabers.tools.ui.AbstractFrame;
-import de.mossgrabers.tools.ui.ControlFunctions;
 import de.mossgrabers.tools.ui.EndApplicationException;
 import de.mossgrabers.tools.ui.Functions;
 import de.mossgrabers.tools.ui.TraversalManager;
@@ -46,11 +41,9 @@ import de.mossgrabers.tools.ui.panel.BoxPanel;
 import de.mossgrabers.tools.ui.panel.ButtonPanel;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
-import javafx.beans.binding.Bindings;
+import javafx.beans.property.ReadOnlyIntegerProperty;
 import javafx.collections.FXCollections;
-import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
-import javafx.collections.transformation.FilteredList;
 import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
@@ -60,11 +53,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ChoiceBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.ListCell;
-import javafx.scene.control.ListView;
 import javafx.scene.control.MenuBar;
-import javafx.scene.control.MultipleSelectionModel;
-import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
@@ -77,8 +66,6 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
-import javafx.stage.FileChooser;
-import javafx.stage.FileChooser.ExtensionFilter;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.util.Duration;
@@ -92,8 +79,14 @@ import javafx.util.Duration;
 public class MainFrame extends AbstractFrame implements INotifier
 {
     private static final int       MAXIMUM_NUMBER_OF_LOG_ENTRIES       = 100000;
-    private static final double    PANE_WIDTH                          = 500;
+    /** The minimum width of all buttons in the column on the right. */
+    private static final double    BUTTON_WIDTH                        = 150;
+    /** The minimum height of these buttons, leaves some space around the icons. */
+    private static final double    BUTTON_HEIGHT                       = 42;
 
+    private static final String    MODE                                = "Mode";
+    private static final String    MODE_MULTI_SAMPLE                   = "multisample";
+    private static final String    MODE_PROJECT                        = "project";
     private static final String    ENABLE_DARK_MODE                    = "EnableDarkMode";
     private static final String    ANALYSIS_DETAILS                    = "AnalysisDetails";
     private static final String    CHECK_SAMPLE_PITCH                  = "CheckSamplePitch";
@@ -103,8 +96,6 @@ public class MainFrame extends AbstractFrame implements INotifier
     private static final String    DESTINATION_FORMAT                  = "DestinationFormat";
     private static final String    DESTINATION_TYPE                    = "DestinationType";
     private static final String    SOURCE_BATCH_MODE                   = "SourceBatchMode";
-    /** The prefix of the format which reads all disk images, whatever sampler wrote them. */
-    private static final String    GENERIC_IMAGE_FORMAT                = "ISO";
     private static final String    PRESET_LIBRARY_FILENAME             = "PresetLibraryFilename";
     private static final String    PERFORMANCE_LIBRARY_FILENAME        = "PerformanceLibraryFilename";
     private static final String    PROCESSING_ENABLE                   = "ProcessingEnable";
@@ -128,6 +119,9 @@ public class MainFrame extends AbstractFrame implements INotifier
 
     private BorderPane             mainPane;
     private BorderPane             executePane;
+    private HBox                   multiSamplesPane;
+    private ProjectPane            projectPane;
+    private ModeSwitch             modeSwitch;
     private final ComboBox<String> sourcePathField                     = new ComboBox<> ();
     private final ComboBox<String> destinationPathField                = new ComboBox<> ();
 
@@ -160,6 +154,8 @@ public class MainFrame extends AbstractFrame implements INotifier
     private TextField              presetLibraryFilename;
     private TextField              performanceLibraryFilename;
     private final ConverterBackend backend;
+    private final ProjectBackend   projectBackend;
+    private final ExecutorService  projectExecutor                     = Executors.newSingleThreadExecutor ();
 
     private SettingsDialog         settingsDialog;
     private ProcessingDialog       processingDialog;
@@ -195,6 +191,7 @@ public class MainFrame extends AbstractFrame implements INotifier
         super ("de/mossgrabers/convertwithmoss", 1280, 840);
 
         this.backend = new ConverterBackend (this);
+        this.projectBackend = new ProjectBackend (this);
     }
 
 
@@ -224,6 +221,11 @@ public class MainFrame extends AbstractFrame implements INotifier
         this.processingButton.setOnAction (_ -> this.openProcessing ());
         this.settingsButton = setupButton (lowerButtonPanel, "Settings", "@IDS_MAIN_SETTINGS", "@IDS_MAIN_SETTINGS_TOOLTIP");
         this.settingsButton.setOnAction (_ -> this.openSettings ());
+
+        // -----------------------------------------------------------
+        // The switch between multi-samples and projects
+
+        this.modeSwitch = new ModeSwitch (loadIcon ("MultiSamples"), loadIcon ("Projects"), _ -> this.updateMode ());
 
         // -----------------------------------------------------------
         // Source pane
@@ -277,21 +279,22 @@ public class MainFrame extends AbstractFrame implements INotifier
         this.sourcePathField.setMaxWidth (Double.MAX_VALUE);
         this.updateSelectionPane ();
 
-        this.sourceTaskPane = new TaskPane (this.backend.getDetectors (), true);
+        final ReadOnlyIntegerProperty destinationType = this.destinationTypeTabPane.getSelectionModel ().selectedIndexProperty ();
+        this.sourceTaskPane = new TaskPane (this.backend.getDetectors (), this::isSourceVisible, destinationType);
         // A selection addresses the sources by their position in the detection run, which changes
         // completely if another source format or another destination type is detected
-        this.sourceTaskPane.formatList.getSelectionModel ().selectedItemProperty ().addListener ((_, _, _) -> {
+        this.sourceTaskPane.addSelectionHandler (() -> {
             this.clearSelection ();
             this.updateContentsButton ();
         });
-        this.destinationTypeTabPane.getSelectionModel ().selectedIndexProperty ().addListener ((_, _, _) -> {
+        destinationType.addListener ((_, _, _) -> {
             this.clearSelection ();
             this.updateDestinationType ();
         });
         this.updateContentsButton ();
         final BorderPane sourcePane = new BorderPane ();
         sourcePane.setTop (sourceUpperPane.getPane ());
-        sourcePane.setCenter (this.sourceTaskPane.formatPane);
+        sourcePane.setCenter (this.sourceTaskPane.getPane ());
 
         // -----------------------------------------------------------
         // Destination pane
@@ -310,24 +313,26 @@ public class MainFrame extends AbstractFrame implements INotifier
         destinationUpperPart.addComponent (destinationFolderPanel);
         this.destinationPathField.setMaxWidth (Double.MAX_VALUE);
 
-        this.destinationTaskPane = new TaskPane (this.backend.getCreators (), false);
+        this.destinationTaskPane = new TaskPane (this.backend.getCreators (), this::isDestinationVisible, destinationType);
         this.configureDestinationTypePane ();
         final BorderPane destinationPane = new BorderPane ();
         destinationPane.setTop (destinationUpperPart.getPane ());
-        destinationPane.setCenter (this.destinationTaskPane.formatPane);
+        destinationPane.setCenter (this.destinationTaskPane.getPane ());
         destinationPane.setBottom (this.destinationTypeTabPane);
         this.destinationTypeTabPane.getStyleClass ().add ("paddingLeftBottomRight");
 
         // Tie it all together ...
-        final HBox grid = new HBox ();
-        grid.setFillHeight (true);
-        grid.getChildren ().addAll (sourcePane, destinationPane);
+        this.multiSamplesPane = new HBox ();
+        this.multiSamplesPane.setFillHeight (true);
+        this.multiSamplesPane.getChildren ().addAll (sourcePane, destinationPane);
         HBox.setHgrow (sourcePane, Priority.ALWAYS);
         HBox.setHgrow (destinationPane, Priority.ALWAYS);
         // The preferred width of a combo box is never smaller than its current width. If the panes
         // were sized by their content, each click on a combo box would therefore widen its pane
-        sourcePane.setPrefWidth (PANE_WIDTH);
-        destinationPane.setPrefWidth (PANE_WIDTH);
+        sourcePane.setPrefWidth (TaskPane.PANE_WIDTH);
+        destinationPane.setPrefWidth (TaskPane.PANE_WIDTH);
+
+        this.projectPane = new ProjectPane (theStage, this.config, this.projectBackend, this);
 
         final BorderPane buttonColumn = new BorderPane ();
         final Pane upperButtonPane = upperButtonPanel.getPane ();
@@ -338,8 +343,10 @@ public class MainFrame extends AbstractFrame implements INotifier
         buttonColumn.setBottom (lowerButtonPane);
 
         this.mainPane = new BorderPane ();
-        this.mainPane.setCenter (grid);
-        this.mainPane.setRight (buttonColumn);
+        this.mainPane.setCenter (new StackPane (this.multiSamplesPane, this.projectPane.getPane ()));
+        // The switch is always in the middle, independent of the height of the buttons above and
+        // below
+        this.mainPane.setRight (new StackPane (buttonColumn, this.modeSwitch.getPane ()));
 
         // -----------------------------------------------------------
         // Execution pane
@@ -354,6 +361,10 @@ public class MainFrame extends AbstractFrame implements INotifier
         this.closeButton = setupButton (exButtonPanel, "Close", "@IDS_EXEC_CLOSE", "@IDS_EXEC_CLOSE_TOOLTIP");
         this.closeButton.setOnAction (_ -> this.closeExecution ());
 
+        this.modeSwitch.setMinimumButtonSize (BUTTON_WIDTH, BUTTON_HEIGHT);
+        for (final Button button: List.of (this.convertButton, this.analyseButton, this.processingButton, this.settingsButton, this.cancelButton, this.closeButton))
+            button.setMinSize (BUTTON_WIDTH, BUTTON_HEIGHT);
+
         this.executePane.setCenter (this.loggingArea);
         this.executePane.setRight (exButtonPanel.getPane ());
         this.executePane.setVisible (false);
@@ -364,7 +375,10 @@ public class MainFrame extends AbstractFrame implements INotifier
         this.loadConfiguration ();
 
         this.updateTitle (null);
-        this.sourceTaskPane.search.requestFocus ();
+        if (this.modeSwitch.isProjectMode ())
+            this.projectPane.requestSearchFocus ();
+        else
+            this.sourceTaskPane.requestSearchFocus ();
 
         this.configureTraversalManager ();
 
@@ -378,30 +392,55 @@ public class MainFrame extends AbstractFrame implements INotifier
         final PathHistory activeSourceHistory = this.getActiveSourceHistory ();
         final Optional<String> type = activeSourceHistory.getType (newSelectedPath);
         if (type.isPresent ())
-        {
-            final MultipleSelectionModel<String> selectionModel = this.sourceTaskPane.formatList.getSelectionModel ();
-            selectionModel.select (type.get ());
-            Platform.runLater (() -> this.sourceTaskPane.formatList.scrollTo (selectionModel.getSelectedIndex ()));
-        }
+            this.sourceTaskPane.selectFormat (type.get ());
     }
 
 
-    private static String formatFileEndings (final Set<String> fileEndings)
+    /**
+     * Show the widgets of the selected mode. Each mode has its own ones, therefore nothing needs to
+     * be stored or restored.
+     */
+    private void updateMode ()
     {
-        if (fileEndings.isEmpty ())
-            return "";
+        final boolean isProjectMode = this.modeSwitch.isProjectMode ();
+        this.multiSamplesPane.setVisible (!isProjectMode);
+        this.projectPane.getPane ().setVisible (isProjectMode);
+        // The processing is only for multi-samples
+        this.processingButton.setDisable (isProjectMode);
+    }
 
-        final StringBuilder sb = new StringBuilder (" (");
-        boolean first = true;
-        for (final String ending: fileEndings)
+
+    /**
+     * Test if a source format supports the selected destination type.
+     *
+     * @param index The index of the source format
+     * @return True if it is supported
+     */
+    private boolean isSourceVisible (final int index)
+    {
+        final int selectedType = this.destinationTypeTabPane.getSelectionModel ().getSelectedIndex ();
+        return selectedType != DEST_TYPE_PERFORMANCE && selectedType != DEST_TYPE_PERFORMANCE_LIBRARY || this.backend.getDetectors ().get (index).supportsPerformances ();
+    }
+
+
+    /**
+     * Test if a destination format supports the selected destination type.
+     *
+     * @param index The index of the destination format
+     * @return True if it is supported
+     */
+    private boolean isDestinationVisible (final int index)
+    {
+        final int selectedType = this.destinationTypeTabPane.getSelectionModel ().getSelectedIndex ();
+        final ICreator<?> creator = this.backend.getCreators ().get (index);
+        return switch (selectedType)
         {
-            if (first)
-                first = false;
-            else
-                sb.append (", ");
-            sb.append ("*").append (ending);
-        }
-        return sb.append (')').toString ();
+            case DEST_TYPE_PRESET_LIBRARY -> creator.supportsPresetLibraries ();
+            case DEST_TYPE_PERFORMANCE -> creator.supportsPerformances ();
+            case DEST_TYPE_PERFORMANCE_LIBRARY -> creator.supportsPerformanceLibraries ();
+            // Also if the destination types were not added yet
+            default -> true;
+        };
     }
 
 
@@ -447,34 +486,23 @@ public class MainFrame extends AbstractFrame implements INotifier
         this.traversalManager.add (this.contentsButton);
         this.traversalManager.add (this.clearSelectionButton);
 
-        this.traversalManager.add (this.sourceTaskPane.search);
-        this.traversalManager.add (this.sourceTaskPane.formatList);
-        for (final Node content: this.sourceTaskPane.mappedPanes.values ())
-        {
-            content.focusTraversableProperty ().bind (content.visibleProperty ());
-            if (content instanceof final Parent parent)
-                this.traversalManager.addChildren (parent);
-        }
+        this.sourceTaskPane.addTo (this.traversalManager);
 
         this.traversalManager.add (this.destinationPathField);
         this.traversalManager.add (this.destinationFolderSelectButton);
 
-        this.traversalManager.add (this.destinationTaskPane.search);
-        this.traversalManager.add (this.destinationTaskPane.formatList);
-        for (final Node content: this.destinationTaskPane.mappedPanes.values ())
-        {
-            content.focusTraversableProperty ().bind (content.visibleProperty ());
-            if (content instanceof final Parent parent)
-                this.traversalManager.addChildren (parent);
-        }
+        this.destinationTaskPane.addTo (this.traversalManager);
 
         this.traversalManager.add (this.destinationTypeTabPane);
         for (final Tab tab: this.destinationTypeTabPane.getTabs ())
             if (tab.getContent () instanceof final Parent content)
                 this.traversalManager.addChildren (content);
 
+        this.projectPane.addTo (this.traversalManager);
+
         this.traversalManager.add (this.convertButton);
         this.traversalManager.add (this.analyseButton);
+        this.modeSwitch.addTo (this.traversalManager);
         this.traversalManager.add (this.processingButton);
         this.traversalManager.add (this.settingsButton);
         this.traversalManager.add (this.cancelButton);
@@ -611,6 +639,14 @@ public class MainFrame extends AbstractFrame implements INotifier
         this.enableDarkMode = this.config.getBoolean (ENABLE_DARK_MODE, false);
 
         this.setDarkMode (this.enableDarkMode);
+
+        // -----------------------------------------------------------
+        // Projects
+
+        this.projectPane.loadConfiguration ();
+        this.modeSwitch.setProjectMode (MODE_PROJECT.equals (this.config.getProperty (MODE)));
+        // The switch does not report anything if the selection did not change
+        this.updateMode ();
     }
 
 
@@ -667,6 +703,12 @@ public class MainFrame extends AbstractFrame implements INotifier
         this.config.setBoolean (CHECK_SAMPLE_PITCH, this.detectSettings.checkSamplePitch);
         this.config.setBoolean (CHECK_LOOP_CLICKS, this.detectSettings.checkLoopClicks);
         this.config.setBoolean (ENABLE_DARK_MODE, this.enableDarkMode);
+
+        // -----------------------------------------------------------
+        // Projects
+
+        this.projectPane.saveConfiguration ();
+        this.config.setProperty (MODE, this.modeSwitch.isProjectMode () ? MODE_PROJECT : MODE_MULTI_SAMPLE);
     }
 
 
@@ -717,6 +759,8 @@ public class MainFrame extends AbstractFrame implements INotifier
         {
             for (final IDetector<?> detector: this.backend.getDetectors ())
                 detector.shutdown ();
+            this.projectBackend.cancel ();
+            this.projectExecutor.shutdown ();
 
             this.saveConfiguration ();
             super.exit ();
@@ -805,6 +849,12 @@ public class MainFrame extends AbstractFrame implements INotifier
      */
     private void execute (final boolean onlyAnalyse)
     {
+        if (this.modeSwitch.isProjectMode ())
+        {
+            this.executeProject (onlyAnalyse);
+            return;
+        }
+
         if (!this.verifyFolders ())
             return;
 
@@ -825,7 +875,7 @@ public class MainFrame extends AbstractFrame implements INotifier
         if (!detector.getSettings ().checkSettingsUI (this) || !creator.getSettings ().checkSettingsUI (this) || this.detectSettings.enableProcessing && !creator.checkProcessingCompatibility (this.detectSettings))
             return;
 
-        this.clearLog ();
+        this.clearLog (this.detectSettings.outputFolder);
 
         this.mainPane.setVisible (false);
         this.executePane.setVisible (true);
@@ -836,6 +886,64 @@ public class MainFrame extends AbstractFrame implements INotifier
         this.detectSettings.libraryName = (detectPerformances ? this.performanceLibraryFilename : this.presetLibraryFilename).getText ().trim ();
         this.detectSettings.wantsMultipleFiles = detectPerformances ? this.wantsMultiplePerformanceFiles () : this.wantsMultiplePresetFiles ();
         Platform.runLater (() -> this.backend.detect (detector, creator, this.detectSettings, detectPerformances, onlyAnalyse));
+    }
+
+
+    /**
+     * Execute the conversion of one or more projects.
+     *
+     * @param onlyAnalyse Do not create output files if true
+     */
+    private void executeProject (final boolean onlyAnalyse)
+    {
+        final Optional<ProjectSettings> settingsOpt = this.projectPane.createSettings (this.detectSettings.createFolderStructure, this.addNewFiles, onlyAnalyse);
+        if (settingsOpt.isEmpty ())
+            return;
+
+        final ProjectSettings settings = settingsOpt.get ();
+        this.clearLog (settings.outputFolder ());
+
+        this.mainPane.setVisible (false);
+        this.executePane.setVisible (true);
+
+        this.updateButtonStates (false);
+        this.projectExecutor.execute (() -> {
+            try
+            {
+                this.projectBackend.convert (settings, MainFrame::confirmOverwrite);
+            }
+            finally
+            {
+                Platform.runLater (this::scrollToEndOfLog);
+                this.updateButtonStates (true);
+            }
+        });
+    }
+
+
+    /**
+     * Ask the user if already existing projects should be overwritten. Called from the background
+     * thread of the conversion, which waits for the answer.
+     *
+     * @param numberOfProjects The number of projects which already exist
+     * @return True to overwrite them
+     */
+    private static boolean confirmOverwrite (final int numberOfProjects)
+    {
+        final String message = numberOfProjects == 1 ? Functions.getMessage ("IDS_NOTIFY_OVERWRITE") : Functions.getMessage ("IDS_NOTIFY_OVERWRITE_SEVERAL", Integer.toString (numberOfProjects));
+        final CompletableFuture<Boolean> answer = new CompletableFuture<> ();
+        Platform.runLater (() -> {
+            boolean isConfirmed = false;
+            try
+            {
+                isConfirmed = Functions.yesOrNo (message);
+            }
+            finally
+            {
+                answer.complete (Boolean.valueOf (isConfirmed));
+            }
+        });
+        return answer.join ().booleanValue ();
     }
 
 
@@ -1012,7 +1120,10 @@ public class MainFrame extends AbstractFrame implements INotifier
      */
     private void cancelExecution ()
     {
-        this.backend.cancelExecution ();
+        if (this.modeSwitch.isProjectMode ())
+            this.projectBackend.cancel ();
+        else
+            this.backend.cancelExecution ();
     }
 
 
@@ -1120,14 +1231,19 @@ public class MainFrame extends AbstractFrame implements INotifier
     }
 
 
-    private void clearLog ()
+    /**
+     * Clear the logging area and create a new log file.
+     *
+     * @param outputFolder The folder in which to create the log file
+     */
+    private void clearLog (final File outputFolder)
     {
         this.loggingArea.clear ();
         this.loggingArea.autoScrollToTailProperty ().set (true);
 
         try
         {
-            this.logWriter = new FileWriter (new File (this.detectSettings.outputFolder, "ConvertWithMoss.log"));
+            this.logWriter = new FileWriter (new File (outputFolder, "ConvertWithMoss.log"));
         }
         catch (final IOException ex)
         {
@@ -1300,123 +1416,12 @@ public class MainFrame extends AbstractFrame implements INotifier
     }
 
 
-    /**
-     * Select one single source file to convert. The dialog offers the file endings of every source
-     * format so that the format can be switched right in it; the format list follows both that
-     * choice and the ending of the picked file.
-     */
     private void selectSourceFile ()
     {
         this.setActiveSourcePath ();
-
-        final FileChooser chooser = new FileChooser ();
-        chooser.setTitle (Functions.getText ("@IDS_MAIN_SELECT_SOURCE_FILE_HEADER"));
-        final String activePath = this.config.getActivePath ();
-        if (activePath != null)
-        {
-            final File activeFolder = new File (activePath);
-            if (activeFolder.isDirectory ())
-                chooser.setInitialDirectory (activeFolder);
-        }
-
-        final Map<ExtensionFilter, Integer> formatOfFilter = new HashMap<> ();
-        final ExtensionFilter preSelected = this.fillSourceFileFilters (chooser, formatOfFilter);
-        if (preSelected != null)
-            chooser.setSelectedExtensionFilter (preSelected);
-
-        final File file = chooser.showOpenDialog (this.getStage ());
-        if (file == null)
-            return;
-        this.config.setActivePath (file.getParentFile ());
-        this.sourcePathField.getEditor ().setText (file.getAbsolutePath ());
-
-        // A format which was picked in the dialog wins, otherwise the file ending decides
-        final ExtensionFilter selectedFilter = chooser.getSelectedExtensionFilter ();
-        final Integer pickedFormat = selectedFilter == preSelected ? null : formatOfFilter.get (selectedFilter);
-        final int format = pickedFormat == null ? findSourceFormat (this.backend.getDetectors (), file) : pickedFormat.intValue ();
-        if (format >= 0)
-            this.sourceTaskPane.setSelectedFormat (format);
-    }
-
-
-    /**
-     * Add one file filter per source format to the given file chooser plus a filter for all files.
-     *
-     * @param chooser The file chooser to fill
-     * @param formatOfFilter Where to collect the source format index of each added filter
-     * @return The filter of the currently selected source format or null if it has none
-     */
-    private ExtensionFilter fillSourceFileFilters (final FileChooser chooser, final Map<ExtensionFilter, Integer> formatOfFilter)
-    {
-        final List<IDetector<?>> detectors = this.backend.getDetectors ();
-        final int selectedFormat = this.sourceTaskPane.getSelectedFormatIndex ();
-        ExtensionFilter preSelected = null;
-        for (int index = 0; index < detectors.size (); index++)
-        {
-            final IDetector<?> detector = detectors.get (index);
-            final List<String> extensions = collectExtensions (detector);
-            if (extensions.isEmpty ())
-                continue;
-            final ExtensionFilter filter = new ExtensionFilter (detector.getName (), extensions);
-            chooser.getExtensionFilters ().add (filter);
-            formatOfFilter.put (filter, Integer.valueOf (index));
-            if (index == selectedFormat)
-                preSelected = filter;
-        }
-        chooser.getExtensionFilters ().add (new ExtensionFilter (Functions.getText ("@IDS_MAIN_SELECT_SOURCE_FILES_ALL"), "*.*"));
-        return preSelected;
-    }
-
-
-    /**
-     * Get the file endings of a detector as file dialog extensions. A file ending might be a full
-     * file name (e.g. 'PADCONF.BIN'), which needs to be reduced to its extension.
-     *
-     * @param detector The detector
-     * @return The extensions, empty if the detector accepts any file
-     */
-    private static List<String> collectExtensions (final IDetector<?> detector)
-    {
-        final Set<String> extensions = new TreeSet<> ();
-        for (final String fileEnding: detector.getFileEndings ())
-        {
-            final int dotPosition = fileEnding.lastIndexOf ('.');
-            extensions.add (dotPosition < 0 ? "*." + fileEnding : "*" + fileEnding.substring (dotPosition));
-        }
-        return new ArrayList<> (extensions);
-    }
-
-
-    /**
-     * Find the source format which reads the given file, judged by its file ending. Disk images are
-     * claimed by several detectors - the E-mu ones read their own images - so the generic ISO/IMG
-     * format wins there, since it hands the image to whichever of them can read it.
-     *
-     * @param detectors The available source formats
-     * @param file The file to find the format for
-     * @return The index of the format or -1 if no format claims the ending
-     */
-    private static int findSourceFormat (final List<IDetector<?>> detectors, final File file)
-    {
-        final String name = file.getName ().toLowerCase (Locale.US);
-        int match = -1;
-        for (int index = 0; index < detectors.size (); index++)
-        {
-            final IDetector<?> detector = detectors.get (index);
-            final Set<String> fileEndings = detector.getFileEndings ();
-            if (fileEndings.isEmpty ())
-                continue;
-            for (final String fileEnding: fileEndings)
-                if (name.endsWith (fileEnding.toLowerCase (Locale.US)))
-                {
-                    if (GENERIC_IMAGE_FORMAT.equals (detector.getPrefix ()))
-                        return index;
-                    if (match < 0)
-                        match = index;
-                    break;
-                }
-        }
-        return match;
+        final Optional<File> file = SourceFileSelector.selectFile (this.getStage (), this.config, this.sourceTaskPane);
+        if (file.isPresent ())
+            this.sourcePathField.getEditor ().setText (file.get ().getAbsolutePath ());
     }
 
 
@@ -1479,30 +1484,42 @@ public class MainFrame extends AbstractFrame implements INotifier
         // Creates libraries if requested
         this.backend.finish (cancelled);
 
-        // Workaround to always scroll fully to the end of the log
+        this.scrollToEndOfLog ();
+        this.updateButtonStates (true);
+    }
+
+
+    /**
+     * Workaround to always scroll fully to the end of the log.
+     */
+    private void scrollToEndOfLog ()
+    {
         this.loggingArea.autoScrollToTailProperty ().set (false);
         final PauseTransition delay = new PauseTransition (Duration.millis (1000));
         delay.setOnFinished (_ -> this.loggingArea.scrollTo (this.loggingArea.getItems ().size () - 1));
         delay.play ();
-
-        this.updateButtonStates (true);
     }
 
 
     private static Button setupButton (final BasePanel panel, final String iconName, final String labelName, final String mnemonic) throws EndApplicationException
     {
+        final Button button = panel.createButton (loadIcon (iconName), labelName, mnemonic);
+        button.alignmentProperty ().set (Pos.CENTER_LEFT);
+        button.graphicTextGapProperty ().set (12);
+
+        final ImageView image = (ImageView) button.getGraphic ();
+        image.setFitWidth (24);
+        image.setPreserveRatio (true);
+
+        return button;
+    }
+
+
+    private static Image loadIcon (final String iconName) throws EndApplicationException
+    {
         try
         {
-            final Image icon = Functions.iconFor ("de/mossgrabers/convertwithmoss/images/" + iconName + ".png");
-            final Button button = panel.createButton (icon, labelName, mnemonic);
-            button.alignmentProperty ().set (Pos.CENTER_LEFT);
-            button.graphicTextGapProperty ().set (12);
-
-            final ImageView image = (ImageView) button.getGraphic ();
-            image.setFitWidth (24);
-            image.setPreserveRatio (true);
-
-            return button;
+            return Functions.iconFor ("de/mossgrabers/convertwithmoss/images/" + iconName + ".png");
         }
         catch (final IOException ex)
         {
@@ -1552,177 +1569,5 @@ public class MainFrame extends AbstractFrame implements INotifier
         }
 
         return result;
-    }
-
-
-    private class TaskPane
-    {
-        private final BorderPane                formatPane    = new BorderPane ();
-        private final TextField                 search        = new TextField ();
-        private final StackPane                 contentArea   = new StackPane ();
-        private final ListView<String>          formatList;
-        private final Map<String, ICoreTask<?>> mappedTasks   = new HashMap<> ();
-        private final Map<String, Integer>      mappedIndices = new HashMap<> ();
-        private final List<String>              indices       = new ArrayList<> ();
-        private final Map<String, Node>         mappedPanes   = new HashMap<> ();
-
-        private String                          lastSelected  = null;
-
-
-        private TaskPane (final List<? extends ICoreTask<?>> tasks, final boolean isSource)
-        {
-            final List<String> taskNames = new ArrayList<> ();
-            for (int i = 0; i < tasks.size (); i++)
-            {
-                final ICoreTask<?> task = tasks.get (i);
-                String name = task.getName ();
-                final String fileEndings = formatFileEndings (task.getFileEndings ());
-                if (!fileEndings.isEmpty ())
-                    name += fileEndings;
-                taskNames.add (name);
-
-                final ICoreTaskSettings userInterface = task.getSettings ();
-                final ScrollPane scrollPane = new ScrollPane (userInterface.getEditPane ());
-                scrollPane.fitToWidthProperty ().set (true);
-                scrollPane.fitToHeightProperty ().set (true);
-
-                this.contentArea.getChildren ().add (scrollPane);
-                this.mappedPanes.put (name, scrollPane);
-                this.mappedTasks.put (name, task);
-                this.mappedIndices.put (name, Integer.valueOf (i));
-                this.indices.add (name);
-            }
-
-            this.search.setPromptText (Functions.getMessage ("IDS_MAIN_SEARCH_FORMAT"));
-            this.search.getStyleClass ().add ("text-field-with-clear");
-
-            final ObservableList<String> observableList = FXCollections.observableList (taskNames);
-            final FilteredList<String> filtered = new FilteredList<> (observableList, _ -> true);
-            this.formatList = new ListView<> (filtered);
-            this.setTooltips ();
-            final MultipleSelectionModel<String> selectionModel = this.formatList.getSelectionModel ();
-
-            filtered.predicateProperty ().bind (Bindings.createObjectBinding (() -> f -> this.isVisibleInFilter (this.search.getText (), f, isSource), this.search.textProperty (), MainFrame.this.destinationTypeTabPane.getSelectionModel ().selectedIndexProperty ()));
-
-            // Ensure that there is always a selected element (select by value)
-            selectionModel.selectedItemProperty ().addListener ((_, _, selected) -> {
-                if (selected != null)
-                {
-                    this.lastSelected = selected;
-                    this.showPane (selected);
-                }
-            });
-            filtered.addListener ((ListChangeListener<String>) _ -> {
-                if (filtered.isEmpty ())
-                    return;
-                if (this.lastSelected != null && filtered.contains (this.lastSelected))
-                    selectionModel.select (this.lastSelected);
-                else
-                    selectionModel.selectFirst ();
-            });
-
-            final BorderPane sidebar = new BorderPane ();
-            sidebar.setTop (ControlFunctions.addClearButton (this.search, "IDS_MAIN_SEARCH_FORMAT", "text-field-with-clear", "text-field-clear-button"));
-            sidebar.setCenter (this.formatList);
-            this.formatPane.setLeft (sidebar);
-            this.formatPane.setCenter (this.contentArea);
-            this.formatPane.getStyleClass ().add ("paddingLeftBottomRight");
-            this.formatPane.setMinWidth (PANE_WIDTH);
-        }
-
-
-        private void setTooltips ()
-        {
-            this.formatList.setCellFactory (_ -> new ListCell<String> ()
-            {
-                // Install once, reuse
-                private final Tooltip tip = new Tooltip ();
-
-
-                /** {@inheritDoc} */
-                @Override
-                protected void updateItem (final String item, final boolean empty)
-                {
-
-                    super.updateItem (item, empty);
-                    this.setText (empty ? null : item);
-                    this.tip.setText (empty ? null : item);
-                    this.setTooltip (empty ? null : this.tip);
-                }
-            });
-        }
-
-
-        private void showPane (final String selected)
-        {
-            for (final Entry<String, Node> layer: this.mappedPanes.entrySet ())
-                layer.getValue ().setVisible (layer.getKey ().equals (selected));
-        }
-
-
-        /**
-         * Set the key of the selected detector/creator.
-         *
-         * @param sourceFormat The index of the format to select
-         */
-        public void setSelectedFormat (final int sourceFormat)
-        {
-            final String name = this.indices.get (Math.clamp (sourceFormat, 0, this.indices.size () - 1));
-            final MultipleSelectionModel<String> selectionModel = this.formatList.getSelectionModel ();
-            selectionModel.select (name);
-            if (selectionModel.getSelectedItem () == null)
-                selectionModel.select (0);
-
-            Platform.runLater (() -> this.formatList.scrollTo (selectionModel.getSelectedIndex ()));
-        }
-
-
-        /**
-         * Get the key of the selected detector/creator. Takes care of different selection indices
-         * due to filtered entries.
-         *
-         * @return The index if one is selected
-         */
-        public int getSelectedFormatIndex ()
-        {
-            final String selectedItem = this.formatList.getSelectionModel ().getSelectedItem ();
-            if (selectedItem == null)
-                return -1;
-            final Integer key = this.mappedIndices.get (selectedItem);
-            return key == null ? -1 : key.intValue ();
-        }
-
-
-        /**
-         * Get the name of the selected detector/creator.
-         *
-         * @return The index if one is selected
-         */
-        public String getSelectedFormatName ()
-        {
-            final String selectedItem = this.formatList.getSelectionModel ().getSelectedItem ();
-            return selectedItem == null ? "" : selectedItem;
-        }
-
-
-        private boolean isVisibleInFilter (final String filterText, final String itemText, final boolean isSource)
-        {
-            if (filterText == null || filterText.isBlank () || itemText.toLowerCase ().contains (filterText.toLowerCase ()))
-            {
-                if (MainFrame.this.sourceTaskPane == null || MainFrame.this.destinationTaskPane == null)
-                    return true;
-
-                final int selectedType = MainFrame.this.destinationTypeTabPane.getSelectionModel ().getSelectedIndex ();
-                if (isSource)
-                {
-                    final IDetector<?> detector = (IDetector<?>) MainFrame.this.sourceTaskPane.mappedTasks.get (itemText);
-                    return selectedType != DEST_TYPE_PERFORMANCE && selectedType != DEST_TYPE_PERFORMANCE_LIBRARY || detector.supportsPerformances ();
-                }
-
-                final ICreator<?> creator = (ICreator<?>) MainFrame.this.destinationTaskPane.mappedTasks.get (itemText);
-                return selectedType == DEST_TYPE_PRESET || selectedType == DEST_TYPE_PRESET_LIBRARY && creator.supportsPresetLibraries () || selectedType == DEST_TYPE_PERFORMANCE && creator.supportsPerformances () || selectedType == DEST_TYPE_PERFORMANCE_LIBRARY && creator.supportsPerformanceLibraries ();
-            }
-            return false;
-        }
     }
 }

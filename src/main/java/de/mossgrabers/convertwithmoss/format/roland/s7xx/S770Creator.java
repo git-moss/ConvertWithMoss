@@ -319,7 +319,7 @@ public class S770Creator extends AbstractCreator<ShortNameSettingsUI>
             }
         else
             for (final IPerformanceSource performanceSource: performanceSources)
-                if (image.addPerformance (createPerformance (performanceSource, patchIndices)) < 0)
+                if (image.addPerformance (S770Creator.createPerformance (performanceSource, patchIndices)) < 0)
                 {
                     this.notifier.logError ("IDS_S7XX_TOO_MANY_PERFORMANCES", performanceSource.getName ());
                     break;

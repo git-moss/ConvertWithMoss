@@ -26,7 +26,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import javax.sound.sampled.AudioFileFormat;
-import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.UnsupportedAudioFileException;
 
 import org.w3c.dom.Document;
@@ -67,6 +66,7 @@ import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultSampleLoo
 import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultSampleZone;
 import de.mossgrabers.convertwithmoss.core.settings.IMetadataConfig;
 import de.mossgrabers.convertwithmoss.exception.ValueNotAvailableException;
+import de.mossgrabers.convertwithmoss.file.AudioFileReaders;
 import de.mossgrabers.convertwithmoss.file.AudioFileUtils;
 import de.mossgrabers.convertwithmoss.file.aiff.AiffFileSampleData;
 import de.mossgrabers.convertwithmoss.file.ncw.NcwFileSampleData;
@@ -1758,7 +1758,7 @@ public abstract class AbstractNKIMetadataFileHandler
         // accordingly
         try
         {
-            final AudioFileFormat.Type type = AudioSystem.getAudioFileFormat (sampleFile).getType ();
+            final AudioFileFormat.Type type = AudioFileReaders.getSampleFileFormat (sampleFile).getType ();
             if (AudioFileFormat.Type.WAVE.equals (type))
             {
                 if (AudioFileUtils.checkSampleFile (sampleFile, this.notifier))

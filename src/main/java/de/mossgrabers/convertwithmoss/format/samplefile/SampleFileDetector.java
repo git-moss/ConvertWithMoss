@@ -69,9 +69,11 @@ public class SampleFileDetector extends AbstractDetector<SampleFileDetectorUI>
 
         // A folder can contain sample files of several of the configured types, each of which
         // becomes a multi-sample of its own
-        for (final IMultisampleSource multisampleSource: this.readPresetFile (folder))
+        final List<IMultisampleSource> multisampleSources = this.readPresetFile (folder);
+        for (final IMultisampleSource multisampleSource: multisampleSources)
             if (!this.isCancelled ())
                 this.multisampleSourceConsumer.accept (multisampleSource);
+        this.notifier.sourceFileRead (multisampleSources.size ());
     }
 
 
@@ -100,9 +102,11 @@ public class SampleFileDetector extends AbstractDetector<SampleFileDetectorUI>
                 continue;
 
             this.notifier.log ("IDS_NOTIFY_FOUND_RAW_FILES", Integer.toString (matchingFiles.size ()), sampleFileType.getName ());
-            for (final IMultisampleSource multisampleSource: this.readSampleFiles (sampleFileType, matchingFiles.get (0).getParentFile (), matchingFiles))
+            final List<IMultisampleSource> multisampleSources = this.readSampleFiles (sampleFileType, matchingFiles.get (0).getParentFile (), matchingFiles);
+            for (final IMultisampleSource multisampleSource: multisampleSources)
                 if (!this.isCancelled ())
                     this.multisampleSourceConsumer.accept (multisampleSource);
+            this.notifier.sourceFileRead (multisampleSources.size ());
         }
     }
 
