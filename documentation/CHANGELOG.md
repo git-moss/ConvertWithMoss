@@ -2,7 +2,7 @@
 
 ## 23.0.0 (work-in-progress)
 
-* New: ProjectConverter is integrated: DAW projects can be converted between Cockos Reaper, DAWproject and the 1010music Bento.
+* New: ProjectConverter is integrated: DAW projects can be converted between Cockos Reaper, DAWproject, the 1010music Bento and the Akai MPC 3.
   * New: The buttons 'Multi-Samples' and 'Projects' switch between the two kinds of conversions. Each one has its own source, destination and formats. The last used one is selected again after a restart.
   * New: All projects of a folder and its sub-folders can be converted at once. If there is an error in one of them, the next one is converted. The failed ones are listed at the end.
   * New: 'Analyse' reads the projects and shows what is not supported without writing them.
@@ -11,8 +11,21 @@
   * Improved: Canceling a conversion also stops in the middle of a large audio file. Incomplete projects are deleted and an already existing DAWproject file is kept.
   * Fixed: Reaper to DAWproject: The length and sample rate of WAV files which contain another chunk before the format (e.g. written by Cubase) were wrong, since they were detected as MP3.
   * New: The automation of the enabled state (mute) of sends is converted between DAWproject and Reaper.
+  * New: Projects of the Akai MPC 3 (*.xpj) can be read and written: sequences, songs (only reading), the clip matrix, locators, mixer settings, notes and audio tracks. The arrangement becomes a sequence and the scenes become the rows of the clip matrix. Written projects require MPC 3.10.
+  * New: The multi-samples and drum kits of the tracks are converted between the 1010music Bento and the Akai MPC 3, including their samples. Before, only the notes of these tracks were converted.
 * Improved: The command line returns an exit code: 0 if there was no error, 1 if at least one file could not be converted and 2 if the arguments are wrong. Before, it was 0 in nearly all cases. Please check scripts which rely on it.
 * Improved: Conversions are faster. The processing options (e.g. re-sampling, normalizing and trimming) use all cores of the processor and converting the sample frequency needs less time, e.g. for the Yamaha YSFC format. Formats which need to convert the samples (e.g. Kontakt, SoundFont 2 and the 1010music formats) do not create temporary files anymore.
+* 1010music bento
+  * New: The kits of one-shot tracks are read as drum kits, each pad is mapped to its MIDI note (36 to 51).
+  * New: Projects and patches of firmware 1.6 (version 3) can be read.
+  * Improved: The multi-samples of a project are named after their tracks, e.g. 'Buzzard' and 'Grit Bass' instead of 'MOSS' and 'MOSS (2)'.
+  * Fixed: The samples were not found on macOS and Linux ('The sample file does not exist or cannot be accessed').
+  * Fixed: The pitch setting of a multi-sample was ignored.
+  * Fixed: Written multi-samples were about 11 dB too loud and did not react to the velocity. The influence of the velocity on the level is now written to the matching setting (velamount) instead of the modulation matrix.
+  * Fixed: The influence of the velocity on the level was ignored when reading, e.g. 80% of the factory patch '10 Grand' and 0% of most others. All of them were converted with the full influence.
+  * Fixed: If one track of a project had no samples, none of its multi-samples was converted.
+* Akai MPC / Force
+  * Fixed: The velocity sensitivity of MPC 3 programs, tracks and projects (XPM in JSON format, XTY, XTD, XPJ) was neither read nor written, the full sensitivity was always used.
 * Sample files
   * New: MP3 samples are supported as a source, also if they are stored inside of a WAV file. The option is off by default.
 

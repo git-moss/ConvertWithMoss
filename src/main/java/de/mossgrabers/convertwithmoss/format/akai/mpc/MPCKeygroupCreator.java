@@ -196,13 +196,40 @@ public class MPCKeygroupCreator extends AbstractWavCreator<MPCKeygroupCreatorUI>
 
             // The samples are written before the next track is added, since a multi-sample used
             // by several instruments gets other sample names for each track
-            this.writeSamples (projectDataFolder, instrumentSource.getMultisampleSource (), ".WAV");
+            this.writeProjectSamples (projectDataFolder, instrumentSource.getMultisampleSource ());
         }
 
         this.notifier.log (IDS_NOTIFY_STORING, projectFile.getAbsolutePath ());
-        writeJsonFile (projectFile, MPC3ProjectFile.HEADER_DATA_TYPE, MPCKeygroupConstants.PROJECT_FILE_VERSION, MPCKeygroupConstants.PROJECT_PLATFORM, project.createJson ());
+        writeProjectFile (projectFile, project);
 
         this.progress.notifyDone ();
+    }
+
+
+    /**
+     * Write the samples of a track of a MPC 3 project.
+     *
+     * @param projectDataFolder The folder which contains the samples of the project
+     * @param multisampleSource The multi-sample which was already added to the project
+     * @throws IOException Could not store the samples
+     */
+    public void writeProjectSamples (final File projectDataFolder, final IMultisampleSource multisampleSource) throws IOException
+    {
+        // The WAV ending needs to be upper case!
+        this.writeSamples (projectDataFolder, multisampleSource, ".WAV");
+    }
+
+
+    /**
+     * Write a MPC 3 project file.
+     *
+     * @param projectFile The file to write
+     * @param project The project
+     * @throws IOException Could not store the file
+     */
+    public static void writeProjectFile (final File projectFile, final MPC3ProjectFile project) throws IOException
+    {
+        writeJsonFile (projectFile, MPC3ProjectFile.HEADER_DATA_TYPE, MPCKeygroupConstants.PROJECT_FILE_VERSION, MPCKeygroupConstants.PROJECT_PLATFORM, project.createJson ());
     }
 
 

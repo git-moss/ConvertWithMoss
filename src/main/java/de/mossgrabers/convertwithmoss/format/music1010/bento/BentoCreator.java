@@ -52,6 +52,11 @@ public class BentoCreator extends AbstractMusic1010Creator
     private static final String              PATCHES_FOLDER                         = "UserPatches\\SampInst\\";
     private static final int                 MAX_INSTRUMENTS                        = 8;
 
+    /** The name of the sample which is used outside of the key range of a multi-sample. */
+    protected static final String            SILENT_SAMPLE                          = "Silence24bit48kHz";
+    /** The resource file of the silent sample. */
+    protected static final String            SILENT_SAMPLE_FILE                     = "de/mossgrabers/convertwithmoss/templates/" + SILENT_SAMPLE + ".wav";
+
     private static final Map<String, String> TRACK_PARAM_ATTRIBUTES                 = new HashMap<> ();
     private static final Map<String, String> MULTISAMPLE_PARAM_ATTRIBUTES           = new HashMap<> ();
     static
@@ -180,8 +185,8 @@ public class BentoCreator extends AbstractMusic1010Creator
             storePreset (performanceFile, xmlCode.get ());
 
             // Add the workaround silent sample...
-            final byte [] silentSample = Functions.rawFileFor ("de/mossgrabers/convertwithmoss/templates/Silence24bit48kHz.wav");
-            final File silentSampleFile = new File (patchesFolder, "Silence24bit48kHz.wav");
+            final byte [] silentSample = Functions.rawFileFor (SILENT_SAMPLE_FILE);
+            final File silentSampleFile = new File (patchesFolder, SILENT_SAMPLE + ".wav");
             Files.write (silentSampleFile.toPath (), silentSample);
         }
 
@@ -301,100 +306,128 @@ public class BentoCreator extends AbstractMusic1010Creator
             trackParamsElement.setAttribute (Music1010Tag.ATTR_TRACK_MUTE, instrumentSource.isMute () ? "1" : "0");
             trackParamsElement.setAttribute (Music1010Tag.ATTR_TRACK_SOLO, instrumentSource.isSolo () ? "1" : "0");
 
-            final Element instElement = XMLUtils.addElement (document, trackElement, Music1010Tag.CELL);
-            instElement.setAttribute (Music1010Tag.ATTR_TYPE, "saminst");
-
-            createVelocityModulators (document, instElement, multisampleSource);
-
-            // Create sample entries for all sample zones of all groups, adds workaround for silence
-            // outside of range
-            if (isPerformance)
-            {
-                final int lowestKey = multisampleSource.getLowestKey ();
-                if (lowestKey > 0)
-                {
-                    final ISampleZone silentZone = new DefaultSampleZone ("Silence24bit48kHz", 0, lowestKey - 1);
-                    this.createSample (document, PATCHES_FOLDER, trackElement, silentZone, false);
-                }
-            }
-            for (final IGroup group: groups)
-                for (final ISampleZone zone: group.getSampleZones ())
-                    this.createSample (document, isPerformance ? subFolder + presetFolderNames.get (i) + "\\" : "", trackElement, zone, trim);
-            if (isPerformance)
-            {
-                final int highestKey = multisampleSource.getHighestKey ();
-                if (highestKey < 127)
-                {
-                    final ISampleZone silentZone = new DefaultSampleZone ("Silence24bit48kHz", highestKey + 1, 127);
-                    this.createSample (document, PATCHES_FOLDER, trackElement, silentZone, false);
-                }
-            }
-
-            final Element paramsElement = XMLUtils.addElement (document, instElement, Music1010Tag.PARAMS);
-            for (final Map.Entry<String, String> entry: MULTISAMPLE_PARAM_ATTRIBUTES.entrySet ())
-                paramsElement.setAttribute (entry.getKey (), entry.getValue ());
-            paramsElement.setAttribute (Music1010Tag.ATTR_INTERPOLATION_QUALITY, this.settingsConfiguration.isInterpolationQualityHigh () ? "1" : "0");
-            Music1010PolyMode.writePolyphony (paramsElement, multisampleSource);
-
-            // Add amplitude envelope
-            if (!groups.isEmpty ())
-            {
-                final ISampleZone zone = groups.get (0).getSampleZones ().get (0);
-                final IEnvelope amplitudeEnvelope = zone.getAmplitudeEnvelopeModulator ().getSource ();
-
-                final double sustainVal = amplitudeEnvelope.getSustainLevel ();
-                final int sustain = sustainVal < 0 ? 1000 : (int) Math.round (sustainVal * 1000.0);
-
-                paramsElement.setAttribute (Music1010Tag.ATTR_AMPEG_ATTACK, MathUtils.normalizeTimeFormattedAsInt (Math.max (0, amplitudeEnvelope.getAttackTime ()), 9.0));
-                paramsElement.setAttribute (Music1010Tag.ATTR_AMPEG_DECAY, MathUtils.normalizeTimeFormattedAsInt (Math.max (0, amplitudeEnvelope.getHoldTime ()) + Math.max (0, amplitudeEnvelope.getDecayTime ()), 38.0));
-                paramsElement.setAttribute (Music1010Tag.ATTR_AMPEG_RELEASE, MathUtils.normalizeTimeFormattedAsInt (Math.max (0, amplitudeEnvelope.getReleaseTime ()), 38.0));
-                paramsElement.setAttribute (Music1010Tag.ATTR_AMPEG_SUSTAIN, Integer.toString (sustain));
-            }
-
-            // Loop settings seem to be only available globally...
-            final Set<String> loopModes = new HashSet<> ();
-            final Set<String> loopFadeAmounts = new HashSet<> ();
-            final Set<String> loopReverses = new HashSet<> ();
-            for (final IGroup group: groups)
-                for (final ISampleZone zone: group.getSampleZones ())
-                {
-                    loopReverses.add (zone.isReversed () ? "1" : "0");
-                    final List<ISampleLoop> loops = zone.getLoops ();
-                    if (loops.isEmpty ())
-                    {
-                        loopModes.add ("0");
-                        loopFadeAmounts.add ("0");
-                    }
-                    else
-                    {
-                        final ISampleLoop loop = loops.get (0);
-                        loopModes.add (loop.getType () == LoopType.ALTERNATING ? "2" : "1");
-                        loopFadeAmounts.add (Integer.toString ((int) Math.round (loop.getCrossfade () * 1000.0)));
-                    }
-                }
-            if (loopModes.size () == 1)
-                paramsElement.setAttribute (Music1010Tag.ATTR_LOOP_MODE, loopModes.iterator ().next ());
-            if (loopFadeAmounts.size () == 1)
-                paramsElement.setAttribute (Music1010Tag.ATTR_LOOP_FADE_AMOUNT, loopFadeAmounts.iterator ().next ());
-            if (loopReverses.size () == 1)
-                paramsElement.setAttribute (Music1010Tag.ATTR_REVERSE, loopReverses.iterator ().next ());
-
-            // The trigger type is only available for the full instrument. 'Trigger' (0) plays the
-            // full sample and ignores a note-off.
-            if (isOneShot (groups))
-                paramsElement.setAttribute (Music1010Tag.ATTR_SAMPLE_TRIGGER_TYPE, "0");
-
-            // The choke group is only available for the full instrument. It defaults to 0 (no choke
-            // group), therefore it is only written if all sample zones share an exclusive group.
-            final int exclusiveGroup = getCommonExclusiveGroup (groups);
-            if (exclusiveGroup > 0)
-                paramsElement.setAttribute (Music1010Tag.ATTR_CHOKE_GROUP, Integer.toString (exclusiveGroup));
-
-            createFilter (paramsElement, multisampleSource);
-            createLfoModulators (document, instElement, paramsElement, multisampleSource, false);
+            this.addMultisample (document, trackElement, multisampleSource, groups, isPerformance ? subFolder + presetFolderNames.get (i) + "\\" : "", isPerformance ? PATCHES_FOLDER : null, trim);
         }
 
         return this.createXMLString (document);
+    }
+
+
+    /**
+     * Add the cells of a multi-sample to a track: one with the settings of the instrument and one
+     * for each sample.
+     *
+     * @param document The XML document
+     * @param trackElement The track
+     * @param multisampleSource The multi-sample
+     * @param groups The groups with the samples to add
+     * @param samplePath The path of the folder which contains the samples, incl. a backslash at the
+     *            end
+     * @param silencePath The path of the folder which contains the silent sample, which is used
+     *            outside of the key range of the multi-sample. Not added if null
+     * @param trim Trim to start/end if true
+     * @return The parameters of the instrument
+     */
+    protected Element addMultisample (final Document document, final Element trackElement, final IMultisampleSource multisampleSource, final List<IGroup> groups, final String samplePath, final String silencePath, final boolean trim)
+    {
+        final Element instElement = XMLUtils.addElement (document, trackElement, Music1010Tag.CELL);
+        instElement.setAttribute (Music1010Tag.ATTR_TYPE, "saminst");
+
+        createCutoffVelocityModulator (document, instElement, multisampleSource);
+
+        // Create sample entries for all sample zones of all groups, adds workaround for silence
+        // outside of range
+        if (silencePath != null)
+        {
+            final int lowestKey = multisampleSource.getLowestKey ();
+            if (lowestKey > 0)
+            {
+                final ISampleZone silentZone = new DefaultSampleZone (SILENT_SAMPLE, 0, lowestKey - 1);
+                this.createSample (document, silencePath, trackElement, silentZone, false);
+            }
+        }
+        for (final IGroup group: groups)
+            for (final ISampleZone zone: group.getSampleZones ())
+                this.createSample (document, samplePath, trackElement, zone, trim);
+        if (silencePath != null)
+        {
+            final int highestKey = multisampleSource.getHighestKey ();
+            if (highestKey < 127)
+            {
+                final ISampleZone silentZone = new DefaultSampleZone (SILENT_SAMPLE, highestKey + 1, 127);
+                this.createSample (document, silencePath, trackElement, silentZone, false);
+            }
+        }
+
+        final Element paramsElement = XMLUtils.addElement (document, instElement, Music1010Tag.PARAMS);
+        for (final Map.Entry<String, String> entry: MULTISAMPLE_PARAM_ATTRIBUTES.entrySet ())
+            paramsElement.setAttribute (entry.getKey (), entry.getValue ());
+        paramsElement.setAttribute (Music1010Tag.ATTR_INTERPOLATION_QUALITY, this.settingsConfiguration.isInterpolationQualityHigh () ? "1" : "0");
+        Music1010PolyMode.writePolyphony (paramsElement, multisampleSource);
+
+        // Do not use the modulation matrix for the velocity: it is added to the level, which raises
+        // it by 11dB (the same with the velocities 64 and 127)
+        final Optional<Double> amplitudeVelocity = multisampleSource.getGlobalAmplitudeVelocity ();
+        if (amplitudeVelocity.isPresent ())
+            XMLUtils.setIntegerAttribute (paramsElement, Music1010Tag.ATTR_VELOCITY_AMOUNT, (int) Math.round (Math.clamp (amplitudeVelocity.get ().doubleValue (), 0, 1) * 1000.0));
+
+        // Add amplitude envelope
+        if (!groups.isEmpty ())
+        {
+            final ISampleZone zone = groups.get (0).getSampleZones ().get (0);
+            final IEnvelope amplitudeEnvelope = zone.getAmplitudeEnvelopeModulator ().getSource ();
+
+            final double sustainVal = amplitudeEnvelope.getSustainLevel ();
+            final int sustain = sustainVal < 0 ? 1000 : (int) Math.round (sustainVal * 1000.0);
+
+            paramsElement.setAttribute (Music1010Tag.ATTR_AMPEG_ATTACK, MathUtils.normalizeTimeFormattedAsInt (Math.max (0, amplitudeEnvelope.getAttackTime ()), 9.0));
+            paramsElement.setAttribute (Music1010Tag.ATTR_AMPEG_DECAY, MathUtils.normalizeTimeFormattedAsInt (Math.max (0, amplitudeEnvelope.getHoldTime ()) + Math.max (0, amplitudeEnvelope.getDecayTime ()), 38.0));
+            paramsElement.setAttribute (Music1010Tag.ATTR_AMPEG_RELEASE, MathUtils.normalizeTimeFormattedAsInt (Math.max (0, amplitudeEnvelope.getReleaseTime ()), 38.0));
+            paramsElement.setAttribute (Music1010Tag.ATTR_AMPEG_SUSTAIN, Integer.toString (sustain));
+        }
+
+        // Loop settings seem to be only available globally...
+        final Set<String> loopModes = new HashSet<> ();
+        final Set<String> loopFadeAmounts = new HashSet<> ();
+        final Set<String> loopReverses = new HashSet<> ();
+        for (final IGroup group: groups)
+            for (final ISampleZone zone: group.getSampleZones ())
+            {
+                loopReverses.add (zone.isReversed () ? "1" : "0");
+                final List<ISampleLoop> loops = zone.getLoops ();
+                if (loops.isEmpty ())
+                {
+                    loopModes.add ("0");
+                    loopFadeAmounts.add ("0");
+                }
+                else
+                {
+                    final ISampleLoop loop = loops.get (0);
+                    loopModes.add (loop.getType () == LoopType.ALTERNATING ? "2" : "1");
+                    loopFadeAmounts.add (Integer.toString ((int) Math.round (loop.getCrossfade () * 1000.0)));
+                }
+            }
+        if (loopModes.size () == 1)
+            paramsElement.setAttribute (Music1010Tag.ATTR_LOOP_MODE, loopModes.iterator ().next ());
+        if (loopFadeAmounts.size () == 1)
+            paramsElement.setAttribute (Music1010Tag.ATTR_LOOP_FADE_AMOUNT, loopFadeAmounts.iterator ().next ());
+        if (loopReverses.size () == 1)
+            paramsElement.setAttribute (Music1010Tag.ATTR_REVERSE, loopReverses.iterator ().next ());
+
+        // The trigger type is only available for the full instrument. 'Trigger' (0) plays the
+        // full sample and ignores a note-off.
+        if (isOneShot (groups))
+            paramsElement.setAttribute (Music1010Tag.ATTR_SAMPLE_TRIGGER_TYPE, "0");
+
+        // The choke group is only available for the full instrument. It defaults to 0 (no choke
+        // group), therefore it is only written if all sample zones share an exclusive group.
+        final int exclusiveGroup = getCommonExclusiveGroup (groups);
+        if (exclusiveGroup > 0)
+            paramsElement.setAttribute (Music1010Tag.ATTR_CHOKE_GROUP, Integer.toString (exclusiveGroup));
+
+        createFilter (paramsElement, multisampleSource);
+        createLfoModulators (document, instElement, paramsElement, multisampleSource, false);
+        return paramsElement;
     }
 
 

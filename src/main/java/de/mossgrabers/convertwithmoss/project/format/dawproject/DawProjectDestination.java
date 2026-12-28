@@ -80,6 +80,8 @@ public class DawProjectDestination extends AbstractProjectTask<DawProjectDestina
     @Override
     public boolean write (final DawProjectContainer dawProject, final File outputPath) throws IOException
     {
+        this.logInstruments (dawProject);
+
         if (this.settingsConfiguration.replaceArrangement ())
             this.replaceArrangementClips (dawProject.getProject ());
 

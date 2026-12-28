@@ -125,13 +125,14 @@ The following multi-sample formats are supported. See the chapter [Supported Pro
 
 ## 1010music bento
 
-This format can contain either a single *patch* (1 track) or all 8 tracks of a *project*. Each track contains an instrument engine. ConvertWithMoss only supports the multi-sample engine. All user patches need to be placed in the *UserPatches/SampInst* folder on the SD-card. The factory patches reside in *Patches/SampInst*. The main information of a preset is stored in a file which is always called *patch.xml* or *project.xml* for a project file. This file is located in a folder with the name of the preset/project.
+This format can contain either a single *patch* (1 track) or all 8 tracks of a *project*. Each track contains an instrument engine. ConvertWithMoss supports the multi-sample engine and reads the kits of the one-shot engine as well. All user patches need to be placed in the *UserPatches/SampInst* folder on the SD-card. The factory patches reside in *Patches/SampInst*. The main information of a preset is stored in a file which is always called *patch.xml* or *project.xml* for a project file. This file is located in a folder with the name of the preset/project.
 
 The related samples need to be in the same folder as the patch.xml file.
 
 If the format is selected as the source, there are two things to consider:
 
-* One or multiple tracks contain a multi-sample: for each of the multi-samples a file in the destination format is created.
+* One or multiple tracks contain a multi-sample: for each of the multi-samples a file in the destination format is created. The multi-samples of a project are named after their tracks.
+* The pads of a one-shot track are converted to one multi-sample (drum kit) with the notes from 36 (lower left pad) to 51.
 
 ### Destination Options
 

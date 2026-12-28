@@ -429,8 +429,10 @@ public class ClipFlattener
             final boolean isGain = expression == ExpressionType.GAIN && (points.unit == null || points.unit == Unit.LINEAR);
             if (isGain && points.points.get (0) instanceof final RealPoint point && point.value != null && isConstant (points, point.value.doubleValue ()))
                 volume *= Math.max (0, point.value.doubleValue ());
-            else
+            else if (expression == ExpressionType.GAIN || expression == ExpressionType.PAN || expression == ExpressionType.TRANSPOSE)
                 this.addMessage ("IDS_BENTO_EXPRESSION_NOT_CONVERTED", range.track);
+            else
+                this.addMessage ("IDS_BENTO_AUTOMATION_NOT_CONVERTED", range.track);
         }
         return volume;
     }

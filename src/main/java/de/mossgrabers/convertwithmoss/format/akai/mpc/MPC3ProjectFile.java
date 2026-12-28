@@ -49,6 +49,9 @@ public class MPC3ProjectFile
     public static final double   VOLUME_0_DB         = 0.7079457640647888;
 
     private static final String  TEMPLATE            = "de/mossgrabers/convertwithmoss/templates/mpc/project-template.json";
+    /** Tracks and clips which are not part of an empty project, written by firmware 3.7. */
+    private static final String  TEMPLATE_PARTS      = "de/mossgrabers/convertwithmoss/templates/mpc/project-parts-template.json";
+    private static final String  TAG_PROGRAM         = "program";
     /** Projects require MPC 3.10, all versions since 3.4 support 8 layers in a key-group. */
     private static final int     LAYER_LIMIT         = 8;
     /** The smallest mixer volume which is converted to dB, avoids an infinite value. */
@@ -71,10 +74,24 @@ public class MPC3ProjectFile
         0x00F7FF
     };
 
+    /** The colours of the rows of the clip matrix. */
+    private static final int []  CLIP_ROW_COLOURS    =
+    {
+        0x6F00FF,
+        0xFF00BB,
+        0xFF8800,
+        0xA2FF00,
+        0x00FF33,
+        0x00F7FF,
+        0x0022FF,
+        0xB200FF
+    };
+
     private final ObjectMapper   mapper              = new ObjectMapper ();
     private final MPC3TrackFile  trackFile;
     private final ObjectNode     root;
     private final ObjectNode     dataNode;
+    private final ObjectNode     parts;
     private final ObjectNode     trackPrototype;
     private final ObjectNode     samplePrototype;
     private final List<String>   busTrackNames       = new ArrayList<> ();
@@ -97,6 +114,7 @@ public class MPC3ProjectFile
 
         this.root = (ObjectNode) this.mapper.readTree (Functions.textFileFor (TEMPLATE));
         this.dataNode = (ObjectNode) this.root.get ("data");
+        this.parts = (ObjectNode) this.mapper.readTree (Functions.textFileFor (TEMPLATE_PARTS));
         this.samplesNode = (ArrayNode) this.dataNode.get ("samples");
         this.samplesNode.removeAll ();
 
@@ -123,8 +141,7 @@ public class MPC3ProjectFile
     public int addTrack (final IInstrumentSource instrumentSource)
     {
         final IMultisampleSource multisampleSource = instrumentSource.getMultisampleSource ();
-        final String instrumentName = instrumentSource.getName ();
-        final String trackName = this.createUniqueTrackName (instrumentName == null || instrumentName.isBlank () ? multisampleSource.getName () : instrumentName);
+        final String trackName = this.createUniqueTrackName (getInstrumentName (instrumentSource));
 
         // There is no fine tuning of a track, it is added to the zones
         final int tuning = instrumentSource.getTuning ();
@@ -137,33 +154,157 @@ public class MPC3ProjectFile
         final ObjectNode trackNode = this.trackPrototype.deepCopy ();
         final ArrayNode trackSamplesNode = this.mapper.createArrayNode ();
         final int numKeygroups = this.trackFile.fillTrack (trackNode, trackSamplesNode, this.samplePrototype, multisampleSource, SafeFileNames.create (trackName));
+        this.addSamples (trackNode, trackSamplesNode);
+        this.addTrackNode (trackNode, trackName, instrumentSource);
+        ((ObjectNode) trackNode.get (TAG_PROGRAM).get ("keygroup")).put ("transpose", instrumentSource.getTranspose ());
+        return numKeygroups;
+    }
+
+
+    /**
+     * Add a drum track for an instrument. The samples of the instrument need to be stored
+     * afterwards with the names of its zones, which are prefixed with the name of the track.
+     *
+     * @param instrumentSource The instrument, each key is a pad
+     */
+    public void addDrumTrack (final IInstrumentSource instrumentSource)
+    {
+        final String trackName = this.createUniqueTrackName (getInstrumentName (instrumentSource));
+        final ObjectNode trackNode = this.parts.get ("drumTrack").deepCopy ();
+        final ArrayNode trackSamplesNode = this.mapper.createArrayNode ();
+        this.trackFile.fillDrumTrack (trackNode, trackSamplesNode, this.samplePrototype, instrumentSource.getMultisampleSource (), SafeFileNames.create (trackName));
+        this.addSamples (trackNode, trackSamplesNode);
+        this.addTrackNode (trackNode, trackName, instrumentSource);
+    }
+
+
+    /**
+     * Add an audio track.
+     *
+     * @param instrumentSource Provides the name and the mixer settings, the multi-sample is not used
+     */
+    public void addAudioTrack (final IInstrumentSource instrumentSource)
+    {
+        this.addTrackNode (this.parts.get ("audioTrack").deepCopy (), this.createUniqueTrackName (getInstrumentName (instrumentSource)), instrumentSource);
+    }
+
+
+    /**
+     * Add the samples of a track to the sample list of the project.
+     *
+     * @param trackNode The track
+     * @param trackSamplesNode The samples of the track
+     */
+    private void addSamples (final ObjectNode trackNode, final ArrayNode trackSamplesNode)
+    {
         for (final JsonNode sampleNode: trackSamplesNode)
-            if (this.sampleNames.add (sampleNode.get ("name").asText ()))
-                this.samplesNode.add (sampleNode);
+            this.addSample (sampleNode);
         // Since program version 6 the program lists the samples which it needs as well
-        if (trackNode.path ("program").get ("samples") instanceof final ArrayNode programSamplesNode)
+        if (trackNode.path (TAG_PROGRAM).get ("samples") instanceof final ArrayNode programSamplesNode)
         {
             programSamplesNode.removeAll ();
             for (final JsonNode sampleNode: trackSamplesNode)
                 programSamplesNode.add (sampleNode.deepCopy ());
         }
+    }
+
+
+    /**
+     * Add a sample to the sample list of the project if it does not already contain it.
+     *
+     * @param sampleNode The sample
+     */
+    public void addSample (final JsonNode sampleNode)
+    {
+        if (this.sampleNames.add (sampleNode.get ("name").asText ()))
+            this.samplesNode.add (sampleNode);
+    }
+
+
+    /**
+     * Set the name and the mixer settings of a track and add it.
+     *
+     * @param trackNode The track
+     * @param trackName The unique name of the track
+     * @param instrumentSource Provides the mixer settings
+     */
+    private void addTrackNode (final ObjectNode trackNode, final String trackName, final IInstrumentSource instrumentSource)
+    {
+        // The project lists the samples of all tracks, only older track versions have a list
+        if (trackNode.get ("samples") instanceof final ArrayNode samplesOfTrackNode)
+            samplesOfTrackNode.removeAll ();
         trackNode.put ("name", trackName);
         trackNode.put ("colour", TRACK_COLOURS[this.tracks.size () % TRACK_COLOURS.length]);
         // Only the first track is armed for recording, as in a new project
         trackNode.put ("recordArm", this.tracks.isEmpty ());
         ((ObjectNode) trackNode.get ("midiInputRoute")).put ("inputChannel", toInputChannel (instrumentSource.getMidiChannel ()));
 
-        final ObjectNode programNode = (ObjectNode) trackNode.get ("program");
+        final ObjectNode programNode = (ObjectNode) trackNode.get (TAG_PROGRAM);
         programNode.put ("name", trackName);
         final ObjectNode mixableNode = (ObjectNode) programNode.get ("mixable");
         mixableNode.put ("volume", dbToVolume (instrumentSource.getGain ()));
         mixableNode.put ("pan", (Math.clamp (instrumentSource.getPanning (), -1.0, 1.0) + 1.0) / 2.0);
         mixableNode.put ("mute", instrumentSource.isMute ());
         mixableNode.put ("solo", instrumentSource.isSolo ());
-        ((ObjectNode) programNode.get ("keygroup")).put ("transpose", instrumentSource.getTranspose ());
 
         this.tracks.add (trackNode);
-        return numKeygroups;
+    }
+
+
+    private static String getInstrumentName (final IInstrumentSource instrumentSource)
+    {
+        final String instrumentName = instrumentSource.getName ();
+        return instrumentName == null || instrumentName.isBlank () ? instrumentSource.getMultisampleSource ().getName () : instrumentName;
+    }
+
+
+    /**
+     * Get the data node of the project.
+     *
+     * @return The node
+     */
+    public ObjectNode getDataNode ()
+    {
+        return this.dataNode;
+    }
+
+
+    /**
+     * Get a copy of a part of a project which can be used several times.
+     *
+     * @param name The name of the part: sequence, clip, clipRow, noteEvent or audioEvent
+     * @return The copy
+     */
+    public ObjectNode createPart (final String name)
+    {
+        return this.parts.get (name).deepCopy ();
+    }
+
+
+    /**
+     * Get the names of all tracks in alphabetical order, which is also the order of the clips in a
+     * sequence.
+     *
+     * @return The names of the added tracks and of the bus tracks
+     */
+    public List<String> getSortedTrackNames ()
+    {
+        final List<String> trackNames = new ArrayList<> (this.busTrackNames);
+        for (final JsonNode trackNode: this.tracks)
+            trackNames.add (trackNode.get ("name").asText ());
+        trackNames.sort (null);
+        return trackNames;
+    }
+
+
+    /**
+     * Get the name of the track which was added last.
+     *
+     * @return The name
+     */
+    public String getLastTrackName ()
+    {
+        return this.tracks.get (this.tracks.size () - 1).get ("name").asText ();
     }
 
 
@@ -196,12 +337,8 @@ public class MPC3ProjectFile
         final Map<String, JsonNode> transportEntries = new HashMap<> ();
         for (final JsonNode entryNode: transportMapNode)
             transportEntries.put (entryNode.get ("key").asText (), entryNode);
-        final List<String> trackNames = new ArrayList<> (this.busTrackNames);
-        for (final JsonNode trackNode: this.tracks)
-            trackNames.add (trackNode.get ("name").asText ());
-        trackNames.sort (null);
         final List<JsonNode> sortedEntries = new ArrayList<> ();
-        for (final String trackName: trackNames)
+        for (final String trackName: this.getSortedTrackNames ())
         {
             JsonNode entryNode = transportEntries.get (trackName);
             if (entryNode == null)
@@ -216,6 +353,18 @@ public class MPC3ProjectFile
         transportMapNode.addAll (sortedEntries);
 
         return this.root.toPrettyString ();
+    }
+
+
+    /**
+     * Get the colour of a row of the clip matrix. These are the ones of a new project.
+     *
+     * @param row The index of the row
+     * @return The colour
+     */
+    public static int getClipRowColour (final int row)
+    {
+        return CLIP_ROW_COLOURS[row % CLIP_ROW_COLOURS.length];
     }
 
 

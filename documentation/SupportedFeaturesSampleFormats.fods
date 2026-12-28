@@ -1387,7 +1387,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce26" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
-      <text:p>modsource source=”velocity” (global)</text:p>
+      <text:p>velamount (global)</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce44" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
@@ -16835,6 +16835,10 @@
     <table:table-column table:style-name="prj_co3" table:default-cell-style-name="Default"/>
     <table:table-column table:style-name="prj_co18" table:default-cell-style-name="Default"/>
     <table:table-column table:style-name="prj_co14" table:default-cell-style-name="Default"/>
+    <table:table-column table:style-name="prj_co1" table:default-cell-style-name="Default"/>
+    <table:table-column table:style-name="prj_co3" table:default-cell-style-name="Default"/>
+    <table:table-column table:style-name="prj_co7" table:default-cell-style-name="Default"/>
+    <table:table-column table:style-name="prj_co7" table:default-cell-style-name="Default"/>
     <table:table-row table:style-name="prj_ro1">
      <table:table-cell table:style-name="prj_cename"/>
      <table:table-cell table:style-name="prj_ceio"/>
@@ -17209,6 +17213,16 @@
      <table:table-cell table:style-name="prj_cehead" office:value-type="string" calcext:value-type="string">
       <text:p>time stretching</text:p>
      </table:table-cell>
+     <table:table-cell table:style-name="prj_cesep"/>
+     <table:table-cell table:style-name="prj_cehead" office:value-type="string" calcext:value-type="string">
+      <text:p>Instrument</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cehead" office:value-type="string" calcext:value-type="string">
+      <text:p>multi-sample</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cehead" office:value-type="string" calcext:value-type="string">
+      <text:p>drum kit</text:p>
+     </table:table-cell>
     </table:table-row>
     <table:table-row table:style-name="prj_ro2">
      <table:table-cell table:style-name="prj_cehead" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -17558,6 +17572,14 @@
      <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
       <text:p>Warps</text:p>
      </table:table-cell>
+     <table:table-cell table:style-name="prj_cesep" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not in DAWproject</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not in DAWproject</text:p>
+     </table:table-cell>
     </table:table-row>
     <table:table-row table:style-name="prj_ro2">
      <table:covered-table-cell table:style-name="prj_cehead"/>
@@ -17703,6 +17725,10 @@
      <table:covered-table-cell table:style-name="prj_ceg"/>
      <table:covered-table-cell table:style-name="prj_ceg"/>
      <table:covered-table-cell table:style-name="prj_ceg"/>
+     <table:covered-table-cell table:style-name="prj_cesep"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
     </table:table-row>
     <table:table-row table:style-name="prj_ro2">
      <table:table-cell table:style-name="prj_cehead" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
@@ -18042,6 +18068,14 @@
      <table:table-cell table:style-name="prj_ceo" office:value-type="string" calcext:value-type="string">
       <text:p>PLAYRATE, SM (only the audio)</text:p>
      </table:table-cell>
+     <table:table-cell table:style-name="prj_cesep" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
     </table:table-row>
     <table:table-row table:style-name="prj_ro2">
      <table:covered-table-cell table:style-name="prj_cehead"/>
@@ -18242,6 +18276,14 @@
      </table:table-cell>
      <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
       <text:p>PLAYRATE, SM</text:p>
+     </table:table-cell>
+     <table:covered-table-cell table:style-name="prj_cesep"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
      </table:table-cell>
     </table:table-row>
     <table:table-row table:style-name="prj_ro2">
@@ -18544,6 +18586,14 @@
      <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
       <text:p>not in Bento</text:p>
      </table:table-cell>
+     <table:table-cell table:style-name="prj_cesep" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="prj_ceo"/>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>saminst, samasst (multisamtrack)</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceo" office:value-type="string" calcext:value-type="string">
+      <text:p>saminst, samasst (samtrack), no slicer tracks</text:p>
+     </table:table-cell>
     </table:table-row>
     <table:table-row table:style-name="prj_ro2">
      <table:covered-table-cell table:style-name="prj_cehead"/>
@@ -18733,6 +18783,572 @@
      <table:covered-table-cell table:style-name="prj_cer"/>
      <table:covered-table-cell table:style-name="prj_cer"/>
      <table:covered-table-cell table:style-name="prj_cer"/>
+     <table:covered-table-cell table:style-name="prj_cesep"/>
+     <table:table-cell table:style-name="prj_ceo"/>
+     <table:table-cell table:style-name="prj_ceo" office:value-type="string" calcext:value-type="string">
+      <text:p>saminst, samasst, only one level, panorama and tuning</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceo" office:value-type="string" calcext:value-type="string">
+      <text:p>saminst, samasst, 16 pads with 1 sample each</text:p>
+     </table:table-cell>
+    </table:table-row>
+    <table:table-row table:style-name="prj_ro2">
+     <table:table-cell table:style-name="prj_cehead" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
+      <text:p>MPC</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceio" office:value-type="string" calcext:value-type="string">
+      <text:p>Read</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceo"/>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>xpj (MPC 3)</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>name, version</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cesep" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="prj_ceo"/>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>info.title or name of the file</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>info.artist</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>info.album</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>info.originalArtist</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not in MPC</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not in MPC</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not in MPC</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not in MPC</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>info.year</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>info.genre</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>info.copyright</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not in MPC</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>info.notes</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cesep" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="prj_ceg"/>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>always pulses (960 per beat)</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>masterTempo or bpm of the sequence</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>timeSignatureTrack</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceo" office:value-type="string" calcext:value-type="string">
+      <text:p>only between sequences</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>timeSignatureTrack</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cesep" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="prj_ceo"/>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>locators, start of a sequence if there are several</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>locators</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not in MPC</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cesep" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="prj_ceo"/>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>sharedClipMatrixData</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>name</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not in MPC</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cesep" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="prj_ceo"/>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>name</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>colour</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not in MPC</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not in MPC</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>type of the program</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not in MPC</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cesep" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="prj_ceo"/>
+     <table:table-cell table:style-name="prj_ceo" office:value-type="string" calcext:value-type="string">
+      <text:p>regular, master; submixes are applied to the tracks, returns are not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not in MPC</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>mixable.volume, mixer.volume (max. 0dB)</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>mixable.pan (not of the master)</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>mixable.mute (not of the master)</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>mixable.solo (not of the master)</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>always the master</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cesep" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cesep" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>plug-ins and insert effects are not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cesep" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>parameters of the MPC are not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cesep" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="prj_ceo"/>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>name</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not in MPC</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>startPulses, endPulses</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>startPulses</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>loopStartPulses, loopEndPulses</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>fades of audio events are not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not in MPC</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not in MPC</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not in MPC</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cesep" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="prj_ceo"/>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>time, length</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceo" office:value-type="string" calcext:value-type="string">
+      <text:p>10 for drum tracks otherwise 1</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>note (transposition of track and sequence applied)</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>velocity (velocityScale applied)</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not in MPC</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>probability, ratchet and modifiers are not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cesep" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="prj_ceo"/>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>parameter 0-127</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>parameter 128</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>parameter 129</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not in MPC</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cesep" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="prj_ceo"/>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>sample.path</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not in MPC</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>from the audio file</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceo" office:value-type="string" calcext:value-type="string">
+      <text:p>warpEnable, tempo; warp markers are not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceo" office:value-type="string" calcext:value-type="string">
+      <text:p>only stretch</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>volume (0dB is assumed)</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not in MPC</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>coarseTune, fineTune</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not in MPC</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cesep" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not in MPC</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not in MPC</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cesep" table:number-columns-spanned="1" table:number-rows-spanned="2"/>
+     <table:table-cell table:style-name="prj_ceg"/>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>key-group program</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>drum program</text:p>
+     </table:table-cell>
+    </table:table-row>
+    <table:table-row table:style-name="prj_ro2">
+     <table:covered-table-cell table:style-name="prj_cehead"/>
+     <table:table-cell table:style-name="prj_ceio" office:value-type="string" calcext:value-type="string">
+      <text:p>Write</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceo"/>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>xpj (3.10) and WAV files in a folder</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:covered-table-cell table:style-name="prj_cesep"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
+     <table:covered-table-cell table:style-name="prj_cesep"/>
+     <table:table-cell table:style-name="prj_ceo"/>
+     <table:table-cell table:style-name="prj_ceg"/>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>bpm (30-300)</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>timeSignatureTrack</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>only one tempo for a sequence</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>timeSignatureTrack, only at the start of a bar</text:p>
+     </table:table-cell>
+     <table:covered-table-cell table:style-name="prj_cesep"/>
+     <table:table-cell table:style-name="prj_ceo"/>
+     <table:table-cell table:style-name="prj_ceo" office:value-type="string" calcext:value-type="string">
+      <text:p>locators, max. 6</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>locators</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:covered-table-cell table:style-name="prj_cesep"/>
+     <table:table-cell table:style-name="prj_ceo"/>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>sharedClipMatrixData</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>name</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:covered-table-cell table:style-name="prj_cesep"/>
+     <table:table-cell table:style-name="prj_ceo"/>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>name (unique)</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_ceo" office:value-type="string" calcext:value-type="string">
+      <text:p>flattened</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceo" office:value-type="string" calcext:value-type="string">
+      <text:p>max. 128 tracks</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:covered-table-cell table:style-name="prj_cesep"/>
+     <table:table-cell table:style-name="prj_ceo"/>
+     <table:table-cell table:style-name="prj_ceo" office:value-type="string" calcext:value-type="string">
+      <text:p>regular, master</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>mixable.volume, mixer.volume (max. +6dB)</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>mixable.pan (not of the master)</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>mixable.mute (not of the master)</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>mixable.solo (not of the master)</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>always the master</text:p>
+     </table:table-cell>
+     <table:covered-table-cell table:style-name="prj_cesep"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:covered-table-cell table:style-name="prj_cesep"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:covered-table-cell table:style-name="prj_cesep"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:covered-table-cell table:style-name="prj_cesep"/>
+     <table:table-cell table:style-name="prj_ceo"/>
+     <table:table-cell table:style-name="prj_ceo" office:value-type="string" calcext:value-type="string">
+      <text:p>name, in the arrangement always the one of the track</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>startPulses, endPulses, 1 clip for the arrangement</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>startPulses</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>loopStartPulses, loopEndPulses, applied in the arrangement</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceo" office:value-type="string" calcext:value-type="string">
+      <text:p>rendered to the audio, not for looped clips of a scene</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceo" office:value-type="string" calcext:value-type="string">
+      <text:p>muted clips are omitted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceo" office:value-type="string" calcext:value-type="string">
+      <text:p>flattened</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceo" office:value-type="string" calcext:value-type="string">
+      <text:p>copied</text:p>
+     </table:table-cell>
+     <table:covered-table-cell table:style-name="prj_cesep"/>
+     <table:table-cell table:style-name="prj_ceo"/>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>time, length</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceo" office:value-type="string" calcext:value-type="string">
+      <text:p>10 without a multi-sample creates a drum track, others are lost</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>note</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>velocity</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:covered-table-cell table:style-name="prj_cesep"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
+     <table:covered-table-cell table:style-name="prj_cesep"/>
+     <table:table-cell table:style-name="prj_ceo"/>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>rendered to WAV (24 bit)</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_ceo" office:value-type="string" calcext:value-type="string">
+      <text:p>from the audio file, max. 2 channels</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceo" office:value-type="string" calcext:value-type="string">
+      <text:p>warpEnable, tempo, only one play rate for each part</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceo"/>
+     <table:table-cell table:style-name="prj_ceo" office:value-type="string" calcext:value-type="string">
+      <text:p>rendered to the audio, only if constant</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer" office:value-type="string" calcext:value-type="string">
+      <text:p>not converted</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:covered-table-cell table:style-name="prj_cesep"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:table-cell table:style-name="prj_cer"/>
+     <table:covered-table-cell table:style-name="prj_cesep"/>
+     <table:table-cell table:style-name="prj_ceg"/>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>key-group program</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="prj_ceg" office:value-type="string" calcext:value-type="string">
+      <text:p>drum program</text:p>
+     </table:table-cell>
     </table:table-row>
    </table:table>
    <table:named-expressions/>

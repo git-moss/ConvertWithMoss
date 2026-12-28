@@ -201,6 +201,8 @@ public class ReaperProjectDestination extends AbstractProjectTask<ClipsSourceSet
     @Override
     public boolean write (final DawProjectContainer dawProject, final File outputPath) throws IOException
     {
+        this.logInstruments (dawProject);
+
         final Parameters parameters = new Parameters ();
 
         final Chunk rootChunk = new Chunk ();

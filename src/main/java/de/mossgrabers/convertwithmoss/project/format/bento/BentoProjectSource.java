@@ -18,6 +18,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 
@@ -58,16 +59,21 @@ import com.bitwig.dawproject.timeline.TimeUnit;
 import com.bitwig.dawproject.timeline.Timeline;
 import com.bitwig.dawproject.timeline.Warps;
 
+import de.mossgrabers.convertwithmoss.core.IInstrumentSource;
+import de.mossgrabers.convertwithmoss.core.IMultisampleSource;
 import de.mossgrabers.convertwithmoss.core.INotifier;
+import de.mossgrabers.convertwithmoss.core.detector.DefaultMultisampleSource;
 import de.mossgrabers.convertwithmoss.core.utils.UniqueName;
 import de.mossgrabers.convertwithmoss.file.AudioFileReaders;
 import de.mossgrabers.convertwithmoss.file.StreamUtils;
 import de.mossgrabers.convertwithmoss.format.music1010.Music1010Tag;
+import de.mossgrabers.convertwithmoss.format.music1010.bento.BentoInstrumentReader;
 import de.mossgrabers.convertwithmoss.project.core.AbstractProjectTask;
 import de.mossgrabers.convertwithmoss.project.core.DawProjectContainer;
 import de.mossgrabers.convertwithmoss.project.core.IMediaFiles;
 import de.mossgrabers.convertwithmoss.project.core.IProjectSource;
 import de.mossgrabers.convertwithmoss.project.core.InfoSettingsUI;
+import de.mossgrabers.convertwithmoss.project.core.ProjectInstrument;
 import de.mossgrabers.convertwithmoss.project.format.reaper.ReaperMediaFiles;
 import de.mossgrabers.convertwithmoss.project.timeline.TimeUtils;
 import de.mossgrabers.tools.FileUtils;
@@ -285,15 +291,60 @@ public class BentoProjectSource extends AbstractProjectTask<InfoSettingsUI> impl
                 allTracks.addAll (trackInfo.tracks);
             for (final TrackInfo trackInfo: allTracks)
                 project.structure.add (trackInfo.track);
-            final List<String> instrumentTracks = tracks.values ().stream ().filter (trackInfo -> !BentoFormat.TRACK_LOOP.equals (trackInfo.type)).map (trackInfo -> trackInfo.track.name).toList ();
-            if (!instrumentTracks.isEmpty ())
-                this.notifier.logError ("IDS_BENTO_INSTRUMENT_NOT_CONVERTED", String.join (", ", instrumentTracks));
+            final List<String> lostInstruments = this.readInstruments (dawProject, sourceFile, trackElements, tracks);
+            if (!lostInstruments.isEmpty ())
+                this.notifier.logError ("IDS_BENTO_INSTRUMENT_NOT_CONVERTED", String.join (", ", lostInstruments));
             project.structure.add (masterTrack);
 
             this.convertScenes (project, mediaFiles, readScenes (masterElement, tracks), allTracks);
             this.logEffects (masterElement, trackElements);
             return dawProject;
         }
+    }
+
+
+    /**
+     * Read the multi-samples and drum kits of the tracks.
+     *
+     * @param dawProject Where to add the instruments
+     * @param sourceFile The project file
+     * @param trackElements The tracks
+     * @param tracks The converted tracks by their position
+     * @return The names of the tracks which have a sound which cannot be converted
+     */
+    private List<String> readInstruments (final DawProjectContainer dawProject, final File sourceFile, final List<Element> trackElements, final Map<Integer, TrackInfo> tracks)
+    {
+        final File projectFolder = sourceFile.getAbsoluteFile ().getParentFile ();
+        final BentoInstrumentReader reader = new BentoInstrumentReader (this.notifier, getRootFolder (projectFolder), projectFolder, (name, groups) -> {
+            final IMultisampleSource multisampleSource = new DefaultMultisampleSource (sourceFile, new String []
+            {
+                name
+            }, name);
+            multisampleSource.setGroups (groups);
+            return multisampleSource;
+        });
+
+        final List<String> lostInstruments = new ArrayList<> ();
+        for (final Element trackElement: trackElements)
+        {
+            final TrackInfo trackInfo = tracks.get (Integer.valueOf (getPosition (trackElement)));
+            if (BentoFormat.TRACK_LOOP.equals (trackInfo.type) || this.isCancelled ())
+                continue;
+            if (!BentoInstrumentReader.isSupported (trackElement))
+            {
+                lostInstruments.add (trackInfo.track.name);
+                continue;
+            }
+            final Optional<IInstrumentSource> instrument = reader.read (trackElement, trackInfo.track.name);
+            if (instrument.isEmpty ())
+                continue;
+            instrument.get ().setName (trackInfo.track.name);
+            // The state of the pad is not part of the mixer
+            if (instrument.get ().isMute ())
+                trackInfo.track.channel.mute.value = Boolean.TRUE;
+            dawProject.setInstrument (trackInfo.track, new ProjectInstrument (instrument.get (), BentoInstrumentReader.isDrumKit (trackElement)));
+        }
+        return lostInstruments;
     }
 
 
@@ -604,23 +655,21 @@ public class BentoProjectSource extends AbstractProjectTask<InfoSettingsUI> impl
      */
     private static File findSample (final String path, final File projectFile)
     {
-        String relativePath = path.replace ('\\', '/');
-        while (relativePath.startsWith ("/"))
-            relativePath = relativePath.substring (1);
-
         final File projectFolder = projectFile.getAbsoluteFile ().getParentFile ();
-        final File projectsFolder = projectFolder.getParentFile ();
-        final File rootFolder = projectsFolder == null ? null : projectsFolder.getParentFile ();
-        if (rootFolder != null)
-        {
-            final File file = new File (rootFolder, relativePath);
-            if (file.isFile ())
-                return file;
-        }
+        return BentoInstrumentReader.findSample (path, getRootFolder (projectFolder), projectFolder);
+    }
 
-        // The project might have been copied without the other folders
-        final File file = new File (projectFolder, relativePath.substring (relativePath.lastIndexOf ('/') + 1));
-        return file.isFile () ? file : null;
+
+    /**
+     * Get the root folder of the memory card.
+     *
+     * @param projectFolder The folder of the project
+     * @return The folder or null if there is none
+     */
+    private static File getRootFolder (final File projectFolder)
+    {
+        final File projectsFolder = projectFolder.getParentFile ();
+        return projectsFolder == null ? null : projectsFolder.getParentFile ();
     }
 
 

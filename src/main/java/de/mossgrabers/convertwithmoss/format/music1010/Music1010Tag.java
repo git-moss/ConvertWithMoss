@@ -106,6 +106,12 @@ public class Music1010Tag
 
     /** The attribute for the level of a cell in dB * 1000, -96dB to +12dB. */
     public static final String ATTR_GAIN                  = "gaindb";
+    /**
+     * The attribute for the influence of the velocity on the level, 0..1000. The level is
+     * multiplied with 1 - amount * (1 - velocity / 127), so the highest velocity always plays at
+     * the full level (measured on a bento).
+     */
+    public static final String ATTR_VELOCITY_AMOUNT       = "velamount";
     /** The attribute for the sample pitch. */
     public static final String ATTR_PITCH                 = "pitch";
     /** The attribute for the sample panning. */

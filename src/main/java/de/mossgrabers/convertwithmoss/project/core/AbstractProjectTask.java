@@ -9,6 +9,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import de.mossgrabers.convertwithmoss.core.AbstractCoreTask;
@@ -65,6 +67,22 @@ public abstract class AbstractProjectTask<T extends ICoreTaskSettings> extends A
     public void clearCancelled ()
     {
         this.isCancelled.set (false);
+    }
+
+
+    /**
+     * Log the tracks which have a multi-sample or drum kit. To be used by destinations which cannot
+     * store them.
+     *
+     * @param dawProject The project
+     */
+    protected void logInstruments (final DawProjectContainer dawProject)
+    {
+        final List<MixerTrack> tracks = new ArrayList<> ();
+        MixerTrack.collect (dawProject.getProject ().structure, 1, false, tracks);
+        final List<String> names = tracks.stream ().filter (track -> dawProject.getInstrument (track.track ()).isPresent ()).map (MixerTrack::name).toList ();
+        if (!names.isEmpty ())
+            this.notifier.logError ("IDS_NOTIFY_INSTRUMENTS_NOT_CONVERTED", String.join (", ", names));
     }
 
 

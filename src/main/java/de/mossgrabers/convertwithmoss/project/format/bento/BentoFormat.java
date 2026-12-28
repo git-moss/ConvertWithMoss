@@ -4,6 +4,9 @@
 
 package de.mossgrabers.convertwithmoss.project.format.bento;
 
+import de.mossgrabers.convertwithmoss.format.music1010.bento.BentoInstrumentReader;
+
+
 /**
  * Types, limits and units of a 1010music Bento project.
  *
@@ -19,22 +22,22 @@ final class BentoFormat
     /** The track with the scenes and global settings. */
     static final String    TRACK_MASTER        = "mastrack";
     /** A track with 16 pads which play a sample. */
-    static final String    TRACK_ONE_SHOT      = "samtrack";
+    static final String    TRACK_ONE_SHOT      = BentoInstrumentReader.TRACK_ONE_SHOT;
     /** A track with a multi-sample. */
-    static final String    TRACK_MULTI_SAMPLE  = "multisamtrack";
+    static final String    TRACK_MULTI_SAMPLE  = BentoInstrumentReader.TRACK_MULTI_SAMPLE;
     /** A track with 16 loops. */
     static final String    TRACK_LOOP          = "looptrack";
     /** A track with 1 sample and several slices. */
     static final String    TRACK_SLICER        = "slicertrack";
 
     /** The settings of a pad or multi-sample. */
-    static final String    CELL_INSTRUMENT     = "saminst";
+    static final String    CELL_INSTRUMENT     = BentoInstrumentReader.CELL_INSTRUMENT;
     /** The loops which are started together, since firmware 1.5. */
     static final String    CELL_LOOP_GROUP     = "loopgroup";
     /** The settings of a loop. */
     static final String    CELL_LOOP           = "loopinst";
     /** A sample. */
-    static final String    CELL_SAMPLE         = "samasst";
+    static final String    CELL_SAMPLE         = BentoInstrumentReader.CELL_SAMPLE;
     /** A sequence. */
     static final String    CELL_SEQUENCE       = "noteseq";
     /** A scene. */
@@ -68,9 +71,9 @@ final class BentoFormat
     /** The number of ticks of a beat for the length of a loop. */
     static final int       LOOP_TICKS_PER_BEAT = 960;
     /** The MIDI note of the lower left pad. */
-    static final int       FIRST_PAD_NOTE      = 36;
+    static final int       FIRST_PAD_NOTE      = BentoInstrumentReader.FIRST_PAD_NOTE;
     /** The number of pads. */
-    static final int       NUMBER_OF_PADS      = 16;
+    static final int       NUMBER_OF_PADS      = BentoInstrumentReader.NUMBER_OF_PADS;
     /** The MIDI channel which is used for the notes of pads (channel 10). */
     static final int       DRUM_CHANNEL        = 9;
 
@@ -122,6 +125,6 @@ final class BentoFormat
      */
     static int swapPadRows (final int pad)
     {
-        return pad ^ NUMBER_OF_PADS / 2;
+        return BentoInstrumentReader.swapPadRows (pad);
     }
 }

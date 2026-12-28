@@ -244,13 +244,13 @@ public abstract class AbstractMusic1010Creator extends AbstractWavCreator<Music1
 
 
     /**
-     * Creates the velocity modulation matrix entries for the volume and the filter cutoff.
+     * Creates the velocity modulation matrix entry for the volume.
      *
      * @param document The XML document
      * @param slotElement The element to which to add the modulation matrix entries
      * @param multisampleSource The multi-sample
      */
-    protected static void createVelocityModulators (final Document document, final Element slotElement, final IMultisampleSource multisampleSource)
+    protected static void createVolumeVelocityModulator (final Document document, final Element slotElement, final IMultisampleSource multisampleSource)
     {
         final Optional<Double> globalAmplitudeVelocity = multisampleSource.getGlobalAmplitudeVelocity ();
         if (globalAmplitudeVelocity.isPresent ())
@@ -258,7 +258,18 @@ public abstract class AbstractMusic1010Creator extends AbstractWavCreator<Music1
             final double depth = globalAmplitudeVelocity.get ().doubleValue ();
             createModulator (document, slotElement, "velocity", "gaindb", (int) Math.round (MathUtils.denormalize (depth, -1000, 1000)));
         }
+    }
 
+
+    /**
+     * Creates the velocity modulation matrix entry for the filter cutoff.
+     *
+     * @param document The XML document
+     * @param slotElement The element to which to add the modulation matrix entries
+     * @param multisampleSource The multi-sample
+     */
+    protected static void createCutoffVelocityModulator (final Document document, final Element slotElement, final IMultisampleSource multisampleSource)
+    {
         final Optional<IFilter> globalFilter = multisampleSource.getGlobalFilter ();
         if (globalFilter.isPresent ())
         {

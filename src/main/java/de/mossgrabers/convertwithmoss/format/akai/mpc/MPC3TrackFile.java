@@ -7,11 +7,15 @@ package de.mossgrabers.convertwithmoss.format.akai.mpc;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -248,23 +252,107 @@ public class MPC3TrackFile
             instrumentsNode.add (instrumentNode);
         }
 
-        // The sample list with the metadata which the MPC keeps for each sample. Zones of
-        // different velocity layers may share one sample; the first zone provides the metadata
-        final Map<String, ObjectNode> sampleEntries = new LinkedHashMap<> ();
-        for (final ISampleZone zone: allZones)
-            sampleEntries.computeIfAbsent (zone.getName (), zoneName -> {
-                final ObjectNode sampleNode = samplePrototype.deepCopy ();
-                sampleNode.put ("name", zoneName);
-                sampleNode.put ("path", zoneName + ".WAV");
-                final ObjectNode metadataNode = (ObjectNode) sampleNode.get ("metadata");
-                // Unlike the root note of a layer, the one of a sample is the MIDI note
-                metadataNode.put ("rootNote", limitToDefault (zone.getKeyRoot (), limitToDefault (zone.getKeyLow (), 0)));
-                metadataNode.put ("tune", 0.0);
-                samplesNode.add (sampleNode);
-                return sampleNode;
-            });
+        addSamples (samplesNode, samplePrototype, allZones);
 
         return keygroups.size ();
+    }
+
+
+    /**
+     * Fill a track node with a drum kit. The node contains the 'SerialisableTrackData' structure of
+     * a drum track. Its instrument slots are the 128 pads, the first one is the prototype for all of
+     * them. The pads are assigned to the notes by the pad note map of the program.
+     *
+     * @param trackNode The track node to fill
+     * @param samplesNode The sample list to which to add the samples of the track
+     * @param samplePrototype The prototype for the entries of the sample list
+     * @param multisampleSource The multi-sample to store, each key is a pad
+     * @param sampleName The name which prefixes the sample files
+     */
+    public void fillDrumTrack (final ObjectNode trackNode, final ArrayNode samplesNode, final ObjectNode samplePrototype, final IMultisampleSource multisampleSource, final String sampleName)
+    {
+        final ObjectNode programNode = (ObjectNode) trackNode.get ("program");
+        final ArrayNode instrumentsNode = (ArrayNode) programNode.get ("drum").get ("instruments");
+        final ObjectNode instrumentPrototype = instrumentsNode.get (0).deepCopy ();
+        instrumentsNode.removeAll ();
+
+        final Map<Integer, List<ISampleZone>> pads = new TreeMap<> ();
+        final Map<Integer, Integer> triggerModes = new HashMap<> ();
+        final List<ISampleZone> allZones = new ArrayList<> ();
+        final MPCMuteGroups muteGroups = new MPCMuteGroups (multisampleSource);
+        for (final IGroup group: multisampleSource.getNonEmptyGroups (false))
+            for (final ISampleZone zone: group.getSampleZones ())
+            {
+                if (!zone.getName ().startsWith (sampleName))
+                    zone.setName (sampleName + "_" + zone.getName ());
+                allZones.add (zone);
+                for (int note = limitToDefault (zone.getKeyLow (), 0); note <= limitToDefault (zone.getKeyHigh (), 127); note++)
+                {
+                    final Integer key = Integer.valueOf (note);
+                    final List<ISampleZone> layers = pads.computeIfAbsent (key, _ -> new ArrayList<> ());
+                    if (layers.size () >= this.layerLimit)
+                    {
+                        this.notifier.logError ("IDS_MPC_MORE_THAN_N_LAYERS", Integer.toString (this.layerLimit), Integer.toString (note), Integer.toString (note), Integer.toString (zone.getVelocityLow ()), Integer.toString (zone.getVelocityHigh ()));
+                        continue;
+                    }
+                    layers.add (zone);
+                    triggerModes.putIfAbsent (key, Integer.valueOf (getTriggerMode (group, zone)));
+                }
+            }
+
+        final boolean hasLfo = MPCLfo.hasLfo (multisampleSource);
+        final JsonNode noteForPadNode = programNode.get ("padNoteMap").get ("noteForPad");
+        for (int pad = 0; pad < NUM_INSTRUMENTS; pad++)
+        {
+            final ObjectNode instrumentNode = instrumentPrototype.deepCopy ();
+            final Integer note = Integer.valueOf (noteForPadNode.get ("value" + pad).asInt ());
+            final List<ISampleZone> layers = pads.get (note);
+            if (layers != null)
+            {
+                this.patchInstrument (instrumentNode, layers, triggerModes.get (note).intValue (), muteGroups.getMuteGroup (layers.get (0)), hasLfo);
+                // The note only selects the pad, the sample is always played at its own pitch. Same
+                // settings as in the factory kits
+                instrumentNode.put ("lowNote", 0);
+                instrumentNode.put ("highNote", 127);
+                instrumentNode.put ("ignoreBaseNote", false);
+                for (final JsonNode layerNode: instrumentNode.get ("layersv"))
+                {
+                    ((ObjectNode) layerNode).put ("rootNote", 0);
+                    ((ObjectNode) layerNode).put ("keyTrackEnable", false);
+                }
+            }
+            instrumentsNode.add (instrumentNode);
+        }
+
+        addSamples (samplesNode, samplePrototype, allZones);
+    }
+
+
+    /**
+     * Add the metadata which the MPC keeps for each sample to a sample list. Zones of different
+     * velocity layers may share one sample; the first zone provides the metadata.
+     *
+     * @param samplesNode The sample list to which to add the samples
+     * @param samplePrototype The prototype for the entries of the sample list
+     * @param zones The zones
+     */
+    private static void addSamples (final ArrayNode samplesNode, final ObjectNode samplePrototype, final List<ISampleZone> zones)
+    {
+        final Set<String> sampleNames = new HashSet<> ();
+        for (final ISampleZone zone: zones)
+        {
+            final String zoneName = zone.getName ();
+            if (!sampleNames.add (zoneName))
+                continue;
+            final ObjectNode sampleNode = samplePrototype.deepCopy ();
+            sampleNode.put ("name", zoneName);
+            sampleNode.put ("path", zoneName + ".WAV");
+            final ObjectNode metadataNode = (ObjectNode) sampleNode.get ("metadata");
+            // Unlike the root note of a layer, the one of a sample is the MIDI note
+            metadataNode.put ("rootNote", limitToDefault (zone.getKeyRoot (), limitToDefault (zone.getKeyLow (), 0)));
+            metadataNode.put ("tune", 0.0);
+            samplesNode.add (sampleNode);
+        }
     }
 
 
@@ -409,6 +497,7 @@ public class MPC3TrackFile
     private static void patchSynthSection (final ObjectNode synthNode, final ISampleZone zone)
     {
         patchEnvelope ((ObjectNode) synthNode.get ("ampEnvelope"), zone.getAmplitudeEnvelopeModulator ().getSource ());
+        synthNode.put (MPC3FileReader.TAG_VELOCITY_SENSITIVITY, Math.clamp (zone.getAmplitudeVelocityModulator ().getDepth (), 0, 1));
 
         final IEnvelopeModulator pitchModulator = zone.getPitchEnvelopeModulator ();
         final double pitchDepth = pitchModulator.getDepth ();

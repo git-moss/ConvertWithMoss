@@ -18,7 +18,7 @@ date: \today
 
 This tool converts multisamples in a [specific source format to a different destination format](README-FORMATS.md#). Furthermore, it can create multisample files from plain sample files like AIFF and WAV.
 
-It also converts DAW projects between Cockos Reaper, the 1010music Bento and the open DAWproject format, see the chapter [Converting projects](#converting-projects).
+It also converts DAW projects between Cockos Reaper, the 1010music Bento, the Akai MPC 3 and the open DAWproject format, see the chapter [Converting projects](#converting-projects).
 
 Additionally, the conversion process reads and writes metadata (name, category, creator, description and keywords) as well as envelopes and filter settings, if supported by the format. If the source format does not support metadata a guessing algorithm is applied based on the samples names.
 
@@ -285,7 +285,7 @@ Additionally, there are several parameters for processing the samples as well. T
 
 ## Projects
 
-Add `-t project` to convert DAW projects. The source and destination formats are `bento`, `dawproject` and `reaper`. The source can be a folder, which is searched including its sub-folders, or one or more project files:
+Add `-t project` to convert DAW projects. The source and destination formats are `bento`, `dawproject`, `mpc` and `reaper`. The source can be a folder, which is searched including its sub-folders, or one or more project files:
 
 ```./ConvertWithMoss -s bento -d reaper -t project D:\Bento\Projects C:\ConversionOutput```
 

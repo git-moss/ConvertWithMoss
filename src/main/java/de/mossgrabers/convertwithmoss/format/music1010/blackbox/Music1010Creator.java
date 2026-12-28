@@ -337,7 +337,8 @@ public class Music1010Creator extends AbstractMusic1010Creator
             final double panning = Math.clamp (instrumentSource.getPanning (), -1.0, 1.0);
             XMLUtils.getChildElementByName (slotElement, Music1010Tag.PARAMS).setAttribute (Music1010Tag.ATTR_PANNING, Long.toString (Math.round (panning * 1000.0)));
 
-            createVelocityModulators (document, slotElement, multisampleSource);
+            createVolumeVelocityModulator (document, slotElement, multisampleSource);
+            createCutoffVelocityModulator (document, slotElement, multisampleSource);
 
             // Create sample entries for all sample zones of all groups, adds workaround for silence
             // outside of range

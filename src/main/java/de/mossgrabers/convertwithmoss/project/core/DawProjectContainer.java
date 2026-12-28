@@ -7,25 +7,31 @@ package de.mossgrabers.convertwithmoss.project.core;
 import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
+import java.util.IdentityHashMap;
+import java.util.Map;
+import java.util.Optional;
 
 import com.bitwig.dawproject.DawProject;
 import com.bitwig.dawproject.MetaData;
 import com.bitwig.dawproject.Project;
+import com.bitwig.dawproject.Track;
 
 import de.mossgrabers.tools.FileUtils;
 
 
 /**
- * A container for all DAWproject components: metadata, project and embedded files.
+ * A container for all DAWproject components: metadata, project and embedded files. Additionally, it
+ * contains the multi-samples and drum kits of the tracks, which cannot be stored in a DAWproject.
  *
  * @author Jürgen Moßgraber
  */
 public class DawProjectContainer implements Closeable
 {
-    private String            name;
-    private final MetaData    metadata;
-    private final Project     project;
-    private final IMediaFiles mediaFiles;
+    private String                              name;
+    private final MetaData                      metadata;
+    private final Project                       project;
+    private final IMediaFiles                   mediaFiles;
+    private final Map<Track, ProjectInstrument> instruments = new IdentityHashMap<> ();
 
 
     /**
@@ -112,6 +118,30 @@ public class DawProjectContainer implements Closeable
     public IMediaFiles getMediaFiles ()
     {
         return this.mediaFiles;
+    }
+
+
+    /**
+     * Set the multi-sample or drum kit of a track.
+     *
+     * @param track The track
+     * @param instrument The instrument
+     */
+    public void setInstrument (final Track track, final ProjectInstrument instrument)
+    {
+        this.instruments.put (track, instrument);
+    }
+
+
+    /**
+     * Get the multi-sample or drum kit of a track.
+     *
+     * @param track The track
+     * @return The instrument, empty if the track has none
+     */
+    public Optional<ProjectInstrument> getInstrument (final Track track)
+    {
+        return Optional.ofNullable (this.instruments.get (track));
     }
 
 
