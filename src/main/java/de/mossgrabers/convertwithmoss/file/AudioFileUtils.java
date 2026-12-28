@@ -12,6 +12,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
@@ -49,6 +50,9 @@ import de.mossgrabers.tools.ui.Functions;
 public final class AudioFileUtils
 {
     private static final String                 BROKEN_WAV             = "IDS_NOTIFY_ERR_BROKEN_WAV";
+
+    /** The number of bytes of a WAV header without the audio data. */
+    private static final int                    WAV_HEADER_SIZE        = 44;
 
     /** FLAC supports at maximum a resolution of 24 bit. */
     private static final DestinationAudioFormat FLAC_COMPATIBLE_FORMAT = new DestinationAudioFormat (new int []
@@ -418,19 +422,16 @@ public final class AudioFileUtils
 
     private static byte [] doConvertToWav (final AudioInputStream audioInputStream, final AudioFormat newAudioFormat) throws IOException
     {
-        File tempFile = null;
         try (final AudioInputStream convertedAudioInputStream = AudioSystem.getAudioInputStream (newAudioFormat, audioInputStream))
         {
-            // Cannot write to a stream since the length is not known and therefore the WAV
-            // header cannot be written and write method crashes
-            tempFile = File.createTempFile ("wav", "tmp");
-            AudioSystem.write (convertedAudioInputStream, AudioFileFormat.Type.WAVE, tempFile);
-            return Files.readAllBytes (tempFile.toPath ());
-        }
-        finally
-        {
-            if (tempFile != null)
-                Files.delete (tempFile.toPath ());
+            // The length of the converted stream might not be known but it is required for the WAV
+            // header, otherwise the write method crashes. Therefore, get all of the data first
+            final AudioFormat audioFormat = convertedAudioInputStream.getFormat ();
+            final byte [] data = convertedAudioInputStream.readAllBytes ();
+            final int numberOfFrames = data.length / audioFormat.getFrameSize ();
+            final ByteArrayOutputStream out = new ByteArrayOutputStream (data.length + WAV_HEADER_SIZE);
+            AudioSystem.write (new AudioInputStream (new ByteArrayInputStream (data), audioFormat, numberOfFrames), AudioFileFormat.Type.WAVE, out);
+            return out.toByteArray ();
         }
     }
 
@@ -466,37 +467,48 @@ public final class AudioFileUtils
      */
     private static Optional<byte []> extractOggStream (final File wavFile) throws IOException
     {
-        final byte [] content = Files.readAllBytes (wavFile.toPath ());
-        if (content.length < 12 || !"RIFF".equals (new String (content, 0, 4, StandardCharsets.US_ASCII)) || !"WAVE".equals (new String (content, 8, 4, StandardCharsets.US_ASCII)))
-            return Optional.empty ();
-
-        boolean isOggFormat = false;
-        int position = 12;
-        while (position + 8 <= content.length)
+        // Only read the headers of the chunks since nearly all WAV files do not contain an Ogg
+        // stream
+        try (final RandomAccessFile file = new RandomAccessFile (wavFile, "r"))
         {
-            final String chunkID = new String (content, position, 4, StandardCharsets.US_ASCII);
-            final long chunkSize = Integer.toUnsignedLong (readIntLE (content, position + 4));
-            final int dataStart = position + 8;
+            final long fileLength = file.length ();
+            final byte [] header = new byte [12];
+            if (fileLength < header.length)
+                return Optional.empty ();
+            file.readFully (header);
+            if (!"RIFF".equals (new String (header, 0, 4, StandardCharsets.US_ASCII)) || !"WAVE".equals (new String (header, 8, 4, StandardCharsets.US_ASCII)))
+                return Optional.empty ();
 
-            if ("fmt ".equals (chunkID) && dataStart + 2 <= content.length)
+            boolean isOggFormat = false;
+            long position = header.length;
+            while (position + 8 <= fileLength)
             {
-                final int formatTag = (content[dataStart] & 0xFF) | (content[dataStart + 1] & 0xFF) << 8;
-                isOggFormat = formatTag >= FormatChunk.WAVE_FORMAT_OGG_VORBIS_1 && formatTag <= FormatChunk.WAVE_FORMAT_OGG_VORBIS_3 || formatTag >= FormatChunk.WAVE_FORMAT_OGG_VORBIS_1P && formatTag <= FormatChunk.WAVE_FORMAT_OGG_VORBIS_3P;
-            }
-            else if ("data".equals (chunkID))
-            {
-                if (!isOggFormat)
-                    return Optional.empty ();
-                final int length = (int) Math.min (chunkSize, content.length - (long) dataStart);
-                // Only a complete Ogg stream can be decoded, other modes store raw Vorbis packets
-                if (length < 4 || !"OggS".equals (new String (content, dataStart, 4, StandardCharsets.US_ASCII)))
-                    return Optional.empty ();
-                final byte [] oggData = new byte [length];
-                System.arraycopy (content, dataStart, oggData, 0, length);
-                return Optional.of (oggData);
-            }
+                file.seek (position);
+                file.readFully (header, 0, 8);
+                final String chunkID = new String (header, 0, 4, StandardCharsets.US_ASCII);
+                final long chunkSize = Integer.toUnsignedLong (readIntLE (header, 4));
+                final long dataStart = position + 8;
 
-            position = dataStart + (int) chunkSize + ((chunkSize & 1) == 0 ? 0 : 1);
+                if ("fmt ".equals (chunkID) && dataStart + 2 <= fileLength)
+                {
+                    file.readFully (header, 0, 2);
+                    final int formatTag = header[0] & 0xFF | (header[1] & 0xFF) << 8;
+                    isOggFormat = formatTag >= FormatChunk.WAVE_FORMAT_OGG_VORBIS_1 && formatTag <= FormatChunk.WAVE_FORMAT_OGG_VORBIS_3 || formatTag >= FormatChunk.WAVE_FORMAT_OGG_VORBIS_1P && formatTag <= FormatChunk.WAVE_FORMAT_OGG_VORBIS_3P;
+                }
+                else if ("data".equals (chunkID))
+                {
+                    if (!isOggFormat)
+                        return Optional.empty ();
+                    final byte [] oggData = new byte [(int) Math.min (chunkSize, fileLength - dataStart)];
+                    file.readFully (oggData);
+                    // Only a complete Ogg stream can be decoded, other modes store raw Vorbis packets
+                    if (oggData.length < 4 || !"OggS".equals (new String (oggData, 0, 4, StandardCharsets.US_ASCII)))
+                        return Optional.empty ();
+                    return Optional.of (oggData);
+                }
+
+                position = dataStart + chunkSize + (chunkSize & 1);
+            }
         }
         return Optional.empty ();
     }

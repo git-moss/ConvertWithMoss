@@ -12,6 +12,7 @@
   * Fixed: Reaper to DAWproject: The length and sample rate of WAV files which contain another chunk before the format (e.g. written by Cubase) were wrong, since they were detected as MP3.
   * New: The automation of the enabled state (mute) of sends is converted between DAWproject and Reaper.
 * Improved: The command line returns an exit code: 0 if there was no error, 1 if at least one file could not be converted and 2 if the arguments are wrong. Before, it was 0 in nearly all cases. Please check scripts which rely on it.
+* Improved: Conversions are faster. The processing options (e.g. re-sampling, normalizing and trimming) use all cores of the processor and converting the sample frequency needs less time, e.g. for the Yamaha YSFC format. Formats which need to convert the samples (e.g. Kontakt, SoundFont 2 and the 1010music formats) do not create temporary files anymore.
 * Sample files
   * New: MP3 samples are supported as a source, also if they are stored inside of a WAV file. The option is off by default.
 

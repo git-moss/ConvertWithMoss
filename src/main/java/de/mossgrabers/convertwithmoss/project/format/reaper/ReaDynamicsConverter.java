@@ -147,8 +147,7 @@ public class ReaDynamicsConverter
         values[GATE_RELEASE] = getTime (this.getValue (gate.release, SETTING_RELEASE, Unit.SECONDS, 0.1), MAXIMUM_RELEASE);
         values[GATE_LOWPASS] = 1;
         // The dry signal is always audible, together with the wet signal of the open gate it must
-        // be
-        // 0dB
+        // be 0dB
         values[GATE_DRY] = dry;
         values[GATE_WET] = 1.0 - dry;
         values[GATE_NOISE] = SILENCE;

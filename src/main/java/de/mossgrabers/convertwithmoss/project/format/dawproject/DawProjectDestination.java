@@ -263,7 +263,7 @@ public class DawProjectDestination extends AbstractProjectTask<DawProjectDestina
             final Marshaller marshaller = context.createMarshaller ();
             marshaller.setProperty (Marshaller.JAXB_FORMATTED_OUTPUT, Boolean.TRUE);
 
-            final var sw = new StringWriter ();
+            final StringWriter sw = new StringWriter ();
             marshaller.marshal (object, sw);
 
             return sw.toString ();

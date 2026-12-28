@@ -80,23 +80,29 @@ public class AudioSampleReducer
         final int [] sourceSampleRates = new int [size];
         final ISampleLoop [] resampledLoops = new ISampleLoop [size];
 
-        final List<byte []> newSampleCache = new ArrayList<> ();
+        // Do this first since zones can share their sample data, which might only be loaded now
+        final boolean [] isMono = new boolean [size];
         for (int i = 0; i < size; i++)
         {
-            byte [] data = sampleCache.get (i);
             final ISampleZone sampleZone = sampleZones.get (i);
             final Optional<ISampleData> sampleData = sampleZone.getSampleData ();
             if (sampleData.isEmpty ())
                 throw new IOException ("Empty sample data in zone: " + sampleZone.getName ());
             final IAudioMetadata audioMetadata = sampleData.get ().getAudioMetadata ();
             sourceSampleRates[i] = audioMetadata.getSampleRate ();
+            isMono[i] = audioMetadata.isMono ();
+        }
+
+        ParallelTasks.execute (size, getLargestSize (sampleCache), i -> {
+            byte [] data = sampleCache.get (i);
+            final ISampleZone sampleZone = sampleZones.get (i);
 
             // Trim start/end
             if (enableTrimSample)
                 data = trimSample (data, sampleZone);
 
             // Make mono if it is not already mono
-            if (enableMakeMono && !audioMetadata.isMono ())
+            if (enableMakeMono && !isMono[i])
                 data = convertToMono (data);
 
             // Reduce bit depth & sample rate if needed
@@ -111,13 +117,13 @@ public class AudioSampleReducer
                     sampleZone.setGain (sampleZone.getGain () + converted.attenuation ());
             }
 
-            newSampleCache.add (data);
-        }
+            sampleCache.set (i, data);
+        });
 
         if (enableNormalize)
-            normalizeSample (newSampleCache);
+            normalizeSample (sampleCache);
 
-        adjustPositions (sampleZones, sourceSampleRates, resampledLoops, newSampleCache, sharedSampleData);
+        adjustPositions (sampleZones, sourceSampleRates, resampledLoops, sampleCache, sharedSampleData);
     }
 
 
@@ -232,13 +238,23 @@ public class AudioSampleReducer
     {
         // Find the loudest peak across all samples. The peaks are normalized to the range of 0..1,
         // otherwise samples with different bit depths could not be compared with each other.
-        double maximumPeak = 0;
-        for (final byte [] data: newSampleCache)
-            maximumPeak = Math.max (maximumPeak, findMaxAmplitude (data));
+        final int size = newSampleCache.size ();
+        final int largestSize = getLargestSize (newSampleCache);
+        final double [] peaks = new double [size];
+        ParallelTasks.execute (size, largestSize, i -> peaks[i] = findMaxAmplitude (newSampleCache.get (i)));
+        final double maximumPeak = Arrays.stream (peaks).max ().orElse (0);
         // Normalize if needed
         if (maximumPeak > 0)
-            for (int i = 0; i < newSampleCache.size (); i++)
-                newSampleCache.set (i, normalize (newSampleCache.get (i), maximumPeak));
+            ParallelTasks.execute (size, largestSize, i -> newSampleCache.set (i, normalize (newSampleCache.get (i), maximumPeak)));
+    }
+
+
+    private static int getLargestSize (final List<byte []> sampleCache)
+    {
+        int largestSize = 0;
+        for (final byte [] data: sampleCache)
+            largestSize = Math.max (largestSize, data.length);
+        return largestSize;
     }
 
 
@@ -529,13 +545,12 @@ public class AudioSampleReducer
 
             // De-interleave, convert each channel on its own and interleave again
             final double [] [] converted = new double [channels] [];
-            for (int channel = 0; channel < channels; channel++)
-            {
+            ParallelTasks.execute (channels, sourceData.length, channel -> {
                 final double [] channelData = new double [sourceFrames];
                 for (int frame = 0; frame < sourceFrames; frame++)
                     channelData[frame] = readSample (sourceData, frame * frameSize + channel * bytesPerSample, sampleSizeInBits, bigEndian, encoding);
                 converted[channel] = loop == null ? SincResampler.resample (channelData, (int) sourceRate, targetRate) : SincResampler.resampleLoop (channelData, (int) sourceRate, targetRate, loop.getStart (), loop.getEnd ());
-            }
+            });
 
             final int convertedFrames = converted[0].length;
             final byte [] targetData = new byte [convertedFrames * frameSize];
