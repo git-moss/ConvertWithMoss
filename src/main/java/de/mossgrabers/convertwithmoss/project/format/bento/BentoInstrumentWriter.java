@@ -8,11 +8,8 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 import java.util.function.BooleanSupplier;
 
 import org.w3c.dom.Document;
@@ -21,10 +18,8 @@ import org.w3c.dom.Element;
 import de.mossgrabers.convertwithmoss.core.IInstrumentSource;
 import de.mossgrabers.convertwithmoss.core.IMultisampleSource;
 import de.mossgrabers.convertwithmoss.core.INotifier;
-import de.mossgrabers.convertwithmoss.core.detector.DefaultMultisampleSource;
 import de.mossgrabers.convertwithmoss.core.model.IGroup;
 import de.mossgrabers.convertwithmoss.core.model.ISampleZone;
-import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultGroup;
 import de.mossgrabers.convertwithmoss.format.music1010.Music1010Tag;
 import de.mossgrabers.convertwithmoss.format.music1010.bento.BentoCreator;
 import de.mossgrabers.convertwithmoss.project.core.ZoneTools;
@@ -130,15 +125,7 @@ class BentoInstrumentWriter extends BentoCreator
      */
     void writeDrumKit (final Document document, final Element trackElement, final String trackName, final IInstrumentSource instrument, final Map<Integer, Integer> pads) throws IOException
     {
-        final Map<Integer, List<ISampleZone>> padZones = new TreeMap<> ();
-        for (final IGroup group: this.cleanGroups (instrument.getMultisampleSource ()))
-            for (final ISampleZone zone: group.getSampleZones ())
-                for (int note = Math.max (0, zone.getKeyLow ()); note <= Math.min (127, zone.getKeyHigh ()); note++)
-                {
-                    final Integer pad = pads.get (Integer.valueOf (note));
-                    if (pad != null)
-                        padZones.computeIfAbsent (pad, _ -> new ArrayList<> ()).add (zone);
-                }
+        final Map<Integer, List<ISampleZone>> padZones = ZoneTools.getPadZones (this.cleanGroups (instrument.getMultisampleSource ()), pads);
 
         final int numberOfLostLayers = padZones.values ().stream ().mapToInt (zones -> zones.size () - 1).sum ();
         if (numberOfLostLayers > 0)
@@ -146,18 +133,10 @@ class BentoInstrumentWriter extends BentoCreator
 
         for (final Map.Entry<Integer, List<ISampleZone>> entry: padZones.entrySet ())
         {
-            // A pad can only play 1 sample, use the one of the highest velocity
-            final ISampleZone zone = Collections.max (entry.getValue (), Comparator.comparingInt (ISampleZone::getVelocityHigh));
-
-            final IGroup group = new DefaultGroup ();
-            group.addSampleZone (zone);
-            final List<IGroup> groups = Collections.singletonList (group);
-            final IMultisampleSource padSource = new DefaultMultisampleSource (null, new String []
-            {
-                zone.getName ()
-            }, zone.getName ());
-            padSource.setGroups (groups);
-            final Element paramsElement = this.writeInstrument (document, trackElement, padSource, groups, group.getSampleZones (), zone.getGain () + instrument.getGain (), zone.getPanning () + instrument.getPanning (), zone.getTuning (), false);
+            final IMultisampleSource padSource = ZoneTools.createPadSource (entry.getValue ());
+            final IGroup group = padSource.getGroups ().getFirst ();
+            final ISampleZone zone = group.getSampleZones ().getFirst ();
+            final Element paramsElement = this.writeInstrument (document, trackElement, padSource, padSource.getGroups (), group.getSampleZones (), zone.getGain () + instrument.getGain (), zone.getPanning () + instrument.getPanning (), zone.getTuning (), false);
             XMLUtils.setIntegerAttribute (paramsElement, Music1010Tag.ATTR_POSITION, entry.getKey ().intValue ());
             paramsElement.setAttribute (Music1010Tag.ATTR_MULTISAMPLE_MODE, "0");
             // Same as in the kits of the Bento: a pad does not overlap with itself

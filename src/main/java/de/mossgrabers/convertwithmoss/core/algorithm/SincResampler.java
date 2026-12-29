@@ -223,15 +223,24 @@ public final class SincResampler
     }
 
 
-    /**
-     * The kernel weights for several fractional positions.
-     *
-     * @param weights The weights for each fractional position
-     * @param sums The sums of the weights for each fractional position
-     */
-    private record LoopWeights (double [] [] weights, double [] sums)
+    /** The kernel weights for several fractional positions. */
+    private static final class LoopWeights
     {
-        // Intentionally empty
+        private final double [] [] weights;
+        private final double []    sums;
+
+
+        /**
+         * Constructor.
+         *
+         * @param weights The weights for each fractional position
+         * @param sums The sums of the weights for each fractional position
+         */
+        private LoopWeights (final double [] [] weights, final double [] sums)
+        {
+            this.weights = weights;
+            this.sums = sums;
+        }
     }
 
 
@@ -345,8 +354,8 @@ public final class SincResampler
             final double scaled = fraction * LOOP_PHASES;
             final int phase = Math.min ((int) scaled, LOOP_PHASES - 1);
             final double mix = scaled - phase;
-            final double [] lowerWeights = phases.weights ()[phase];
-            final double [] upperWeights = phases.weights ()[phase + 1];
+            final double [] lowerWeights = phases.weights[phase];
+            final double [] upperWeights = phases.weights[phase + 1];
 
             final int loopEnd = loopStart + loopLength;
             int index = loopStart + Math.floorMod (base + this.first - loopStart, loopLength);
@@ -361,7 +370,7 @@ public final class SincResampler
                     sum += input[offset + tap] * (lowerWeights[tap] + (upperWeights[tap] - lowerWeights[tap]) * mix);
                 index = loopStart;
             }
-            final double weightSum = phases.sums ()[phase] + (phases.sums ()[phase + 1] - phases.sums ()[phase]) * mix;
+            final double weightSum = phases.sums[phase] + (phases.sums[phase + 1] - phases.sums[phase]) * mix;
             return weightSum == 0 ? 0 : sum / weightSum;
         }
 

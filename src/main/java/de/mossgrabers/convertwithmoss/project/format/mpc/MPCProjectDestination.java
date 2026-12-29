@@ -225,7 +225,7 @@ public class MPCProjectDestination extends AbstractProjectTask<InfoSettingsUI> i
             final Channel channel = mixerTrack.channel ();
             if (channel == null)
                 continue;
-            if (channel.devices != null && !channel.devices.isEmpty ())
+            if (channel.devices != null && !channel.devices.stream ().allMatch (ProjectInstrument::isReaperSampler))
                 messages.computeIfAbsent ("IDS_BENTO_DEVICES_NOT_CONVERTED", _ -> new LinkedHashSet<> ()).add (mixerTrack.name ());
             // Bitwig creates a send to each effect track, which is turned down if not used
             if (channel.sends != null && channel.sends.stream ().anyMatch (send -> send.volume == null || send.volume.value == null || send.volume.value.doubleValue () > 0))
@@ -776,7 +776,8 @@ public class MPCProjectDestination extends AbstractProjectTask<InfoSettingsUI> i
     {
         final List<AudioPart> parts = new ArrayList<> (content.audioParts);
         parts.sort (Comparator.comparingDouble (AudioPart::start));
-        for (int i = 0; i < parts.size ();)
+        int i = 0;
+        while (i < parts.size ())
         {
             if (this.isCancelled ())
                 return;

@@ -3,6 +3,7 @@
 The following DAW project formats are supported, all of them can be read and written:
 
 * [1010music bento project](#1010music-bento-project)
+* [1010music blackbox preset](#1010music-blackbox-preset)
 * [Akai MPC 3 project](#akai-mpc-3-project)
 * [Cockos Reaper](#cockos-reaper)
 * [DAWproject](#dawproject)
@@ -20,7 +21,8 @@ The features which are converted for each project format are listed on the page 
 Select the file *project.xml* in the folder of the project, which is located in the folder *Projects* on the memory card of the Bento. The converted project gets the name of this folder. To convert all projects, select the folder *Projects*. The samples are searched relative to the root of the memory card. Therefore, select the project directly on the memory card or in a full copy of it.
 
 * The tempo and the name, volume, panorama, mute and solo state of all tracks are converted.
-* The multi-samples of multi-sample tracks and the kits of one-shot tracks are converted if the destination format supports them (Akai MPC 3 and Bento). Reaper and DAWproject only get their notes.
+* The multi-samples of multi-sample tracks and the kits of one-shot tracks are converted if the destination format supports them (Akai MPC 3, Bento, blackbox and Reaper). DAWproject only gets their notes.
+* If a multi-sample track is set to *Mono*, only one of the notes which start at the same time can be heard: the one which was added last. The others are removed and each note is shortened to the start of the next one.
 * The notes of all sequences are converted. The pads of one-shot tracks use MIDI channel 10 and start with note 36 (C1) at the lower left pad.
 * The loops of loop tracks are converted to audio clips, including volume, panorama and pitch. All loops of a loop group are played at the same time, additional tracks are created for them. If the beat count of a loop is set to *Auto* and the project was saved with an old firmware version, the number of beats is estimated from its length and the tempo of the project.
 * Each scene becomes a scene of the Clip Launcher. Additionally, an arrangement is created in which the scenes are played one after the other with their play count and a marker for each scene. Sequences and loops which are not used in a scene are added as additional scenes.
@@ -36,12 +38,46 @@ The option *Create Bento Scenes from* selects if the scenes are created from the
 
 * The arrangement is split into up to 16 scenes at the markers and additionally after 16 bars. Repetitions are recognized and converted to the play count of the scene. Since each track can only have 8 sequences or loops, parts which return later use the same ones again. The markers are ignored if this allows to convert more of the arrangement.
 * Notes are converted to sequences on multi-sample tracks. If a track only contains notes from 36 to 51 on MIDI channel 10 a one-shot track is created. Tracks which do not have a multi-sample or drum kit in the source project have no sound: load a patch for each of them on the Bento.
-* Multi-samples and drum kits (from Akai MPC 3 and Bento projects) are written including their samples, which are stored in the folder of the project. The Bento only has one setting for the level, panorama, tuning, filter and envelope of a multi-sample. If they are different for the samples, the most common level, panorama and tuning and the filter and envelope of the first sample are used.
+* Multi-samples and drum kits (from Akai MPC 3, Bento, blackbox and Reaper projects) are written including their samples, which are stored in the folder of the project. The Bento only has one setting for the level, panorama, tuning, filter and envelope of a multi-sample. If they are different for the samples, the most common level, panorama and tuning and the filter and envelope of the first sample are used.
 * Drum kits are written to the 16 pads of a one-shot track. The notes from 36 to 51 use their normal pad. All others are moved to free pads, first the ones which are played. The log lists the moved notes and the ones for which no pad is left. Only the sample with the highest velocity is used for a pad.
 * Tracks which only contain a multi-sample or drum kit but no notes are added if less than 8 tracks are used.
 * The audio of a track is combined into 1 loop (WAV, 24 bit) for each scene. This includes the volume and fades of the clips. The loops have a fixed beat count, which means that they follow the tempo of the Bento.
 * The volume and mute state of groups is applied to their tracks.
 * The Bento supports 8 tracks. A track with notes and audio needs 2 of them.
+* Tempo and time signature changes, automation, devices and sends are not converted. The tempo is rounded to full BPM.
+
+## 1010music blackbox preset
+
+The blackbox has no projects, its presets contain the sounds, sequences and song scenes.
+
+### Blackbox preset as the source
+
+Select the file *preset.xml* in the folder of the preset, which is located in the folder *Presets* on the memory card. The converted project gets the name of this folder. To convert all presets, select the folder *Presets*. The samples are searched relative to the root of the memory card. Therefore, select the preset directly on the memory card or in a full copy of it.
+
+* All pads with a single sample are combined to one drum kit (track *Kit*), which uses MIDI channel 10 and the notes from 36 on. Each multi-sample and each loop (clip) gets its own track. The sounds are converted if the destination format supports them (Akai MPC 3, Bento, blackbox and Reaper). DAWproject only gets their notes.
+* If a multi-sample is set to *Mono*, only one of the notes which start at the same time can be heard: the one which was added last. If they are in different sequences, it is the one of the last sequence. The others are removed and each note is shortened to the start of the next one.
+* The notes of all sequences are converted, incl. their layers A to D. If a scene plays several sequences for the same track, they are combined.
+* Clips which are started by a scene or by the notes of a sequence are converted to audio clips. If the beat count is set to *Auto*, the number of beats is estimated from the length of the sample and the tempo of the preset.
+* Each scene of the song becomes a scene of the Clip Launcher. Additionally, an arrangement is created in which the scenes are played one after the other with a marker for each scene. The length of a scene is the one of its longest sequence or clip multiplied with the play count. Presets which were saved before firmware 3 store the length of a section in bars, which is kept. The blackbox itself shortens some of these sections when it loads such a preset.
+* Sequences and loops which are not used in a scene are added as additional scenes.
+* The sound of slicer and granular pads, the sends, effects and the swing setting are not converted.
+
+### Blackbox preset as the destination
+
+The created presets require firmware 3.0 or newer.
+
+The preset is written to the sub-folder *Presets* of the selected folder. Select the root of the memory card or copy the created folder into the folder *Presets* of the memory card. Do not rename the folder since the preset contains its name.
+
+The option *Create blackbox Scenes from* selects if the scenes are created from the arrangement or from the scenes of the project.
+
+* The blackbox has no tracks but 16 pads: each multi-sample, each sound of a drum kit and each different loop needs one of them. If there are not enough pads, sounds which are not played or are on muted tracks are dropped first. The others are distributed evenly: each track gets a pad for its most important sound, then for the second one and so on. The log lists all sounds for which no pad is left.
+* The arrangement is split into up to 32 scenes at the markers and additionally after 16 bars. Repetitions are recognized and converted to the play count of the scene. If there are not enough pads or scenes, the scenes can be up to 128 bars long since longer loops need less pads. Sequences with more than 16 bars use longer steps.
+* The blackbox moves notes to the steps of the sequence if its *Step Mode* is on. Therefore, it is switched off for all sequences which contain notes that do not start and end on a step, e.g. triplets.
+* Each track gets its own sequences. If more than 16 of them are necessary, all notes of a scene are combined to one sequence.
+* The sounds of a drum kit use the pad which matches their note (36 to 51) if it is free, all others are moved to free pads. Only the sample with the highest velocity is used for a pad.
+* Multi-samples and drum kits (from Akai MPC 3, Bento, blackbox and Reaper projects) are written including their samples, which are stored in the folder of the preset. There is only one setting for the level, panorama, tuning, filter and envelope of a multi-sample. The blackbox supports up to 64 samples for each multi-sample and 80 for all of them, the log contains a message if there are more. Tracks without a sound in the source project use an empty pad: load a sample or multi-sample to the pads which are listed in the log.
+* The audio of a track is combined into 1 loop (WAV, 24 bit) for each scene. This includes the fades of the clips. The loops have a fixed beat count, which means that they follow the tempo of the blackbox.
+* The volume and panorama of the tracks and the volume of the master are applied to the pads. A preset does not store the mute state: the level of muted tracks is set to the minimum. The solo state is not converted.
 * Tempo and time signature changes, automation, devices and sends are not converted. The tempo is rounded to full BPM.
 
 ## Akai MPC 3 project
@@ -53,7 +89,7 @@ Reads and writes the projects (*.xpj) of the MPC 3 standalone devices and the de
 * The tempo, time signatures, metadata and the name, color, volume, panorama, mute and solo state of all tracks are converted. If a track is routed to a submix, the level of the submix is added to the track.
 * The arrangement of the sequences is converted to the arrangement. If there are several sequences, they are placed one after the other with a marker for each of them. If the project contains a song, the first one defines the order and repetitions of the sequences. The locators are converted to markers.
 * The rows of the clip matrix are converted to scenes of the Clip Launcher.
-* Keygroup and drum programs are converted if the destination format supports them (Bento and Akai MPC 3), otherwise only their notes. The notes of drum tracks use MIDI channel 10. The transposition of the tracks and sequences and the velocity scale are applied to the notes.
+* Keygroup and drum programs are converted if the destination format supports them (Bento, blackbox, Akai MPC 3 and Reaper), otherwise only their notes. The notes of drum tracks use MIDI channel 10. The transposition of the tracks and sequences and the velocity scale are applied to the notes.
 * The events of audio tracks are converted to audio clips.
 * The MIDI automation of clips (controllers, pitch bend and channel pressure) is converted. The automation of MPC parameters is not.
 * The sound of plug-in tracks, effects, sends, the probability, ratchet and modifiers of notes as well as fades, warp markers and reverse playback of audio events are not converted.
@@ -65,7 +101,7 @@ The created projects require MPC 3.10 or newer.
 * The arrangement is written as one sequence with up to 999 bars. The first 6 markers are converted to its locators.
 * Each scene is written as a row of the clip matrix. The start and the loop of the clips are kept.
 * The clip matrix requires the MPC Pro Pack. If it is not activated (or the MPC was not restarted after the activation), the message 'The project contains an unsupported number of clip rows' is shown and the rows are removed. The arrangement is not affected. Do not save the project in this state, otherwise the clip matrix is lost.
-* Multi-samples (from Bento and Akai MPC 3 projects) are written as keygroup tracks and drum kits as drum tracks including their samples. If a track has no sound, a drum track is created if all of its notes are on MIDI channel 10, otherwise a keygroup track. Load a program for each of them on the MPC.
+* Multi-samples (from Bento, blackbox, Akai MPC 3 and Reaper projects) are written as keygroup tracks and drum kits as drum tracks including their samples. If a track has no sound, a drum track is created if all of its notes are on MIDI channel 10, otherwise a keygroup track. Load a program for each of them on the MPC.
 * The audio of a track is written to WAV files (24 bit), which include the volume and fades of the clips. Repeated parts share one file. If the audio needs to be stretched to the tempo of the project, *Warp* is enabled for it. A track with notes and audio needs 2 tracks.
 * The volume and mute state of groups is applied to their tracks. The maximum volume of a track is +6dB.
 * Tempo changes, automation, devices and sends are not converted.
@@ -79,6 +115,16 @@ The created projects require MPC 3.10 or newer.
 ### Destination Options
 
 * Create Reaper Arrangement from: Select *DAWproject Scenes* to create the arrangement from the clips of the Clip Launcher. This puts all clips from the scenes in the arranger. Each scene section has the length of the longest clip in the scene. Additionally, range markers are created for each scene using the name of the scene.
+
+### Multi-samples and drum kits
+
+The sounds of the tracks are converted from and to the plug-in *ReaSamplOmatic5000*, which is part of Reaper.
+
+* Reaper as the destination: A ReaSamplOmatic5000 is added to the track for each sample, since it can only play one. A track with a large multi-sample can therefore contain 100 and more of them. The samples are stored in the folder of the project.
+* The key and velocity ranges, level, panorama, tuning, influence of the velocity, envelope and loop of each sample are converted. ReaSamplOmatic5000 has no filter, LFO, pitch envelope, choke groups and reversed playback. The log contains a message if one of these settings is used.
+* The maximum level of ReaSamplOmatic5000 is +6dB. If a sound is louder, the volume of the track is increased instead, which has no effect on pre-fader sends.
+* Reaper as the source: All active ReaSamplOmatic5000 plug-ins of a track are combined to one multi-sample if the destination format supports it. If each of them plays only one note, which either ignores the note-off or the pitch, they are converted to a drum kit. Plug-ins in FX containers, instances with several samples and the automation of their parameters are not converted.
+* In a DAWproject file they are stored as plug-ins like all others. It contains the path of the samples but not the samples.
 
 ### Limitations
 

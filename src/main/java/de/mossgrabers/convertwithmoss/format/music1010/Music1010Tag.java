@@ -186,6 +186,8 @@ public class Music1010Tag
 
     /** The index of the length of a step. */
     public static final String ATTR_STEP_LENGTH           = "notesteplen";
+    /** 1 if the notes of a sequence are aligned to the steps. */
+    public static final String ATTR_STEP_MODE             = "seqstepmode";
     /** The number of steps of a sequence. */
     public static final String ATTR_STEP_COUNT            = "notestepcount";
     /** The step of an event. */

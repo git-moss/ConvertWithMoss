@@ -123,6 +123,8 @@ import de.mossgrabers.convertwithmoss.format.omnisphere.OmnisphereCreator;
 import de.mossgrabers.convertwithmoss.format.omnisphere.OmnisphereDetector;
 import de.mossgrabers.convertwithmoss.format.polyend.PolyendTrackerCreator;
 import de.mossgrabers.convertwithmoss.format.polyend.PolyendTrackerDetector;
+import de.mossgrabers.convertwithmoss.format.reaper.ReaperCreator;
+import de.mossgrabers.convertwithmoss.format.reaper.ReaperDetector;
 import de.mossgrabers.convertwithmoss.format.renoise.RenoiseCreator;
 import de.mossgrabers.convertwithmoss.format.renoise.RenoiseDetector;
 import de.mossgrabers.convertwithmoss.format.roland.mc707.MC707Creator;
@@ -258,6 +260,7 @@ public class ConverterBackend
         this.detectors.add (new BitwigMultisampleDetector (notifier));
         this.detectors.add (new BlissDetector (notifier));
         this.detectors.add (new CasioFZDetector (notifier));
+        this.detectors.add (new ReaperDetector (notifier));
         this.detectors.add (new TX16WxDetector (notifier));
         this.detectors.add (new DecentSamplerDetector (notifier));
         this.detectors.add (new DlsDetector (notifier));
@@ -325,6 +328,7 @@ public class ConverterBackend
         this.creators.add (new BitwigMultisampleCreator (notifier));
         this.creators.add (new BlissCreator (notifier));
         this.creators.add (new CasioFZCreator (notifier));
+        this.creators.add (new ReaperCreator (notifier));
         this.creators.add (new TX16WxCreator (notifier));
         this.creators.add (new DecentSamplerCreator (notifier));
         this.creators.add (new Emulator1Creator (notifier));

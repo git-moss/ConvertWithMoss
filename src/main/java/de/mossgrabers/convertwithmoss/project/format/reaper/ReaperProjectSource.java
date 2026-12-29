@@ -79,19 +79,25 @@ import com.bitwig.dawproject.timeline.Timeline;
 import com.bitwig.dawproject.timeline.Warp;
 import com.bitwig.dawproject.timeline.Warps;
 
+import de.mossgrabers.convertwithmoss.core.IInstrumentSource;
+import de.mossgrabers.convertwithmoss.core.IMultisampleSource;
 import de.mossgrabers.convertwithmoss.core.INotifier;
+import de.mossgrabers.convertwithmoss.core.detector.DefaultInstrumentSource;
+import de.mossgrabers.convertwithmoss.core.detector.DefaultMultisampleSource;
 import de.mossgrabers.convertwithmoss.core.utils.UniqueName;
 import de.mossgrabers.convertwithmoss.file.AudioFileReaders;
+import de.mossgrabers.convertwithmoss.format.reaper.ReaperInstrumentReader;
+import de.mossgrabers.convertwithmoss.format.reaper.model.Chunk;
+import de.mossgrabers.convertwithmoss.format.reaper.model.Node;
+import de.mossgrabers.convertwithmoss.format.reaper.model.ReaperProject;
 import de.mossgrabers.convertwithmoss.project.core.AbstractProjectTask;
 import de.mossgrabers.convertwithmoss.project.core.DawProjectContainer;
 import de.mossgrabers.convertwithmoss.project.core.IMediaFiles;
 import de.mossgrabers.convertwithmoss.project.core.IProjectSource;
-import de.mossgrabers.convertwithmoss.project.format.reaper.model.Chunk;
+import de.mossgrabers.convertwithmoss.project.core.ProjectInstrument;
 import de.mossgrabers.convertwithmoss.project.format.reaper.model.ClapChunkHandler;
 import de.mossgrabers.convertwithmoss.project.format.reaper.model.DeviceChunkHandler;
-import de.mossgrabers.convertwithmoss.project.format.reaper.model.Node;
 import de.mossgrabers.convertwithmoss.project.format.reaper.model.ReaperMidiEvent;
-import de.mossgrabers.convertwithmoss.project.format.reaper.model.ReaperProject;
 import de.mossgrabers.convertwithmoss.project.format.reaper.model.VstChunkHandler;
 import de.mossgrabers.convertwithmoss.project.media.Mp4AudioInfo;
 import de.mossgrabers.convertwithmoss.project.media.OggAudioInfo;
@@ -697,6 +703,23 @@ public class ReaperProjectSource extends AbstractProjectTask<ReaperProjectSource
 
         // Convert all FX devices
         channel.devices = this.convertDevices (mediaFilesMap, track, trackChunk, ReaperTags.CHUNK_FXCHAIN, folderStructure, beatsAndTime.tempoEnvelope);
+
+        final ReaperInstrumentReader instrumentReader = new ReaperInstrumentReader (this.notifier, sourcePath, (name, groups) -> {
+            final IMultisampleSource multisampleSource = new DefaultMultisampleSource (null, new String []
+            {
+                name
+            }, name);
+            multisampleSource.setGroups (groups);
+            return multisampleSource;
+        });
+        final Optional<IInstrumentSource> multisample = instrumentReader.read (folderStructure.trackLabels.get (track), trackChunk);
+        if (multisample.isPresent ())
+        {
+            final IMultisampleSource multisampleSource = multisample.get ().getMultisampleSource ();
+            final IInstrumentSource instrument = new DefaultInstrumentSource (multisampleSource, 0);
+            instrument.setName (track.name);
+            dawProject.setInstrument (track, new ProjectInstrument (instrument, ReaperInstrumentReader.isDrumKit (multisampleSource)));
+        }
 
         final Set<ContentType> trackTypes = this.convertClips (mediaFilesMap, trackLanes, trackChunk, sourcePath, beatsAndTime);
 

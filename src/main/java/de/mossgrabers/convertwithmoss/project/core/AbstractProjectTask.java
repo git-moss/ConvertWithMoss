@@ -13,6 +13,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import com.bitwig.dawproject.Channel;
+
 import de.mossgrabers.convertwithmoss.core.AbstractCoreTask;
 import de.mossgrabers.convertwithmoss.core.INotifier;
 import de.mossgrabers.convertwithmoss.core.settings.ICoreTaskSettings;
@@ -72,7 +74,7 @@ public abstract class AbstractProjectTask<T extends ICoreTaskSettings> extends A
 
     /**
      * Log the tracks which have a multi-sample or drum kit. To be used by destinations which cannot
-     * store them.
+     * store them. The samplers of Reaper are ignored since they are stored as plug-ins.
      *
      * @param dawProject The project
      */
@@ -80,9 +82,16 @@ public abstract class AbstractProjectTask<T extends ICoreTaskSettings> extends A
     {
         final List<MixerTrack> tracks = new ArrayList<> ();
         MixerTrack.collect (dawProject.getProject ().structure, 1, false, tracks);
-        final List<String> names = tracks.stream ().filter (track -> dawProject.getInstrument (track.track ()).isPresent ()).map (MixerTrack::name).toList ();
+        final List<String> names = tracks.stream ().filter (track -> dawProject.getInstrument (track.track ()).isPresent () && !hasReaperSampler (track)).map (MixerTrack::name).toList ();
         if (!names.isEmpty ())
             this.notifier.logError ("IDS_NOTIFY_INSTRUMENTS_NOT_CONVERTED", String.join (", ", names));
+    }
+
+
+    private static boolean hasReaperSampler (final MixerTrack track)
+    {
+        final Channel channel = track.track ().channel;
+        return channel != null && channel.devices != null && channel.devices.stream ().anyMatch (ProjectInstrument::isReaperSampler);
     }
 
 

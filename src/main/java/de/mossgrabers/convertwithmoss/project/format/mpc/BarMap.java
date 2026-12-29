@@ -72,8 +72,10 @@ class BarMap
     BarMap (final Project project, final TempoMap tempoMap)
     {
         final TimeSignatureParameter signature = project.transport == null ? null : project.transport.timeSignature;
-        final boolean hasSignature = signature != null && signature.numerator != null && signature.denominator != null && signature.numerator.intValue () > 0 && signature.denominator.intValue () > 0;
-        this.signatures.add (new Signature (0, 0, hasSignature ? signature.numerator.intValue () : 4, hasSignature ? signature.denominator.intValue () : 4));
+        if (signature != null && signature.numerator != null && signature.denominator != null && signature.numerator.intValue () > 0 && signature.denominator.intValue () > 0)
+            this.signatures.add (new Signature (0, 0, signature.numerator.intValue (), signature.denominator.intValue ()));
+        else
+            this.signatures.add (new Signature (0, 0, 4, 4));
 
         if (project.arrangement == null || project.arrangement.timeSignatureAutomation == null)
             return;

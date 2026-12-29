@@ -68,6 +68,7 @@ The following multi-sample formats are supported. See the chapter [Supported Pro
 * [Audiomodern Soundbox format](#audiomodern-soundbox)
 * [Bitwig Multisample](#bitwig-multisample)
 * [Casio FZ-1/FZ-10M/FZ-20M](#casio-fz-1fz-10mfz-20m)
+* [Cockos Reaper (ReaSamplOmatic5000)](#cockos-reaper-reasamplomatic5000)
 * [CWITEC TX16Wx](#cwitec-tx16wx)
 * [DecentSampler](#decentsampler)
 * [discoDSP Bliss](#discodsp-bliss)
@@ -354,6 +355,28 @@ The Casio FZ series are 16-bit samplers from 1987 with a built-in 3.5" floppy dr
 As a source, floppy disk images (*.img*, raw 1,310,720 bytes, or *.hfe* for HxC/Gotek floppy emulators) as well as bare dump files (*.fzf* full dump, *.fzv* voice, *.fzb* bank - both with a file head and in the head-less layout of the *fzdump* utility, in which the circulating libraries like the factory library come) are read. Files which span several disks are merged automatically if the disk images are in the same folder. Each bank of a dump becomes one multi-sample: its areas define the key splits, velocity splits, area volumes and the root keys; the voices provide the 16-bit samples (36, 18 or 9 kHz) with their sustain loop, loop cross-fade, pitch correction, play mode (normal or reversed), the velocity to amplitude depth, the amplitude and filter envelopes and the filter with its resonance. Dumps without a bank become one multi-sample from the key ranges of the voices. The pitch bend range is read from the effect parameters. The envelope rates and the filter cutoff of the FZ have no documented unit, they are converted with an approximated law.
 
 As the destination, a ready-to-use floppy disk image (*.img*) with one full dump file is written, which can be written to a disk or copied to a floppy emulator. The zones become the areas of a bank with one voice each (up to 64). Samples are converted to 16-bit mono; their sample rate is kept and the difference to the closest FZ hardware rate is compensated with the pitch parameter of the voice, so the samples are stored without any loss. If the samples do not fit onto the 1.25 MB of a floppy disk, zones are dropped from the end with an error message. Writing has not been verified on real hardware yet.
+
+## Cockos Reaper (ReaSamplOmatic5000)
+
+Reaper is a digital audio workstation which contains the simple sampler plug-in *ReaSamplOmatic5000*. It can only play one sample, therefore a multi-sample is a track with one plug-in for each sample. This format converts such tracks. To convert complete songs, see the chapter [Supported Project Formats](README-PROJECT-FORMATS.md).
+
+* Source: Reaper projects (*rpp*), track templates (*RTrackTemplate*) and FX chains (*RfxChain*). All active ReaSamplOmatic5000 plug-ins of a track are combined to one multi-sample with the name of the track. If a project is read as a performance, the volume, panorama, mute and solo settings of the tracks are used as well. Plug-ins in FX containers and instances with several samples are not supported.
+* Destination *Preset*: A track template with one track. The samples are stored in a folder next to it.
+* Destination *Preset Library* and *Performance*: A folder with a Reaper project, which contains one track for each multi-sample. The samples of each track are stored in a sub-folder. The folder can be moved to another location. For a performance, the plug-ins only play the notes on the MIDI channel of their instrument.
+
+The tracks are prepared to play all MIDI inputs, you only need to arm them for recording.
+
+The following limitations apply:
+
+* **A track template contains the full paths of its samples**, since Reaper does not search them relative to the template. Do not move the samples after the conversion. Directly convert to the final location, e.g. to the sub-folder *TrackTemplates* of the Reaper resource folder. To open this folder, select *Options - Show REAPER resource path in explorer/finder...* in Reaper.
+* A multi-sample with many samples creates the same number of plug-ins on the track, which can be 100 and more. Reduce the number of samples with the processing options if this is a problem.
+* ReaSamplOmatic5000 has no filter, LFO, pitch envelope, choke groups, cross-fades of keys and velocities, reversed playback, legato trigger and samples which are played at the end of a note. The maximum times of the envelope are 2 seconds for the attack and 4 seconds for the release. The log contains a message if one of these settings is used.
+* The maximum level is +6dB. If a sound is louder, the volume of the track is increased instead.
+* Loops always run to the end of the played part of the sample. The part behind the loop is not stored.
+
+### Destination Options
+
+* Options to write/update [WAV Chunk Information](#wav-chunk-information)
 
 ## CWITEC TX16Wx
 

@@ -8,8 +8,10 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -103,21 +105,30 @@ final class ParallelTasks
 
         final AtomicInteger nextIndex = new AtomicInteger (0);
         final AtomicBoolean hasError = new AtomicBoolean (false);
-        final Throwable [] errors = new Throwable [count];
+        final Exception [] errors = new Exception [count];
         final Callable<Void> worker = () -> {
             // The indices are assigned in ascending order, therefore all elements in front of one
             // with an error are always processed
             int index = 0;
             while (!hasError.get () && (index = nextIndex.getAndIncrement ()) < count)
+            {
+                boolean isFinished = false;
                 try
                 {
                     task.execute (index);
+                    isFinished = true;
                 }
-                catch (final IOException | UnsupportedAudioFileException | RuntimeException | Error ex)
+                catch (final IOException | UnsupportedAudioFileException | RuntimeException ex)
                 {
                     errors[index] = ex;
-                    hasError.set (true);
                 }
+                finally
+                {
+                    // Also stops the other threads if there is not enough memory
+                    if (!isFinished)
+                        hasError.set (true);
+                }
+            }
             return null;
         };
 
@@ -126,7 +137,15 @@ final class ParallelTasks
             workers.add (worker);
         try
         {
-            EXECUTOR.invokeAll (workers);
+            for (final Future<Void> result: EXECUTOR.invokeAll (workers))
+                result.get ();
+        }
+        catch (final ExecutionException ex)
+        {
+            // All exceptions of the tasks are already handled, e.g. not enough memory
+            if (ex.getCause () instanceof final Error error)
+                throw error;
+            throw new IOException (ex);
         }
         catch (final InterruptedException ex)
         {
@@ -134,7 +153,7 @@ final class ParallelTasks
             throw new IOException (ex);
         }
 
-        for (final Throwable error: errors)
+        for (final Exception error: errors)
             throwError (error);
     }
 
@@ -150,7 +169,7 @@ final class ParallelTasks
     }
 
 
-    private static void throwError (final Throwable error) throws IOException, UnsupportedAudioFileException
+    private static void throwError (final Exception error) throws IOException, UnsupportedAudioFileException
     {
         switch (error)
         {
@@ -160,7 +179,6 @@ final class ParallelTasks
             case final IOException ex -> throw ex;
             case final UnsupportedAudioFileException ex -> throw ex;
             case final RuntimeException ex -> throw ex;
-            case final Error ex -> throw ex;
             default -> throw new IOException (error);
         }
     }

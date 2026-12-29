@@ -13,6 +13,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Optional;
 
+import de.mossgrabers.convertwithmoss.format.reaper.model.Chunk;
+import de.mossgrabers.convertwithmoss.format.reaper.model.Node;
+
 
 /**
  * The data of a CLAP chunk in the Reaper project file. Reaper stores only the state of the plug-in.
@@ -68,7 +71,7 @@ public class ClapChunkHandler extends DeviceChunkHandler
         final Chunk stateChunk = new Chunk ();
         stateChunk.setName ("STATE");
         chunk.addChildNode (stateChunk);
-        createLines (stateChunk, this.encoder.encode (data));
+        stateChunk.addLines (this.encoder.encode (data));
     }
 
 

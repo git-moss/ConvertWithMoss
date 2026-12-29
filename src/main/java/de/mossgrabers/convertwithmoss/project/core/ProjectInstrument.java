@@ -4,7 +4,10 @@
 
 package de.mossgrabers.convertwithmoss.project.core;
 
+import com.bitwig.dawproject.device.Device;
+
 import de.mossgrabers.convertwithmoss.core.IInstrumentSource;
+import de.mossgrabers.convertwithmoss.format.reaper.ReaSamplOmaticState;
 
 
 /**
@@ -19,5 +22,14 @@ import de.mossgrabers.convertwithmoss.core.IInstrumentSource;
  */
 public record ProjectInstrument (IInstrumentSource source, boolean isDrumKit)
 {
-    // Intentionally empty
+    /**
+     * Check if a device is the sampler of Reaper. Its samples are available as an instrument.
+     *
+     * @param device The device
+     * @return True if it is
+     */
+    public static boolean isReaperSampler (final Device device)
+    {
+        return ReaSamplOmaticState.PLUGIN_ID.equals (device.deviceID);
+    }
 }

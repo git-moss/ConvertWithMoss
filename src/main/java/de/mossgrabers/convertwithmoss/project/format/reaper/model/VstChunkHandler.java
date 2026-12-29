@@ -15,6 +15,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import de.mossgrabers.convertwithmoss.file.StreamUtils;
+import de.mossgrabers.convertwithmoss.format.reaper.model.Chunk;
+import de.mossgrabers.convertwithmoss.format.reaper.model.VstChunk;
 import de.mossgrabers.convertwithmoss.project.plugin.Vst3Preset;
 import de.mossgrabers.convertwithmoss.project.plugin.Vst3Preset.Vst3ChunkInfo;
 import de.mossgrabers.tools.ui.Functions;
@@ -27,33 +29,15 @@ import de.mossgrabers.tools.ui.Functions;
  */
 public class VstChunkHandler extends DeviceChunkHandler
 {
-    private static final int     CHUNK_OPAQUE       = 0xFEED5EEE;
-    private static final int     CHUNK_REGULAR      = 0xFEED5EEF;
-
-    private static final int     MAGIC1             = 0xDEADBEEF;
-    private static final int     MAGIC2             = 0xDEADF00D;
-
     // @formatter:off
     private static final byte [] VST2_CHUNK         = { 'C', 'c', 'n', 'K' };
     private static final byte [] VST2_CHUNK_OPAQUE  = { 'F', 'P', 'C', 'h' };
     private static final byte [] VST2_CHUNK_REGULAR = { 'F', 'x', 'C', 'k' };
     // @formatter:on
 
-    /** Only can support stereo - other info not available in preset files. */
-    private static final int     NUM_CHANNELS       = 2;
-
     private final boolean        isVST2;
     private final String         deviceID;
-
-    /** The VST ID. */
-    private int                  vstID;
-
-    /** The data type (at least I guess so). */
-    private int                  dataType;
-
-    /** Null terminated preset name. */
-    private String               presetName;
-    private String               programName;
+    private final VstChunk       vstChunk           = new VstChunk ();
 
 
     /**
@@ -73,57 +57,7 @@ public class VstChunkHandler extends DeviceChunkHandler
     @Override
     public void chunkToFile (final Chunk chunk, final OutputStream out) throws IOException
     {
-        final List<Node> childNodes = new ArrayList<> (chunk.getChildNodes ());
-        final String lastLine = childNodes.remove (childNodes.size () - 1).getName ();
-        this.readLastLine (this.decoder.decode (lastLine.trim ()));
-
-        final ByteArrayOutputStream baos = new ByteArrayOutputStream ();
-        for (final Node childNode: childNodes)
-            baos.write (this.decoder.decode (childNode.getName ().trim ()));
-        final InputStream in = new ByteArrayInputStream (baos.toByteArray ());
-
-        this.vstID = StreamUtils.readSigned32 (in, false);
-
-        // 0xFEED5EEE or 0xFEED5EEF for the ones with magic numbers set
-        this.dataType = StreamUtils.readSigned32 (in, false);
-        if (this.dataType != CHUNK_OPAQUE && this.dataType != CHUNK_REGULAR)
-            throw new IOException (String.format ("Unsupported data format: %X", Integer.valueOf (this.dataType)));
-
-        // Number of input channels for routing
-        final int numInputs = StreamUtils.readSigned32 (in, false);
-
-        // A bit mask array of 8 bytes each, for the input routings
-        // bit 0 = input channel 1 is set; bit 63 = input channel 64 is set; etc.
-        // The length of the above array is defined by the number of inputs
-        // Total size is 8*NumInputs bytes
-        in.skipNBytes (8L * numInputs);
-
-        // Number of output channels for routing
-        final int numOutputs = StreamUtils.readSigned32 (in, false);
-
-        // Again bit mask array 8 bytes each for outputs this time...
-        in.skipNBytes (8L * numOutputs);
-
-        // Size of the VST Data and the 2 magic numbers
-        int dataSize = StreamUtils.readSigned32 (in, false);
-
-        // Seems to indicate the magic numbers (0 = magic / regular, 1 = no magic / opaque)
-        StreamUtils.readSigned32 (in, false);
-        // Found: 100000, 100002, 10000C, 10FFFF
-        StreamUtils.readSigned32 (in, false);
-
-        // Magic numbers or already VST data?
-        in.mark (2);
-        final int magicNumber1 = StreamUtils.readSigned32 (in, false);
-        final int magicNumber2 = StreamUtils.readSigned32 (in, false);
-        if (magicNumber1 == MAGIC1 && magicNumber2 == MAGIC2)
-            dataSize -= 8;
-        else
-            in.reset ();
-
-        // Read the VST data
-        final byte [] data = in.readNBytes (dataSize);
-
+        final byte [] data = this.vstChunk.chunkToState (chunk);
         if (this.isVST2)
             this.writeVST2Preset (out, data);
         else
@@ -135,27 +69,7 @@ public class VstChunkHandler extends DeviceChunkHandler
     @Override
     public void fileToChunk (final InputStream in, final Chunk chunk) throws IOException
     {
-        this.writeChunk (this.isVST2 ? this.readVST2Preset (in) : this.readVST3Preset (in), NUM_CHANNELS, chunk);
-    }
-
-
-    /**
-     * Creates a device chunk from the state of a VST 2 plug-in without a preset file.
-     *
-     * @param pluginID The ID of the plug-in
-     * @param data The state of the plug-in
-     * @param isOpaque False if the state contains only the values of the parameters
-     * @param numInputs The number of input channels of the plug-in
-     * @param chunk The chunk to fill
-     * @throws IOException If an error occurs
-     */
-    public void stateToChunk (final int pluginID, final byte [] data, final boolean isOpaque, final int numInputs, final Chunk chunk) throws IOException
-    {
-        this.vstID = pluginID;
-        this.dataType = isOpaque ? CHUNK_OPAQUE : CHUNK_REGULAR;
-        this.programName = "";
-        this.presetName = "";
-        this.writeChunk (data, numInputs, chunk);
+        this.vstChunk.writeChunk (this.isVST2 ? this.readVST2Preset (in) : this.readVST3Preset (in), VstChunk.NUM_CHANNELS, chunk);
     }
 
 
@@ -169,99 +83,6 @@ public class VstChunkHandler extends DeviceChunkHandler
     public byte [] readState (final InputStream in) throws IOException
     {
         return this.readVST2Preset (in);
-    }
-
-
-    private void writeChunk (final byte [] data, final int numInputs, final Chunk chunk) throws IOException
-    {
-        final ByteArrayOutputStream out = new ByteArrayOutputStream ();
-
-        StreamUtils.writeSigned32 (out, this.vstID, false);
-
-        /** 0xFEED5EEE or 0xFEED5EEF for the ones with magic numbers set. */
-        StreamUtils.writeSigned32 (out, this.dataType, false);
-
-        writeConnections (out, numInputs);
-        writeConnections (out, NUM_CHANNELS);
-
-        // Size of the VST Data and the 2 magic numbers
-        final boolean isOpaque = this.dataType == CHUNK_OPAQUE;
-        StreamUtils.writeSigned32 (out, isOpaque ? data.length : data.length + 8, false);
-
-        // Seems to indicate the magic numbers (0 = magic, 1 = no magic)
-        StreamUtils.writeSigned32 (out, isOpaque ? 1 : 0, false);
-        // Found: 100000, 100002, 10000C, 10FFFF
-        StreamUtils.writeSigned32 (out, 0x100000, false);
-
-        createLines (chunk, this.encoder.encode (out.toByteArray ()));
-
-        out.reset ();
-
-        // Magic numbers or already VST data?
-        if (!isOpaque)
-        {
-            StreamUtils.writeSigned32 (out, MAGIC1, false);
-            StreamUtils.writeSigned32 (out, MAGIC2, false);
-        }
-
-        // Write the VST data
-        out.write (data);
-
-        createLines (chunk, this.encoder.encode (out.toByteArray ()));
-
-        // Last line
-        out.reset ();
-
-        StreamUtils.writeNullTerminated (out, this.programName, StandardCharsets.ISO_8859_1);
-        StreamUtils.writeNullTerminated (out, this.presetName, StandardCharsets.ISO_8859_1);
-        out.write (0x10);
-        out.write (0);
-        out.write (0);
-        out.write (0);
-        createLines (chunk, this.encoder.encode (out.toByteArray ()));
-    }
-
-
-    /**
-     * Write the number of channels for routing and connect them one by one.
-     *
-     * @param out The output stream to write to
-     * @param numChannels The number of channels
-     * @throws IOException Could not write
-     */
-    private static void writeConnections (final OutputStream out, final int numChannels) throws IOException
-    {
-        StreamUtils.writeSigned32 (out, numChannels, false);
-        for (int i = 0; i < numChannels; i++)
-        {
-            // A bit mask with 8 bytes
-            StreamUtils.writeSigned32 (out, 1 << i, false);
-            StreamUtils.writeSigned32 (out, 0, false);
-        }
-    }
-
-
-    /**
-     * Footer - contains the preset name and some unknown stuff.
-     *
-     * @param bs The bytes to read
-     * @throws IOException Could not read the bytes
-     */
-    private void readLastLine (final byte [] bs) throws IOException
-    {
-        if (bs.length <= 1)
-        {
-            this.programName = "";
-            this.presetName = "";
-            return;
-        }
-
-        final ByteArrayInputStream in = new ByteArrayInputStream (bs);
-        this.programName = StreamUtils.readNullTerminated (in, StandardCharsets.ISO_8859_1);
-        this.presetName = StreamUtils.readNullTerminated (in, StandardCharsets.ISO_8859_1);
-
-        // Always: 0x10 00 00 00
-        in.readNBytes (4);
     }
 
 
@@ -281,7 +102,7 @@ public class VstChunkHandler extends DeviceChunkHandler
         StreamUtils.writeSigned32 (out, 48 + data.length, true);
 
         // 'FPCh' (opaque chunk)
-        final boolean isOpaque = this.dataType == CHUNK_OPAQUE;
+        final boolean isOpaque = this.vstChunk.dataType == VstChunk.CHUNK_OPAQUE;
         if (isOpaque)
             out.write (VST2_CHUNK_OPAQUE);
         else
@@ -291,7 +112,7 @@ public class VstChunkHandler extends DeviceChunkHandler
         StreamUtils.writeSigned32 (out, 1, true);
 
         // FX unique ID
-        StreamUtils.writeSigned32 (out, this.vstID, true);
+        StreamUtils.writeSigned32 (out, this.vstChunk.vstID, true);
 
         // FX version - the info is not available, so set it always to 1
         StreamUtils.writeSigned32 (out, 1, true);
@@ -333,13 +154,13 @@ public class VstChunkHandler extends DeviceChunkHandler
         StreamUtils.readSigned32 (in, true);
 
         final boolean isOpaque = "FPCh".equals (StreamUtils.readAscii (in, 4));
-        this.dataType = isOpaque ? CHUNK_OPAQUE : CHUNK_REGULAR;
+        this.vstChunk.dataType = isOpaque ? VstChunk.CHUNK_OPAQUE : VstChunk.CHUNK_REGULAR;
 
         // Format version (currently 1)
         StreamUtils.readSigned32 (in, true);
 
         // FX unique ID
-        this.vstID = StreamUtils.readSigned32 (in, true);
+        this.vstChunk.vstID = StreamUtils.readSigned32 (in, true);
 
         // FX version - the info is not available, so set it always to 1
         StreamUtils.readSigned32 (in, true);
@@ -351,13 +172,13 @@ public class VstChunkHandler extends DeviceChunkHandler
         // The name is filled up with zeros
         final String name = new String (in.readNBytes (28), StandardCharsets.US_ASCII);
         final int end = name.indexOf (0);
-        this.presetName = end < 0 ? name : name.substring (0, end);
+        this.vstChunk.presetName = end < 0 ? name : name.substring (0, end);
 
         // Data size
         if (isOpaque)
             StreamUtils.readSigned32 (in, true);
 
-        this.programName = "";
+        this.vstChunk.programName = "";
 
         final byte [] data = in.readAllBytes ();
         return isOpaque || !isBigEndian (data) ? data : swapByteOrder (data);
@@ -442,9 +263,9 @@ public class VstChunkHandler extends DeviceChunkHandler
 
         // Still no idea what is used here by Reaper, could be retrieved from Reaper VST cache
         // file if necessary but is now (since around 6.4x) loaded anyway
-        this.vstID = 0;
+        this.vstChunk.vstID = 0;
 
-        this.dataType = CHUNK_OPAQUE;
+        this.vstChunk.dataType = VstChunk.CHUNK_OPAQUE;
 
         final byte [] data = preset.getData ();
         final Vst3ChunkInfo [] chunkInfos = preset.getChunkInfos ();
@@ -461,8 +282,8 @@ public class VstChunkHandler extends DeviceChunkHandler
             out.write (data, offset, (int) chunkInfos[i].size);
         }
 
-        this.programName = "";
-        this.presetName = "";
+        this.vstChunk.programName = "";
+        this.vstChunk.presetName = "";
 
         return out.toByteArray ();
     }
@@ -476,7 +297,7 @@ public class VstChunkHandler extends DeviceChunkHandler
      */
     private String getPresetName ()
     {
-        final String name = this.presetName.isBlank () ? this.programName : this.presetName;
+        final String name = this.vstChunk.presetName.isBlank () ? this.vstChunk.programName : this.vstChunk.presetName;
         return name.length () < 28 ? name : name.substring (0, 27);
     }
 }

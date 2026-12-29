@@ -8,6 +8,8 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 
+import de.mossgrabers.convertwithmoss.format.reaper.model.ReaperProject;
+
 
 /**
  * Tags used in Reaper project files.
@@ -37,7 +39,7 @@ public class ReaperTags
     protected static final String    MASTER_VOLUME_ENVELOPE     = "MASTERVOLENV2";
     protected static final String    MASTER_PANORAMA_ENVELOPE   = "MASTERPANENV2";
 
-    protected static final String    CHUNK_TRACK                = "TRACK";
+    protected static final String    CHUNK_TRACK                = ReaperProject.CHUNK_TRACK;
     protected static final String    TRACK_NAME                 = "NAME";
     protected static final String    TRACK_LOCK                 = "LOCK";
     protected static final String    TRACK_COLOR                = "PEAKCOL";
@@ -96,11 +98,11 @@ public class ReaperTags
     /** The DAWproject algorithm name if the pitch changes with the play rate. */
     protected static final String    ALGORITHM_REPITCH          = "repitch";
 
-    protected static final String    CHUNK_FXCHAIN              = "FXCHAIN";
-    protected static final String    FXCHAIN_BYPASS             = "BYPASS";
+    protected static final String    CHUNK_FXCHAIN              = ReaperProject.CHUNK_FXCHAIN;
+    protected static final String    FXCHAIN_BYPASS             = ReaperProject.FXCHAIN_BYPASS;
     protected static final String    FXCHAIN_PARAMETER_ENVELOPE = "PARMENV";
     protected static final String    CHUNK_CLAP                 = "CLAP";
-    protected static final String    CHUNK_VST                  = "VST";
+    protected static final String    CHUNK_VST                  = ReaperProject.CHUNK_VST;
 
     protected static final String    PLUGIN_CLAP                = "CLAP";
     protected static final String    PLUGIN_CLAP_INSTRUMENT     = "CLAPi";

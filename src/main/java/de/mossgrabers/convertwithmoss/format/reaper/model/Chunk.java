@@ -2,8 +2,9 @@
 // (c) 2019-2026
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
-package de.mossgrabers.convertwithmoss.project.format.reaper.model;
+package de.mossgrabers.convertwithmoss.format.reaper.model;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -27,6 +28,24 @@ public class Chunk extends Node
     public void addChildNode (final Node node)
     {
         this.childNodes.add (node);
+    }
+
+
+    /**
+     * Add Base64 encoded text as child nodes.
+     *
+     * @param lineData The encoded data, which is split into several lines
+     */
+    public void addLines (final byte [] lineData)
+    {
+        final String line = new String (lineData, StandardCharsets.US_ASCII);
+        final int length = line.length ();
+        for (int i = 0; i < length; i += 128)
+        {
+            final Node lineNode = new Node ();
+            lineNode.setName (line.substring (i, Math.min (i + 128, length)));
+            this.addChildNode (lineNode);
+        }
     }
 
 

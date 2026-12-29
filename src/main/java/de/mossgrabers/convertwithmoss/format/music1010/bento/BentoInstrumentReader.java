@@ -18,7 +18,6 @@ import de.mossgrabers.convertwithmoss.core.IMultisampleSource;
 import de.mossgrabers.convertwithmoss.core.INotifier;
 import de.mossgrabers.convertwithmoss.core.algorithm.MathUtils;
 import de.mossgrabers.convertwithmoss.core.detector.DefaultInstrumentSource;
-import de.mossgrabers.convertwithmoss.core.model.IEnvelope;
 import de.mossgrabers.convertwithmoss.core.model.IFilter;
 import de.mossgrabers.convertwithmoss.core.model.IGroup;
 import de.mossgrabers.convertwithmoss.core.model.ISampleLoop;
@@ -30,6 +29,7 @@ import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultGroup;
 import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultSampleLoop;
 import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultSampleZone;
 import de.mossgrabers.convertwithmoss.file.AudioFileUtils;
+import de.mossgrabers.convertwithmoss.format.music1010.Music1010Envelope;
 import de.mossgrabers.convertwithmoss.format.music1010.Music1010Lfo;
 import de.mossgrabers.convertwithmoss.format.music1010.Music1010PolyMode;
 import de.mossgrabers.convertwithmoss.format.music1010.Music1010Tag;
@@ -372,11 +372,7 @@ public class BentoInstrumentReader
         // -----------------------------------------------------------
         // Volume envelope
 
-        final IEnvelope amplitudeEnvelope = zone.getAmplitudeEnvelopeModulator ().getSource ();
-        amplitudeEnvelope.setAttackTime (MathUtils.denormalizeTime (XMLUtils.getIntegerAttribute (instParamsElement, Music1010Tag.ATTR_AMPEG_ATTACK, 0), 9.0));
-        amplitudeEnvelope.setDecayTime (MathUtils.denormalizeTime (XMLUtils.getIntegerAttribute (instParamsElement, Music1010Tag.ATTR_AMPEG_DECAY, 0), 38.0));
-        amplitudeEnvelope.setSustainLevel (XMLUtils.getIntegerAttribute (instParamsElement, Music1010Tag.ATTR_AMPEG_SUSTAIN, 1) / 1000.0);
-        amplitudeEnvelope.setReleaseTime (MathUtils.denormalizeTime (XMLUtils.getIntegerAttribute (instParamsElement, Music1010Tag.ATTR_AMPEG_RELEASE, 0), 38.0));
+        Music1010Envelope.read (instParamsElement, zone.getAmplitudeEnvelopeModulator ().getSource ());
 
         group.addSampleZone (zone);
     }

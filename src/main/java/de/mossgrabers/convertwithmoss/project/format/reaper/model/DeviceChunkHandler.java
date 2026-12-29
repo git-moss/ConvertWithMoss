@@ -7,10 +7,11 @@ package de.mossgrabers.convertwithmoss.project.format.reaper.model;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Base64.Decoder;
 import java.util.Base64.Encoder;
+
+import de.mossgrabers.convertwithmoss.format.reaper.model.Chunk;
 
 
 /**
@@ -51,23 +52,4 @@ public abstract class DeviceChunkHandler
      * @throws IOException If an error occurs
      */
     public abstract void fileToChunk (final InputStream in, final Chunk chunk) throws IOException;
-
-
-    /**
-     * Creates Base64 encoded text as child nodes of the given parent chunk.
-     *
-     * @param parentChunk Where to add the Base64 encoded lines
-     * @param lineData The data to encode
-     */
-    protected static void createLines (final Chunk parentChunk, final byte [] lineData)
-    {
-        final String line = new String (lineData, StandardCharsets.US_ASCII);
-        final int length = line.length ();
-        for (int i = 0; i < length; i += 128)
-        {
-            final Node lineNode = new Node ();
-            lineNode.setName (line.substring (i, Math.min (i + 128, length)));
-            parentChunk.addChildNode (lineNode);
-        }
-    }
 }

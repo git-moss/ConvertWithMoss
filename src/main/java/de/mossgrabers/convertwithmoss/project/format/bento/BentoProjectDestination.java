@@ -12,7 +12,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -29,15 +28,6 @@ import org.w3c.dom.Element;
 
 import com.bitwig.dawproject.Channel;
 import com.bitwig.dawproject.Project;
-import com.bitwig.dawproject.Scene;
-import com.bitwig.dawproject.TimeSignatureParameter;
-import com.bitwig.dawproject.Track;
-import com.bitwig.dawproject.timeline.Clip;
-import com.bitwig.dawproject.timeline.ClipSlot;
-import com.bitwig.dawproject.timeline.Lanes;
-import com.bitwig.dawproject.timeline.Marker;
-import com.bitwig.dawproject.timeline.Points;
-import com.bitwig.dawproject.timeline.Timeline;
 
 import de.mossgrabers.convertwithmoss.core.INotifier;
 import de.mossgrabers.convertwithmoss.core.model.ISampleZone;
@@ -49,12 +39,11 @@ import de.mossgrabers.convertwithmoss.project.core.DawProjectContainer;
 import de.mossgrabers.convertwithmoss.project.core.IMediaFiles;
 import de.mossgrabers.convertwithmoss.project.core.IProjectDestination;
 import de.mossgrabers.convertwithmoss.project.core.MixerTrack;
-import de.mossgrabers.convertwithmoss.project.core.ProjectInstrument;
+import de.mossgrabers.convertwithmoss.project.core.SongTrack;
 import de.mossgrabers.convertwithmoss.project.media.LoopRenderer;
-import de.mossgrabers.convertwithmoss.project.timeline.ClipFlattener;
-import de.mossgrabers.convertwithmoss.project.timeline.TempoConverter;
-import de.mossgrabers.convertwithmoss.project.timeline.TempoMap;
-import de.mossgrabers.convertwithmoss.project.timeline.TimeUtils;
+import de.mossgrabers.convertwithmoss.project.timeline.SongSplitter;
+import de.mossgrabers.convertwithmoss.project.timeline.SongSplitter.Section;
+import de.mossgrabers.convertwithmoss.project.timeline.SongSplitter.Song;
 import de.mossgrabers.convertwithmoss.project.timeline.TrackContent;
 import de.mossgrabers.convertwithmoss.project.timeline.TrackContent.NoteEvent;
 import de.mossgrabers.tools.FileUtils;
@@ -70,7 +59,7 @@ import de.mossgrabers.tools.XMLUtils;
  */
 public class BentoProjectDestination extends AbstractProjectTask<ClipsSourceSettingsUI> implements IProjectDestination<ClipsSourceSettingsUI>
 {
-    private static final double BEATS_PER_BAR     = 4;
+    private static final double BEATS_PER_BAR     = SongSplitter.BEATS_PER_BAR;
     private static final int    STEPS_PER_BEAT    = 4;
     /** The maximum length of a sequence with steps of 1/16. */
     private static final double MAXIMUM_LENGTH    = BentoFormat.MAXIMUM_STEPS / (double) STEPS_PER_BEAT;
@@ -107,48 +96,9 @@ public class BentoProjectDestination extends AbstractProjectTask<ClipsSourceSett
 
 
     /** A track of the Bento, contains either notes or audio. */
-    private static class BentoTrack
+    private static class BentoTrack extends SongTrack
     {
-        MixerTrack               mixerTrack;
-        boolean                  isAudio;
-        /** The multi-sample or drum kit, null if there is none. */
-        ProjectInstrument        instrument;
-        /** The content of each section, null if there is none. */
-        final List<TrackContent> sections = new ArrayList<> ();
-        final List<Slot>         slots    = new ArrayList<> ();
-
-
-        boolean isDrumTrack ()
-        {
-            if (this.isAudio)
-                return false;
-            if (this.instrument != null)
-                return this.instrument.isDrumKit ();
-            for (final TrackContent content: this.sections)
-                for (final NoteEvent note: content.notes)
-                    if (note.channel () != BentoFormat.DRUM_CHANNEL || note.key () < BentoFormat.FIRST_PAD_NOTE || note.key () >= BentoFormat.FIRST_PAD_NOTE + BentoFormat.NUMBER_OF_PADS)
-                        return false;
-            return true;
-        }
-
-
-        boolean hasContent ()
-        {
-            return this.sections.stream ().anyMatch (content -> !content.isEmpty ());
-        }
-    }
-
-
-    /**
-     * A part of the project which becomes a scene.
-     *
-     * @param name The name
-     * @param start The start in beats
-     * @param length The length in beats
-     */
-    private record Section (String name, double start, double length)
-    {
-        // Intentionally empty
+        final List<Slot> slots = new ArrayList<> ();
     }
 
 
@@ -210,27 +160,25 @@ public class BentoProjectDestination extends AbstractProjectTask<ClipsSourceSett
 
         try (final IMediaFiles mediaFiles = dawProject.getMediaFiles ())
         {
-            final TempoMap tempoMap = this.createTempoMap (project);
-            final double tempo = tempoMap.getTempoAt (0).getTempo ();
+            final SongSplitter splitter = new SongSplitter (this.notifier, project);
+            final double tempo = splitter.getTempo ();
             final List<MixerTrack> mixerTracks = new ArrayList<> ();
             final Channel master = MixerTrack.collect (project.structure, 1, false, mixerTracks);
 
             // Split the project into sections, each one becomes a scene
-            final Map<String, Set<String>> messages = new TreeMap<> ();
-            SongPlan songPlan = this.settingsConfiguration.isArrangement () ? this.convertArrangement (dawProject, tempoMap, mixerTracks, messages) : null;
+            SongPlan songPlan = this.settingsConfiguration.isArrangement () ? convertArrangement (dawProject, splitter, mixerTracks) : null;
             final boolean isArrangement = songPlan != null;
             if (!isArrangement)
             {
-                songPlan = this.convertScenes (dawProject, tempoMap.getStartTempo (), mixerTracks, messages);
+                final Song song = splitter.splitScenes (MAXIMUM_LENGTH);
+                songPlan = song == null ? null : createSongPlan (dawProject, song, mixerTracks);
                 if (songPlan != null && this.settingsConfiguration.isArrangement ())
                     this.notifier.log ("IDS_BENTO_NO_ARRANGEMENT");
             }
-            collectChannelMessages (mixerTracks, messages);
-            for (final Map.Entry<String, Set<String>> message: messages.entrySet ())
-                this.notifier.logError (message.getKey (), String.join (", ", message.getValue ()));
+            splitter.logMessages (mixerTracks);
             // The project might only contain the instruments
             if (songPlan == null && mixerTracks.stream ().anyMatch (mixerTrack -> dawProject.getInstrument (mixerTrack.track ()).isPresent ()))
-                songPlan = createSongPlan (dawProject, List.of (new Section (null, 0, BEATS_PER_BAR)), Collections.emptyMap (), mixerTracks);
+                songPlan = createSongPlan (dawProject, new Song (List.of (new Section (null, 0, BEATS_PER_BAR)), Collections.emptyMap ()), mixerTracks);
             if (songPlan == null)
             {
                 this.notifier.logError ("IDS_BENTO_NO_CONTENT");
@@ -241,9 +189,9 @@ public class BentoProjectDestination extends AbstractProjectTask<ClipsSourceSett
                 this.notifier.logError ("IDS_BENTO_TOO_MANY_TRACKS", String.join (", ", songPlan.droppedTracks));
             if (songPlan.firstDroppedSection != null)
                 if (isArrangement)
-                    this.notifier.logError ("IDS_BENTO_TOO_MANY_SCENES", formatBar (songPlan.firstDroppedSection.start));
+                    this.notifier.logError ("IDS_BENTO_TOO_MANY_SCENES", formatBar (songPlan.firstDroppedSection.start ()));
                 else
-                    this.notifier.logError ("IDS_BENTO_TOO_MANY_PROJECT_SCENES", String.valueOf (songPlan.firstDroppedSection.name));
+                    this.notifier.logError ("IDS_BENTO_TOO_MANY_PROJECT_SCENES", String.valueOf (songPlan.firstDroppedSection.name ()));
             if (this.isCancelled ())
                 return false;
 
@@ -263,234 +211,26 @@ public class BentoProjectDestination extends AbstractProjectTask<ClipsSourceSett
 
 
     /**
-     * Collect the names of the tracks which have devices and sends.
-     *
-     * @param mixerTracks The tracks
-     * @param messages Where to add the names
-     */
-    private static void collectChannelMessages (final List<MixerTrack> mixerTracks, final Map<String, Set<String>> messages)
-    {
-        for (final MixerTrack mixerTrack: mixerTracks)
-        {
-            final Channel channel = mixerTrack.channel ();
-            if (channel == null)
-                continue;
-            if (channel.devices != null && !channel.devices.isEmpty ())
-                messages.computeIfAbsent ("IDS_BENTO_DEVICES_NOT_CONVERTED", _ -> new LinkedHashSet<> ()).add (mixerTrack.name ());
-            // Bitwig creates a send to each effect track, which is turned down if not used
-            if (channel.sends != null && channel.sends.stream ().anyMatch (send -> send.volume == null || send.volume.value == null || send.volume.value.doubleValue () > 0))
-                messages.computeIfAbsent ("IDS_BENTO_TRACK_SENDS_NOT_CONVERTED", _ -> new LinkedHashSet<> ()).add (mixerTrack.name ());
-        }
-    }
-
-
-    private TempoMap createTempoMap (final Project project)
-    {
-        double tempo = 120;
-        if (project.transport != null)
-        {
-            if (project.transport.tempo != null && project.transport.tempo.value != null)
-                tempo = project.transport.tempo.value.doubleValue ();
-            final TimeSignatureParameter signature = project.transport.timeSignature;
-            if (signature != null && signature.numerator != null && signature.denominator != null && (signature.numerator.intValue () != 4 || signature.denominator.intValue () != 4))
-                this.notifier.logError ("IDS_BENTO_TIME_SIGNATURE_NOT_CONVERTED", signature.numerator + "/" + signature.denominator);
-        }
-
-        final Points tempoAutomation = project.arrangement == null ? null : project.arrangement.tempoAutomation;
-        final TempoMap tempoMap = TempoMap.create (tempoAutomation, tempoAutomation == null || TimeUtils.updateIsBeats (tempoAutomation, TimeUtils.getArrangementTimeUnit (project.arrangement)), tempo);
-        if (tempoMap.getTempoChanges ().size () > 1)
-            this.notifier.logError ("IDS_BENTO_TEMPO_CHANGES_NOT_CONVERTED");
-        return tempoMap;
-    }
-
-
-    /**
      * Convert the arrangement.
      *
      * @param dawProject The project
-     * @param tempoMap The tempo changes
+     * @param splitter Splits the arrangement
      * @param mixerTracks All tracks of the project
-     * @param messages Where to add the names of the tracks which are not fully converted
      * @return The result, null if the arrangement does not contain any notes or audio
      */
-    private SongPlan convertArrangement (final DawProjectContainer dawProject, final TempoMap tempoMap, final List<MixerTrack> mixerTracks, final Map<String, Set<String>> messages)
+    private static SongPlan convertArrangement (final DawProjectContainer dawProject, final SongSplitter splitter, final List<MixerTrack> mixerTracks)
     {
-        final Project project = dawProject.getProject ();
-        if (project.arrangement == null || project.arrangement.lanes == null)
-            return null;
-
-        final ClipFlattener flattener = new ClipFlattener (this.notifier, tempoMap, messages);
-        flattener.addTimeline (project.arrangement.lanes, null, true);
-        final Map<Track, TrackContent> trackContents = flattener.getContents ();
-        double end = 0;
-        for (final TrackContent content: trackContents.values ())
-            end = Math.max (end, content.getEnd ());
-        if (end <= 0)
-            return null;
-
-        end = Math.ceil (end / BEATS_PER_BAR - TrackContent.TOLERANCE) * BEATS_PER_BAR;
-        final SongPlan songPlan = convertSections (dawProject, splitSections (getMarkers (project, tempoMap, end)), trackContents, mixerTracks);
-        if (songPlan.firstDroppedSection == null)
-            return songPlan;
-        // Ignore the markers if more of the arrangement can be converted without them
-        final SongPlan regularPlan = convertSections (dawProject, splitSections (List.of (new Section (null, 0, end))), trackContents, mixerTracks);
-        return regularPlan.length > songPlan.length ? regularPlan : songPlan;
-    }
-
-
-    private static SongPlan convertSections (final DawProjectContainer dawProject, final List<Section> sections, final Map<Track, TrackContent> trackContents, final List<MixerTrack> mixerTracks)
-    {
-        final Map<Track, List<TrackContent>> contents = new IdentityHashMap<> ();
-        for (final Map.Entry<Track, TrackContent> entry: trackContents.entrySet ())
+        SongPlan result = null;
+        for (final Song song: splitter.splitArrangement (MAXIMUM_LENGTH))
         {
-            final List<TrackContent> slices = new ArrayList<> ();
-            for (final Section section: sections)
-                slices.add (entry.getValue ().slice (section.start, section.start + section.length));
-            contents.put (entry.getKey (), slices);
-        }
-        return createSongPlan (dawProject, sections, contents, mixerTracks);
-    }
-
-
-    /**
-     * Get all markers which are at the start of a bar, since the Bento only changes the scenes
-     * there.
-     *
-     * @param project The project
-     * @param tempoMap The tempo changes
-     * @param end The end of the arrangement
-     * @return The sections from one marker to the next one, there is always at least one
-     */
-    private static List<Section> getMarkers (final Project project, final TempoMap tempoMap, final double end)
-    {
-        final List<Section> result = new ArrayList<> ();
-        final List<Section> markers = new ArrayList<> ();
-        markers.add (new Section (null, 0, 0));
-        if (project.arrangement.markers != null)
-        {
-            final boolean isBeats = TimeUtils.updateIsBeats (project.arrangement.markers, TimeUtils.getArrangementTimeUnit (project.arrangement));
-            for (final Marker marker: project.arrangement.markers.markers)
-            {
-                final double position = isBeats ? marker.time : TempoConverter.secondsToBeats (marker.time, tempoMap.getTempoChanges ());
-                final double barPosition = Math.round (position / BEATS_PER_BAR) * BEATS_PER_BAR;
-                if (Math.abs (barPosition - position) > 0.01 || barPosition >= end)
-                    continue;
-                if (barPosition == 0)
-                    markers.set (0, new Section (marker.name, 0, 0));
-                else
-                    markers.add (new Section (marker.name, barPosition, 0));
-            }
-        }
-        markers.sort (Comparator.comparingDouble (Section::start));
-        for (int i = 0; i < markers.size (); i++)
-        {
-            final double start = markers.get (i).start;
-            final double length = (i + 1 < markers.size () ? markers.get (i + 1).start : end) - start;
-            if (length > 0)
-                result.add (new Section (markers.get (i).name, start, length));
+            // Ignore the markers if more of the arrangement can be converted without them
+            final SongPlan songPlan = createSongPlan (dawProject, song, mixerTracks);
+            if (result == null || songPlan.length > result.length)
+                result = songPlan;
+            if (result.firstDroppedSection == null)
+                break;
         }
         return result;
-    }
-
-
-    /**
-     * Split the sections if they are longer than a sequence can be.
-     *
-     * @param sections The sections to split
-     * @return The sections
-     */
-    private static List<Section> splitSections (final List<Section> sections)
-    {
-        final List<Section> result = new ArrayList<> ();
-        for (final Section section: sections)
-            for (double offset = 0; offset < section.length; offset += MAXIMUM_LENGTH)
-                result.add (new Section (section.name, section.start + offset, Math.min (MAXIMUM_LENGTH, section.length - offset)));
-        return result;
-    }
-
-
-    /**
-     * Use the scenes of the project as sections.
-     *
-     * @param dawProject The project
-     * @param tempoMap The tempo
-     * @param mixerTracks All tracks of the project
-     * @param messages Where to add the names of the tracks which are not fully converted
-     * @return The result, null if the scenes do not contain any notes or audio
-     */
-    private SongPlan convertScenes (final DawProjectContainer dawProject, final TempoMap tempoMap, final List<MixerTrack> mixerTracks, final Map<String, Set<String>> messages)
-    {
-        final Project project = dawProject.getProject ();
-        if (project.scenes == null)
-            return null;
-
-        final List<Section> sections = new ArrayList<> ();
-        final Map<Track, List<TrackContent>> contents = new IdentityHashMap<> ();
-        final boolean isBeats = TimeUtils.getArrangementTimeUnit (project.arrangement);
-        for (final Scene scene: project.scenes)
-        {
-            final List<ClipSlot> clipSlots = new ArrayList<> ();
-            if (scene.content != null)
-                collectClipSlots (scene.content, null, clipSlots);
-            if (clipSlots.isEmpty ())
-                continue;
-
-            final boolean sceneIsBeats = TimeUtils.updateIsBeats (scene.content, isBeats);
-            TimeUtils.setMissingDurations (clipSlots, sceneIsBeats, tempoMap);
-            final double duration = TimeUtils.getMaxDuration (clipSlots);
-            if (duration <= 0)
-            {
-                this.notifier.logError ("IDS_NOTIFY_SCENE_WITHOUT_LENGTH", String.valueOf (scene.name));
-                continue;
-            }
-
-            final ClipFlattener flattener = new ClipFlattener (this.notifier, tempoMap, messages);
-            for (final ClipSlot clipSlot: clipSlots)
-            {
-                final Clip clip = clipSlot.clip;
-                final Double originalDuration = clip.duration;
-                // Shorter loops are repeated
-                if (clip.loopEnd != null)
-                    clip.duration = Double.valueOf (duration);
-                flattener.addClip (clip, clipSlot.track, TimeUtils.updateIsBeats (clipSlot, sceneIsBeats), 0);
-                clip.duration = originalDuration;
-            }
-
-            final double beats = tempoMap.convertLength (0, duration, sceneIsBeats, true);
-            double length = Math.max (1, Math.ceil (beats / BEATS_PER_BAR - TrackContent.TOLERANCE)) * BEATS_PER_BAR;
-            if (length > MAXIMUM_LENGTH)
-            {
-                this.notifier.logError ("IDS_BENTO_SCENE_TOO_LONG", String.valueOf (scene.name));
-                length = MAXIMUM_LENGTH;
-            }
-            for (final Map.Entry<Track, TrackContent> entry: flattener.getContents ().entrySet ())
-            {
-                final List<TrackContent> slices = contents.computeIfAbsent (entry.getKey (), _ -> new ArrayList<> ());
-                while (slices.size () < sections.size ())
-                    slices.add (new TrackContent ());
-                slices.add (entry.getValue ().slice (0, length));
-            }
-            sections.add (new Section (scene.name, 0, length));
-        }
-        for (final List<TrackContent> slices: contents.values ())
-            while (slices.size () < sections.size ())
-                slices.add (new TrackContent ());
-        final boolean hasContent = contents.values ().stream ().flatMap (List::stream).anyMatch (content -> !content.isEmpty ());
-        return hasContent ? createSongPlan (dawProject, sections, contents, mixerTracks) : null;
-    }
-
-
-    private static void collectClipSlots (final Timeline timeline, final Track ownerTrack, final List<ClipSlot> clipSlots)
-    {
-        final Track track = timeline.track == null ? ownerTrack : timeline.track;
-        if (timeline instanceof final Lanes lanes)
-            for (final Timeline lane: lanes.lanes)
-                collectClipSlots (lane, track, clipSlots);
-        else if (timeline instanceof final ClipSlot clipSlot && clipSlot.clip != null && track != null)
-        {
-            clipSlot.track = track;
-            clipSlots.add (clipSlot);
-        }
     }
 
 
@@ -498,15 +238,14 @@ public class BentoProjectDestination extends AbstractProjectTask<ClipsSourceSett
      * Create the tracks and scenes.
      *
      * @param dawProject The project
-     * @param sections The sections, each one becomes a scene
-     * @param contents The content of the tracks for each section
+     * @param song The song, each section becomes a scene
      * @param mixerTracks All tracks of the project
      * @return The result
      */
-    private static SongPlan createSongPlan (final DawProjectContainer dawProject, final List<Section> sections, final Map<Track, List<TrackContent>> contents, final List<MixerTrack> mixerTracks)
+    private static SongPlan createSongPlan (final DawProjectContainer dawProject, final Song song, final List<MixerTrack> mixerTracks)
     {
         final SongPlan songPlan = new SongPlan ();
-        songPlan.tracks.addAll (createTracks (dawProject, sections.size (), mixerTracks, contents));
+        songPlan.tracks.addAll (SongTrack.create (BentoTrack::new, dawProject, song.sections ().size (), mixerTracks, song.contents ()));
         // Remove the last tracks but first the ones which only contain an instrument
         for (final boolean onlyUnused: new boolean []
         {
@@ -516,59 +255,8 @@ public class BentoProjectDestination extends AbstractProjectTask<ClipsSourceSett
             for (int i = songPlan.tracks.size () - 1; i >= 0 && songPlan.tracks.size () > BentoFormat.MAXIMUM_TRACKS; i--)
                 if (!onlyUnused || !songPlan.tracks.get (i).hasContent ())
                     songPlan.droppedTracks.add (0, songPlan.tracks.remove (i).mixerTrack.name ());
-        createScenes (sections, songPlan);
+        createScenes (song.sections (), songPlan);
         return songPlan;
-    }
-
-
-    /**
-     * Create the tracks. Tracks which contain notes and audio are split. The order of the project
-     * is kept. Tracks which only have an instrument are added as well.
-     *
-     * @param dawProject The project
-     * @param numberOfSections The number of sections
-     * @param mixerTracks All tracks of the project
-     * @param contents The content of the tracks for each section
-     * @return The tracks
-     */
-    private static List<BentoTrack> createTracks (final DawProjectContainer dawProject, final int numberOfSections, final List<MixerTrack> mixerTracks, final Map<Track, List<TrackContent>> contents)
-    {
-        final List<BentoTrack> tracks = new ArrayList<> ();
-        for (final MixerTrack mixerTrack: mixerTracks)
-        {
-            final ProjectInstrument instrument = dawProject.getInstrument (mixerTrack.track ()).orElse (null);
-            List<TrackContent> sections = contents.get (mixerTrack.track ());
-            if (sections == null)
-            {
-                if (instrument == null)
-                    continue;
-                sections = Collections.nCopies (numberOfSections, new TrackContent ());
-            }
-            for (final boolean isAudio: new boolean []
-            {
-                false,
-                true
-            })
-            {
-                final BentoTrack track = new BentoTrack ();
-                track.mixerTrack = mixerTrack;
-                track.isAudio = isAudio;
-                track.instrument = isAudio ? null : instrument;
-                for (final TrackContent section: sections)
-                {
-                    final TrackContent content = new TrackContent ();
-                    if (isAudio)
-                        content.audioParts.addAll (section.audioParts);
-                    else
-                        content.notes.addAll (section.notes);
-                    track.sections.add (content);
-                }
-                if (track.instrument != null || track.hasContent ())
-                    tracks.add (track);
-            }
-        }
-
-        return tracks;
     }
 
 
@@ -587,9 +275,10 @@ public class BentoProjectDestination extends AbstractProjectTask<ClipsSourceSett
         {
             final Section section = sections.get (i);
             final SceneInfo scene = new SceneInfo ();
-            scene.name = section.name == null || section.name.isBlank () ? "Scene " + (scenes.size () + 1) : section.name;
-            scene.length = findSceneLength (tracks, i, section.length);
-            scene.playCount = (int) Math.round (section.length / scene.length);
+            scene.name = section.name () == null || section.name ().isBlank () ? "Scene " + (scenes.size () + 1) : section.name ();
+            final int index = i;
+            scene.length = SongSplitter.findRepeatedLength (tracks.stream ().map (track -> track.sections.get (index)).toList (), BentoFormat.MAXIMUM_PLAY_COUNT, section.length ());
+            scene.playCount = (int) Math.round (section.length () / scene.length);
             scene.slots = new int [tracks.size ()];
 
             final List<Slot> slots = createSlots (tracks, i, scene);
@@ -620,7 +309,7 @@ public class BentoProjectDestination extends AbstractProjectTask<ClipsSourceSett
                         tracks.get (t).slots.add (slots.get (t));
                 scenes.add (scene);
             }
-            songPlan.length += section.length;
+            songPlan.length += section.length ();
         }
     }
 
@@ -660,31 +349,6 @@ public class BentoProjectDestination extends AbstractProjectTask<ClipsSourceSett
             slots.add (new Slot (scene.name, lengths[t] + "\n" + content.createKey (), content, lengths[t]));
         }
         return slots;
-    }
-
-
-    /**
-     * Find the shortest length after which the content of all tracks is repeated.
-     *
-     * @param tracks The tracks
-     * @param section The index of the section
-     * @param length The length of the section in beats
-     * @return The length of the repeated part in beats or the full length if nothing is repeated
-     */
-    private static double findSceneLength (final List<BentoTrack> tracks, final int section, final double length)
-    {
-        for (double period = BEATS_PER_BAR; period <= length / 2 + TrackContent.TOLERANCE; period += BEATS_PER_BAR)
-        {
-            final double count = length / period;
-            if (count != Math.rint (count) || count > BentoFormat.MAXIMUM_PLAY_COUNT)
-                continue;
-            boolean isRepeated = true;
-            for (final BentoTrack track: tracks)
-                isRepeated &= track.sections.get (section).isRepeated (period, length);
-            if (isRepeated)
-                return period;
-        }
-        return length;
     }
 
 

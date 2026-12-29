@@ -4,19 +4,21 @@
 
 package de.mossgrabers.convertwithmoss.project.core;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.ToDoubleFunction;
 
-import de.mossgrabers.convertwithmoss.core.model.IFileBasedSampleData;
-import de.mossgrabers.convertwithmoss.core.model.ISampleData;
+import de.mossgrabers.convertwithmoss.core.IMultisampleSource;
+import de.mossgrabers.convertwithmoss.core.detector.DefaultMultisampleSource;
+import de.mossgrabers.convertwithmoss.core.model.IGroup;
 import de.mossgrabers.convertwithmoss.core.model.ISampleZone;
-import de.mossgrabers.convertwithmoss.core.utils.UniqueName;
-import de.mossgrabers.tools.FileUtils;
+import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultGroup;
+import de.mossgrabers.convertwithmoss.core.utils.SampleNames;
 
 
 /**
@@ -26,10 +28,7 @@ import de.mossgrabers.tools.FileUtils;
  */
 public class ZoneTools
 {
-    /** The names of the samples by their key. */
-    private final Map<String, String> names     = new HashMap<> ();
-    /** The names in lower case. */
-    private final Set<String>         usedNames = new HashSet<> ();
+    private final SampleNames sampleNames = new SampleNames ();
 
 
     /**
@@ -43,18 +42,49 @@ public class ZoneTools
      */
     public void createUniqueNames (final List<ISampleZone> zones, final boolean isTrimmed)
     {
-        for (final ISampleZone zone: zones)
+        this.sampleNames.createUniqueNames (zones, isTrimmed);
+    }
+
+
+    /**
+     * Get the zones which are played by each pad of a drum kit.
+     *
+     * @param groups The groups with the zones
+     * @param pads The position of the pad for each note
+     * @return The zones by the position of the pad, pads without a zone are not contained
+     */
+    public static Map<Integer, List<ISampleZone>> getPadZones (final List<IGroup> groups, final Map<Integer, Integer> pads)
+    {
+        final Map<Integer, List<ISampleZone>> padZones = new TreeMap<> ();
+        for (final IGroup group: groups)
+            for (final ISampleZone zone: group.getSampleZones ())
+                for (int note = Math.max (0, zone.getKeyLow ()); note <= Math.min (127, zone.getKeyHigh ()); note++)
+                {
+                    final Integer pad = pads.get (Integer.valueOf (note));
+                    if (pad != null)
+                        padZones.computeIfAbsent (pad, _ -> new ArrayList<> ()).add (zone);
+                }
+        return padZones;
+    }
+
+
+    /**
+     * Create a source for a pad which can only play 1 sample. Uses the zone of the highest velocity.
+     *
+     * @param zones The zones of the pad
+     * @return The source, contains 1 group with 1 zone
+     */
+    public static IMultisampleSource createPadSource (final List<ISampleZone> zones)
+    {
+        final ISampleZone zone = Collections.max (zones, Comparator.comparingInt (ISampleZone::getVelocityHigh));
+        final IGroup group = new DefaultGroup ();
+        group.addSampleZone (zone);
+        final IMultisampleSource padSource = new DefaultMultisampleSource (null, new String []
         {
-            final ISampleData sampleData = zone.getSampleData ().orElse (null);
-            String key = sampleData instanceof final IFileBasedSampleData fileData && fileData.getFilename () != null ? fileData.getFilename () : zone.getName () + System.identityHashCode (sampleData);
-            if (isTrimmed)
-                key += "|" + zone.getStart () + "|" + zone.getStop ();
-            zone.setName (this.names.computeIfAbsent (key, _ -> {
-                final String name = UniqueName.createWithoutEnding (FileUtils.createSafeFilename (zone.getName ()), n -> this.usedNames.contains (n.toLowerCase (Locale.US)));
-                this.usedNames.add (name.toLowerCase (Locale.US));
-                return name;
-            }));
-        }
+            zone.getName ()
+        }, zone.getName ());
+        padSource.setGroups (Collections.singletonList (group));
+        return padSource;
     }
 
 

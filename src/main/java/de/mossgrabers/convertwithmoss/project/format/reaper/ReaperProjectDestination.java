@@ -89,17 +89,21 @@ import com.bitwig.dawproject.timeline.Warp;
 import com.bitwig.dawproject.timeline.Warps;
 
 import de.mossgrabers.convertwithmoss.core.INotifier;
+import de.mossgrabers.convertwithmoss.core.settings.WavChunkSettingsUI;
 import de.mossgrabers.convertwithmoss.core.utils.UniqueName;
+import de.mossgrabers.convertwithmoss.format.reaper.ReaperInstrumentWriter;
+import de.mossgrabers.convertwithmoss.format.reaper.model.Chunk;
+import de.mossgrabers.convertwithmoss.format.reaper.model.Node;
+import de.mossgrabers.convertwithmoss.format.reaper.model.ReaperProject;
+import de.mossgrabers.convertwithmoss.format.reaper.model.VstChunk;
 import de.mossgrabers.convertwithmoss.project.core.AbstractProjectTask;
 import de.mossgrabers.convertwithmoss.project.core.ClipsSourceSettingsUI;
 import de.mossgrabers.convertwithmoss.project.core.DawProjectContainer;
 import de.mossgrabers.convertwithmoss.project.core.IMediaFiles;
 import de.mossgrabers.convertwithmoss.project.core.IProjectDestination;
-import de.mossgrabers.convertwithmoss.project.format.reaper.model.Chunk;
+import de.mossgrabers.convertwithmoss.project.core.ProjectInstrument;
 import de.mossgrabers.convertwithmoss.project.format.reaper.model.ClapChunkHandler;
-import de.mossgrabers.convertwithmoss.project.format.reaper.model.Node;
 import de.mossgrabers.convertwithmoss.project.format.reaper.model.ReaperMidiEvent;
-import de.mossgrabers.convertwithmoss.project.format.reaper.model.ReaperProject;
 import de.mossgrabers.convertwithmoss.project.format.reaper.model.VstChunkHandler;
 import de.mossgrabers.convertwithmoss.project.timeline.Conversions;
 import de.mossgrabers.convertwithmoss.project.timeline.TempoChange;
@@ -201,9 +205,9 @@ public class ReaperProjectDestination extends AbstractProjectTask<ClipsSourceSet
     @Override
     public boolean write (final DawProjectContainer dawProject, final File outputPath) throws IOException
     {
-        this.logInstruments (dawProject);
-
         final Parameters parameters = new Parameters ();
+        parameters.dawProject = dawProject;
+        parameters.instrumentWriter = new ReaperInstrumentWriter (this.notifier, this::isCancelled, new WavChunkSettingsUI ("ReaperSampler"), "", false);
 
         final Chunk rootChunk = new Chunk ();
         final Project project = dawProject.getProject ();
@@ -389,6 +393,14 @@ public class ReaperProjectDestination extends AbstractProjectTask<ClipsSourceSet
                 this.notifier.logError ("IDS_NOTIFY_COULD_NOT_CREATE_AUDIO_CHUNK", mediaFile);
             }
             Files.deleteIfExists (temporaryFile.toPath ());
+        }
+
+        parameters.instrumentWriter.writeSamples (destinationPath);
+        if (this.isCancelled ())
+        {
+            if (isNewFolder)
+                this.deleteProjectFolder (destinationPath);
+            return false;
         }
 
         timer.stop ();
@@ -756,7 +768,8 @@ public class ReaperProjectDestination extends AbstractProjectTask<ClipsSourceSet
         if (devices == null || devices.isEmpty ())
             return;
 
-        final Chunk fxChunk = addChunk (parentChunk, fxChainName);
+        // The chain might already contain samplers
+        final Chunk fxChunk = parentChunk.getChildNode (fxChainName).orElse (null) instanceof final Chunk chunk ? chunk : addChunk (parentChunk, fxChainName);
 
         for (final Device device: devices)
             if (device instanceof BuiltinDevice)
@@ -855,7 +868,7 @@ public class ReaperProjectDestination extends AbstractProjectTask<ClipsSourceSet
     {
         final String name = device.deviceName == null ? "" : device.deviceName;
         final Chunk vstChunk = addChunk (fxChunk, ReaperTags.CHUNK_VST, "VST: " + pluginName + " (Cockos)", pluginName.toLowerCase (Locale.US) + ".dll", "0", name, createVst2ID (Integer.toString (vstID), pluginName));
-        new VstChunkHandler (true, null).stateToChunk (vstID, state, isOpaque, numInputs, vstChunk);
+        new VstChunk ().stateToChunk (vstID, state, isOpaque, numInputs, vstChunk);
     }
 
 
@@ -1114,8 +1127,30 @@ public class ReaperProjectDestination extends AbstractProjectTask<ClipsSourceSet
         final String solo = channel.solo != null && channel.solo.booleanValue () ? "1" : "0";
         addNode (trackChunk, ReaperTags.TRACK_MUTE_SOLO, mute, solo, "0");
 
+        // The samplers must be the first devices. They replace the ones of a Reaper project
+        List<Device> devices = channel.devices;
+        final Optional<ProjectInstrument> instrument = parameters.dawProject.getInstrument (track);
+        if (instrument.isPresent ())
+        {
+            final double samplerVolume = parameters.instrumentWriter.addSamplers (trackChunk, getTrackLabel (track, parameters), instrument.get ().source ());
+            if (samplerVolume > 1)
+            {
+                parameters.samplerVolumes.put (track, Double.valueOf (samplerVolume));
+                final Optional<Node> volumeNode = trackChunk.getChildNode (ReaperTags.TRACK_VOLUME_PAN);
+                if (volumeNode.isEmpty ())
+                    addNode (trackChunk, ReaperTags.TRACK_VOLUME_PAN, Double.toString (samplerVolume), "0.0");
+                else
+                {
+                    final List<String> volumeParameters = volumeNode.get ().getParameters ();
+                    volumeParameters.set (0, Double.toString (Double.parseDouble (volumeParameters.get (0)) * samplerVolume));
+                }
+            }
+            if (devices != null)
+                devices = devices.stream ().filter (device -> !ProjectInstrument.isReaperSampler (device)).toList ();
+        }
+
         // Convert all FX devices
-        this.convertDevices (mediaFiles, getTrackLabel (track, parameters), channel.devices, track.loaded == null || track.loaded.booleanValue (), trackChunk, ReaperTags.CHUNK_FXCHAIN, parameters);
+        this.convertDevices (mediaFiles, getTrackLabel (track, parameters), devices, track.loaded == null || track.loaded.booleanValue (), trackChunk, ReaperTags.CHUNK_FXCHAIN, parameters);
     }
 
 
@@ -2216,7 +2251,7 @@ public class ReaperProjectDestination extends AbstractProjectTask<ClipsSourceSet
     private static String createMediaFileName (final Parameters parameters, final String mediaFilePath)
     {
         // Upper and lower case is identical on Windows and macOS
-        return parameters.mediaFileNames.computeIfAbsent (mediaFilePath, path -> UniqueName.create (new File (path).getName (), name -> parameters.mediaFileNames.values ().stream ().anyMatch (name::equalsIgnoreCase)));
+        return parameters.mediaFileNames.computeIfAbsent (mediaFilePath, path -> UniqueName.create (new File (path).getName (), name -> parameters.instrumentWriter.isUsed (name) || parameters.mediaFileNames.values ().stream ().anyMatch (name::equalsIgnoreCase)));
     }
 
 
@@ -2981,7 +3016,7 @@ public class ReaperProjectDestination extends AbstractProjectTask<ClipsSourceSet
         {
             final String envelopeName = track == masterTrack ? ReaperTags.MASTER_VOLUME_ENVELOPE : ReaperTags.TRACK_VOLUME_ENVELOPE;
             final Chunk envelopeChunk = createEnvelope (trackChunk, envelopeName, envelope, DoubleUnaryOperator.identity (), sourceIsBeats, parameters);
-            resetTrim (envelopeChunk, trackChunk.getChildNode (volumePanName), 0, "1.0");
+            resetTrim (envelopeChunk, trackChunk.getChildNode (volumePanName), 0, parameters.samplerVolumes.getOrDefault (track, Double.valueOf (1)).toString ());
             return;
         }
 
@@ -3571,6 +3606,10 @@ public class ReaperProjectDestination extends AbstractProjectTask<ClipsSourceSet
         private Double                                tempo;
         private int                                   numerator;
         private int                                   denominator;
+        private DawProjectContainer                   dawProject;
+        private ReaperInstrumentWriter                instrumentWriter;
+        /** The additional volume of the tracks whose samplers are not loud enough. */
+        private final Map<Track, Double>              samplerVolumes   = new HashMap<> ();
         /** The names of the created media files by the path of the source file. */
         private final Map<String, String>             mediaFileNames   = new HashMap<> ();
 

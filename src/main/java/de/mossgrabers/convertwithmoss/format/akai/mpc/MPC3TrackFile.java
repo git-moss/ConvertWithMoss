@@ -317,7 +317,7 @@ public class MPC3TrackFile
                 instrumentNode.put ("ignoreBaseNote", false);
                 for (final JsonNode layerNode: instrumentNode.get ("layersv"))
                 {
-                    ((ObjectNode) layerNode).put ("rootNote", 0);
+                    ((ObjectNode) layerNode).put (MPC3FileReader.TAG_ROOT_NOTE, 0);
                     ((ObjectNode) layerNode).put ("keyTrackEnable", false);
                 }
             }
@@ -349,7 +349,7 @@ public class MPC3TrackFile
             sampleNode.put ("path", zoneName + ".WAV");
             final ObjectNode metadataNode = (ObjectNode) sampleNode.get ("metadata");
             // Unlike the root note of a layer, the one of a sample is the MIDI note
-            metadataNode.put ("rootNote", limitToDefault (zone.getKeyRoot (), limitToDefault (zone.getKeyLow (), 0)));
+            metadataNode.put (MPC3FileReader.TAG_ROOT_NOTE, limitToDefault (zone.getKeyRoot (), limitToDefault (zone.getKeyLow (), 0)));
             metadataNode.put ("tune", 0.0);
             samplesNode.add (sampleNode);
         }
@@ -406,7 +406,7 @@ public class MPC3TrackFile
         if (firstZone.getPlayLogic () == PlayLogic.ROUND_ROBIN)
             zones.sort (Comparator.comparingInt (ISampleZone::getSequencePosition));
 
-        final ObjectNode synthNode = (ObjectNode) instrumentNode.get ("synthSection");
+        final ObjectNode synthNode = (ObjectNode) instrumentNode.get (MPC3FileReader.TAG_SYNTH_SECTION);
         patchSynthSection (synthNode, firstZone);
         if (hasLfo)
             patchLfo (synthNode, firstZone);
@@ -442,7 +442,7 @@ public class MPC3TrackFile
         // Ensure that a root note is set, if this is not the case it is read from the WAV file
         // which is not forced to contain a SMPL chunk! The root note of a layer is stored one
         // higher than the MIDI note since 0 means to use the root note of the sample.
-        layerNode.put ("rootNote", layerTuning.rootNote () + 1);
+        layerNode.put (MPC3FileReader.TAG_ROOT_NOTE, layerTuning.rootNote () + 1);
 
         // The pitch in semitones needs to be consistent with the coarse (-36..36 semitones) and
         // fine (-99..99 cents) tuning

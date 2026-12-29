@@ -62,6 +62,10 @@ public class MPC3FileReader
 
     /** The influence of the velocity on the level in the range of 0..1. */
     static final String                                                TAG_VELOCITY_SENSITIVITY            = "velocitySensitivity";
+    /** The note at which a sample is played with its original pitch. */
+    static final String                                                TAG_ROOT_NOTE                       = "rootNote";
+    /** The envelopes, filter and LFO of an instrument. */
+    static final String                                                TAG_SYNTH_SECTION                   = "synthSection";
 
     private static final String                                        IDS_MPC_NOT_A_PROJECT_OR_TRACK_FILE = "IDS_MPC_NOT_A_PROJECT_OR_TRACK_FILE";
     private static final String                                        IDS_MPC_COULD_NOT_PARSE_ZONE_PLAY   = "IDS_MPC_COULD_NOT_PARSE_ZONE_PLAY";
@@ -356,7 +360,7 @@ public class MPC3FileReader
             // in 'pitchBendRange' confirms it)
             pitchBendUp = keygroupNode.get ("pitchBendPositiveRange").asInt () * 100;
             pitchBendDown = keygroupNode.get ("pitchBendNegativeRange").asInt () * 100;
-            final JsonNode synthSectionNode = keygroupNode.get ("synthSection");
+            final JsonNode synthSectionNode = keygroupNode.get (TAG_SYNTH_SECTION);
             globalEnvelopesAndFilter = new MPCEnvelopesAndFilter (synthSectionNode, true);
         }
 
@@ -388,7 +392,7 @@ public class MPC3FileReader
             // The synthesizer section of a key-group is only used in legacy mode, otherwise the one
             // of the program is used for all key-groups
             final boolean isGlobalSection = !isDrum && keygroupNode != null && !keygroupNode.path ("legacyMode").asBoolean (true);
-            final double velocitySensitivity = (isGlobalSection ? keygroupNode : instrumentNode).path ("synthSection").path (TAG_VELOCITY_SENSITIVITY).asDouble (1);
+            final double velocitySensitivity = (isGlobalSection ? keygroupNode : instrumentNode).path (TAG_SYNTH_SECTION).path (TAG_VELOCITY_SENSITIVITY).asDouble (1);
 
             final PlayLogic zonePlay = this.readJsonZonePlay (instrumentNode);
             int sequencePosition = 0;
@@ -490,7 +494,7 @@ public class MPC3FileReader
                 continue;
             final SampleInfo sampleInfo = new SampleInfo ();
             // The root note of the sample is the MIDI note (unlike the one of a layer)
-            sampleInfo.rootNote = metadata.path ("rootNote").asInt (-1);
+            sampleInfo.rootNote = metadata.path (TAG_ROOT_NOTE).asInt (-1);
             sampleInfo.tuning = metadata.path ("tune").asDouble (0);
             final String path = sampleNode.path ("path").asText ("");
             if (!path.isBlank ())
@@ -530,7 +534,7 @@ public class MPC3FileReader
             sampleInfo = sampleInfos.get (sampleName);
         // The root note of a layer is stored one higher than the MIDI note, 0 means that the root
         // note of the sample is used, which is stored as the MIDI note in the sample list
-        final int rootNote = layerNode.get ("rootNote").asInt ();
+        final int rootNote = layerNode.get (TAG_ROOT_NOTE).asInt ();
         if (rootNote > 0)
             sampleZone.setKeyRoot (rootNote - 1);
         else if (sampleInfo != null && sampleInfo.rootNote >= 0)
@@ -606,7 +610,7 @@ public class MPC3FileReader
             }
         }
 
-        final JsonNode synthSectionNode = instrumentNode.get ("synthSection");
+        final JsonNode synthSectionNode = instrumentNode.get (TAG_SYNTH_SECTION);
         final MPCEnvelopesAndFilter envelopesAndFilter = new MPCEnvelopesAndFilter (synthSectionNode, false);
 
         // Set global filter and envelopes, if present or sample zone settings

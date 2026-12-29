@@ -8,6 +8,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
@@ -167,6 +168,54 @@ public class WaveFile extends AbstractRIFFFile
             }
 
             return callback.dataChunkPosition;
+        }
+    }
+
+
+    /**
+     * Quickly check the structure of a WAV file without reading its audio data.
+     *
+     * @param wavFile The wave file
+     * @return True if it is a mono or stereo file with audio data and all of its chunks are
+     *         complete. If false, the file needs to be read to find out if it can be used
+     * @throws IOException Could not read the file
+     */
+    public static boolean isIntact (final File wavFile) throws IOException
+    {
+        try (final RandomAccessFile file = new RandomAccessFile (wavFile, "r"))
+        {
+            final long length = file.length ();
+            if (length < 12 || file.readInt () != CommonRiffChunkId.RIFF_ID.getFourCC () || Integer.toUnsignedLong (Integer.reverseBytes (file.readInt ())) + 8 != length || file.readInt () != WaveRiffChunkId.WAVE_ID.getFourCC ())
+                return false;
+
+            boolean hasFormat = false;
+            boolean hasData = false;
+            long position = 12;
+            while (position + 8 <= length)
+            {
+                file.seek (position);
+                final int id = file.readInt ();
+                final long size = Integer.toUnsignedLong (Integer.reverseBytes (file.readInt ()));
+                if (!RIFFParser.isLocalChunkID (id) && id != CommonRiffChunkId.LIST_ID.getFourCC () || position + 8 + size > length)
+                    return false;
+                if (id == WaveRiffChunkId.FMT_ID.getFourCC ())
+                {
+                    if (hasFormat || size < 16)
+                        return false;
+                    // Skip the format tag
+                    file.skipBytes (2);
+                    final int numberOfChannels = Short.toUnsignedInt (Short.reverseBytes (file.readShort ()));
+                    hasFormat = numberOfChannels == 1 || numberOfChannels == 2;
+                }
+                else if (id == WaveRiffChunkId.DATA_ID.getFourCC ())
+                {
+                    if (hasData || size == 0 || size >= Integer.MAX_VALUE)
+                        return false;
+                    hasData = true;
+                }
+                position += 8 + size + (size & 1);
+            }
+            return hasFormat && hasData && position == length;
         }
     }
 

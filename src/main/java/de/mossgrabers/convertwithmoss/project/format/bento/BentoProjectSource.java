@@ -68,6 +68,7 @@ import de.mossgrabers.convertwithmoss.file.AudioFileReaders;
 import de.mossgrabers.convertwithmoss.file.StreamUtils;
 import de.mossgrabers.convertwithmoss.format.music1010.Music1010Tag;
 import de.mossgrabers.convertwithmoss.format.music1010.bento.BentoInstrumentReader;
+import de.mossgrabers.convertwithmoss.format.music1010.Music1010PolyMode;
 import de.mossgrabers.convertwithmoss.project.core.AbstractProjectTask;
 import de.mossgrabers.convertwithmoss.project.core.DawProjectContainer;
 import de.mossgrabers.convertwithmoss.project.core.IMediaFiles;
@@ -94,8 +95,6 @@ public class BentoProjectSource extends AbstractProjectTask<InfoSettingsUI> impl
     private static final int    UNITS_PER_BEAT        = 48;
     /** Use the longest sequence if it takes more beats until all sequences end at the same time. */
     private static final int    MAXIMUM_SCENE_LENGTH  = 1024;
-    /** The maximum deviation from full bars to use the exact length of a loop. */
-    private static final double BAR_TOLERANCE         = 0.02;
 
 
     /** A sequence or a loop, which can be started in a scene. */
@@ -106,7 +105,7 @@ public class BentoProjectSource extends AbstractProjectTask<InfoSettingsUI> impl
         double              length;
         /** The notes of a sequence. */
         final List<Element> events = new ArrayList<> ();
-        double              stepLength;
+        double              ticksPerBeat;
         /** The settings of a loop. */
         Element             loopParams;
         File                sampleFile;
@@ -129,6 +128,8 @@ public class BentoProjectSource extends AbstractProjectTask<InfoSettingsUI> impl
     {
         String                   type;
         Track                    track;
+        /** True if the track can only play one note at a time. */
+        boolean                  isMonophonic;
         /** The slots by the value with which they are referenced in a scene, 1 is the first. */
         final Map<Integer, Slot> slots      = new TreeMap<> ();
         /** The track itself and additional tracks for loops which are played at the same time. */
@@ -335,6 +336,7 @@ public class BentoProjectSource extends AbstractProjectTask<InfoSettingsUI> impl
                 lostInstruments.add (trackInfo.track.name);
                 continue;
             }
+            this.notifier.log ("IDS_NOTIFY_READING_INSTRUMENT", trackInfo.track.name);
             final Optional<IInstrumentSource> instrument = reader.read (trackElement, trackInfo.track.name);
             if (instrument.isEmpty ())
                 continue;
@@ -399,7 +401,10 @@ public class BentoProjectSource extends AbstractProjectTask<InfoSettingsUI> impl
         if (BentoFormat.TRACK_LOOP.equals (trackInfo.type))
             assignLoops (trackElement, trackInfo, this.readLoops (trackElement, projectFile, tempo), masterChannel);
         else
+        {
+            trackInfo.isMonophonic = isMonophonic (trackElement);
             this.readSequences (trackElement, trackInfo);
+        }
         return trackInfo;
     }
 
@@ -428,8 +433,45 @@ public class BentoProjectSource extends AbstractProjectTask<InfoSettingsUI> impl
     }
 
 
+    /**
+     * Check if a multi-sample track can only play one note at a time. The pads of the other tracks
+     * have their own setting and are independent of each other.
+     *
+     * @param trackElement The track element
+     * @return True if it is monophonic
+     */
+    private static boolean isMonophonic (final Element trackElement)
+    {
+        if (!BentoFormat.TRACK_MULTI_SAMPLE.equals (trackElement.getAttribute (Music1010Tag.ATTR_TYPE)))
+            return false;
+        for (final Element cellElement: XMLUtils.getChildElementsByName (trackElement, Music1010Tag.CELL))
+            if (BentoInstrumentReader.CELL_INSTRUMENT.equals (cellElement.getAttribute (Music1010Tag.ATTR_TYPE)))
+                return XMLUtils.getIntegerAttribute (getParams (cellElement), Music1010Tag.ATTR_POLY_MODE, Music1010PolyMode.POLY_X) == 0;
+        return false;
+    }
+
+
+    /**
+     * A monophonic track only plays the last note in the file of all notes which start at the same
+     * time. This was compared with the audio which was recorded by the Bento.
+     *
+     * @param events The notes from which to remove the ones which cannot be heard
+     * @return The number of the removed notes
+     */
+    private static int removeSilentNotes (final List<Element> events)
+    {
+        final Map<Integer, Element> lastEvents = new HashMap<> ();
+        for (final Element event: events)
+            lastEvents.put (Integer.valueOf (XMLUtils.getIntegerAttribute (event, Music1010Tag.ATTR_EVENT_START, 0)), event);
+        final int size = events.size ();
+        events.removeIf (event -> lastEvents.get (Integer.valueOf (XMLUtils.getIntegerAttribute (event, Music1010Tag.ATTR_EVENT_START, 0))) != event);
+        return size - events.size ();
+    }
+
+
     private void readSequences (final Element trackElement, final TrackInfo trackInfo)
     {
+        int numberOfSilentNotes = 0;
         for (final Element cellElement: XMLUtils.getChildElementsByName (trackElement, Music1010Tag.CELL))
         {
             if (!BentoFormat.CELL_SEQUENCE.equals (cellElement.getAttribute (Music1010Tag.ATTR_TYPE)))
@@ -441,20 +483,25 @@ public class BentoProjectSource extends AbstractProjectTask<InfoSettingsUI> impl
             final Slot slot = new Slot ();
             final String name = params.getAttribute (Music1010Tag.ATTR_CELLNAME);
             slot.name = name.isBlank () ? "Seq " + (position + 1) : name;
-            if (stepLengthIndex < 0 || stepLengthIndex >= BentoFormat.STEP_LENGTHS.length)
+            if (!BentoFormat.isStepLength (stepLengthIndex))
             {
                 this.notifier.logError ("IDS_BENTO_UNKNOWN_STEP_LENGTH", trackInfo.track.name, slot.name, Integer.toString (stepLengthIndex));
                 continue;
             }
-            slot.stepLength = BentoFormat.STEP_LENGTHS[stepLengthIndex];
-            slot.length = slot.stepLength * Math.max (1, XMLUtils.getIntegerAttribute (params, Music1010Tag.ATTR_STEP_COUNT, 16));
+            final double stepLength = BentoFormat.getStepLength (stepLengthIndex);
+            slot.ticksPerBeat = BentoFormat.getTicksPerBeat (params, stepLength);
+            slot.length = stepLength * Math.max (1, XMLUtils.getIntegerAttribute (params, Music1010Tag.ATTR_STEP_COUNT, 16));
             final Element sequenceElement = XMLUtils.getChildElementByName (cellElement, Music1010Tag.SEQUENCE);
             if (sequenceElement != null)
                 for (final Element eventElement: XMLUtils.getChildElementsByName (sequenceElement, Music1010Tag.SEQUENCE_EVENT))
                     if ("note".equals (eventElement.getAttribute (Music1010Tag.ATTR_TYPE)))
                         slot.events.add (eventElement);
+            if (trackInfo.isMonophonic)
+                numberOfSilentNotes += removeSilentNotes (slot.events);
             trackInfo.slots.put (Integer.valueOf (position + 1), slot);
         }
+        if (numberOfSilentNotes > 0)
+            this.notifier.log ("IDS_BENTO_SILENT_NOTES", trackInfo.track.name, Integer.toString (numberOfSilentNotes));
     }
 
 
@@ -621,27 +668,10 @@ public class BentoProjectSource extends AbstractProjectTask<InfoSettingsUI> impl
             slot.length = detectedLength / (double) BentoFormat.LOOP_TICKS_PER_BEAT;
         else
         {
-            slot.length = estimateBeats (playedBeats);
+            slot.length = BentoFormat.estimateBeats (playedBeats);
             this.notifier.log ("IDS_BENTO_ESTIMATED_LOOP_LENGTH", slot.name, Integer.toString ((int) slot.length));
         }
         return slot;
-    }
-
-
-    /**
-     * The beat count of a loop can be set to 'Auto' and older firmware versions do not store the
-     * calculated value. If the sample has full bars in the tempo of the project use these.
-     * Otherwise, use the power of 2 which is closest to the tempo of the project.
-     *
-     * @param playedBeats The length of the sample if it is played without stretching
-     * @return The number of beats
-     */
-    static double estimateBeats (final double playedBeats)
-    {
-        final double fullBars = Math.round (playedBeats / 4.0) * 4.0;
-        if (fullBars > 0 && Math.abs (playedBeats - fullBars) < BAR_TOLERANCE)
-            return fullBars;
-        return Math.clamp (Math.pow (2, Math.round (Math.log (playedBeats) / Math.log (2))), 1, 512);
     }
 
 
@@ -904,18 +934,16 @@ public class BentoProjectSource extends AbstractProjectTask<InfoSettingsUI> impl
     {
         // The pads of these tracks do not have a pitch
         final boolean hasPads = BentoFormat.TRACK_ONE_SHOT.equals (trackInfo.type) || BentoFormat.TRACK_SLICER.equals (trackInfo.type);
-        // The ticks are relative to the step and not to a quarter note
-        final double ticksPerBeat = BentoFormat.TICKS_PER_STEP / slot.stepLength;
 
         final Notes notes = new Notes ();
         for (final Element event: slot.events)
         {
             final Note note = new Note ();
-            final double start = XMLUtils.getIntegerAttribute (event, Music1010Tag.ATTR_EVENT_START, 0) / ticksPerBeat;
+            final double start = XMLUtils.getIntegerAttribute (event, Music1010Tag.ATTR_EVENT_START, 0) / slot.ticksPerBeat;
             if (start >= slot.length)
                 continue;
             note.time = Double.valueOf (start);
-            note.duration = Double.valueOf (Math.max (1, XMLUtils.getIntegerAttribute (event, Music1010Tag.ATTR_EVENT_LENGTH, BentoFormat.TICKS_PER_STEP)) / ticksPerBeat);
+            note.duration = Double.valueOf (Math.max (1, XMLUtils.getIntegerAttribute (event, Music1010Tag.ATTR_EVENT_LENGTH, BentoFormat.TICKS_PER_STEP)) / slot.ticksPerBeat);
             final int pitch = XMLUtils.getIntegerAttribute (event, Music1010Tag.ATTR_PITCH, 0);
             final int pad = XMLUtils.getIntegerAttribute (event, Music1010Tag.ATTR_EVENT_PAD, 0);
             note.key = Math.clamp (hasPads ? BentoFormat.FIRST_PAD_NOTE + BentoFormat.swapPadRows (pad) + pitch : pitch, 0, 127);
@@ -924,6 +952,8 @@ public class BentoProjectSource extends AbstractProjectTask<InfoSettingsUI> impl
             notes.notes.add (note);
         }
         notes.notes.sort (Comparator.comparing ((final Note note) -> note.time).thenComparingInt (note -> note.key));
+        if (trackInfo.isMonophonic)
+            BentoFormat.removeOverlaps (notes);
         return notes;
     }
 

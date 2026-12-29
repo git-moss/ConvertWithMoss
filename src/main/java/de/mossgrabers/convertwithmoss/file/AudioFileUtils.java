@@ -200,6 +200,9 @@ public final class AudioFileUtils
 
         try
         {
+            // Reading all of the audio data takes long on slow drives
+            if (WaveFile.isIntact (wavFile))
+                return true;
             final WaveFile waveFile = new WaveFile (wavFile, true);
             return checkSampleFile (wavFile.getAbsolutePath (), waveFile, notifier);
         }

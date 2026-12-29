@@ -2,7 +2,7 @@
 // (c) 2019-2026
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
-package de.mossgrabers.convertwithmoss.project.format.reaper.model;
+package de.mossgrabers.convertwithmoss.format.reaper.model;
 
 import java.text.ParseException;
 import java.util.ArrayList;
@@ -16,6 +16,15 @@ import java.util.List;
  */
 public class ReaperProject
 {
+    /** The chunk of a track. */
+    public static final String  CHUNK_TRACK    = "TRACK";
+    /** The chunk with the plug-ins of a track. */
+    public static final String  CHUNK_FXCHAIN  = "FXCHAIN";
+    /** The chunk of a VST plug-in. */
+    public static final String  CHUNK_VST      = "VST";
+    /** The state of the next plug-in: 1 if it is bypassed and 1 if it is offline. */
+    public static final String  FXCHAIN_BYPASS = "BYPASS";
+
     private static final String PROJECT_CHUNK  = "REAPER_PROJECT";
     private static final char   START_OF_CHUNK = '<';
     private static final char   END_OF_CHUNK   = '>';

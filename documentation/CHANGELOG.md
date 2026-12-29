@@ -2,7 +2,7 @@
 
 ## 23.0.0 (work-in-progress)
 
-* New: ProjectConverter is integrated: DAW projects can be converted between Cockos Reaper, DAWproject, the 1010music Bento and the Akai MPC 3.
+* New: ProjectConverter is integrated: DAW projects can be converted between Cockos Reaper, DAWproject, the 1010music Bento and blackbox and the Akai MPC 3.
   * New: The buttons 'Multi-Samples' and 'Projects' switch between the two kinds of conversions. Each one has its own source, destination and formats. The last used one is selected again after a restart.
   * New: All projects of a folder and its sub-folders can be converted at once. If there is an error in one of them, the next one is converted. The failed ones are listed at the end.
   * New: 'Analyse' reads the projects and shows what is not supported without writing them.
@@ -12,9 +12,11 @@
   * Fixed: Reaper to DAWproject: The length and sample rate of WAV files which contain another chunk before the format (e.g. written by Cubase) were wrong, since they were detected as MP3.
   * New: The automation of the enabled state (mute) of sends is converted between DAWproject and Reaper.
   * New: Projects of the Akai MPC 3 (*.xpj) can be read and written: sequences, songs (only reading), the clip matrix, locators, mixer settings, notes and audio tracks. The arrangement becomes a sequence and the scenes become the rows of the clip matrix. Written projects require MPC 3.10.
-  * New: The multi-samples and drum kits of the tracks are converted between the 1010music Bento and the Akai MPC 3, including their samples. Before, only the notes of these tracks were converted.
+  * New: The multi-samples and drum kits of the tracks are converted between the 1010music Bento and blackbox, the Akai MPC 3 and Reaper (ReaSamplOmatic5000), including their samples. Before, only the notes of these tracks were converted.
+  * New: Presets of the 1010music blackbox can be read and written as projects: sequences, song scenes, clips, multi-samples and drum sounds. Written presets require firmware 3.0. The 16 pads are distributed evenly to the tracks, the log lists the sounds for which no pad is left.
 * Improved: The command line returns an exit code: 0 if there was no error, 1 if at least one file could not be converted and 2 if the arguments are wrong. Before, it was 0 in nearly all cases. Please check scripts which rely on it.
 * Improved: Conversions are faster. The processing options (e.g. re-sampling, normalizing and trimming) use all cores of the processor and converting the sample frequency needs less time, e.g. for the Yamaha YSFC format. Formats which need to convert the samples (e.g. Kontakt, SoundFont 2 and the 1010music formats) do not create temporary files anymore.
+* Improved: The check if a WAV file can be used only reads its header, which is much faster if the samples are stored on a slow drive.
 * 1010music bento
   * New: The kits of one-shot tracks are read as drum kits, each pad is mapped to its MIDI note (36 to 51).
   * New: Projects and patches of firmware 1.6 (version 3) can be read.
@@ -23,9 +25,19 @@
   * Fixed: The pitch setting of a multi-sample was ignored.
   * Fixed: Written multi-samples were about 11 dB too loud and did not react to the velocity. The influence of the velocity on the level is now written to the matching setting (velamount) instead of the modulation matrix.
   * Fixed: The influence of the velocity on the level was ignored when reading, e.g. 80% of the factory patch '10 Grand' and 0% of most others. All of them were converted with the full influence.
+  * Fixed: The times of the envelope were wrong, e.g. a release of 28% was read as 1.8 seconds but the sound is nearly silent after half a second. They were measured on a Bento and now also contain the curves.
   * Fixed: If one track of a project had no samples, none of its multi-samples was converted.
+* 1010music blackbox
+  * Fixed: The influence of the velocity on the level was written much too strong (the velocity 64 was 34 dB quieter than 127 instead of 12 dB) and high velocities were too loud. It is now converted as measured on a blackbox.
+  * Fixed: The times of the envelope were wrong, see 1010music bento. They were measured on a blackbox and are identical.
+  * Fixed: If a preset contains several multi-samples, each of them contained the samples of all multi-samples.
+  * Fixed: Pads whose level does not depend on the velocity were read with the full influence. The influence of the pads of a kit was ignored.
+  * Fixed: Pads of a kit which react to the velocity were read about 5 dB too quiet (with the default setting of the blackbox).
+  * Fixed: The samples were not found on macOS and Linux ('Sample file does not exist').
 * Akai MPC / Force
   * Fixed: The velocity sensitivity of MPC 3 programs, tracks and projects (XPM in JSON format, XTY, XTD, XPJ) was neither read nor written, the full sensitivity was always used.
+* Cockos Reaper
+  * New: Tracks with ReaSamplOmatic5000 plug-ins can be read from projects, track templates and FX chains and written. A preset is written as a track template, libraries and performances as a project with one track for each multi-sample.
 * Sample files
   * New: MP3 samples are supported as a source, also if they are stored inside of a WAV file. The option is off by default.
 

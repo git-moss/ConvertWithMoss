@@ -52,6 +52,7 @@ public class MPC3ProjectFile
     /** Tracks and clips which are not part of an empty project, written by firmware 3.7. */
     private static final String  TEMPLATE_PARTS      = "de/mossgrabers/convertwithmoss/templates/mpc/project-parts-template.json";
     private static final String  TAG_PROGRAM         = "program";
+    private static final String  TAG_SAMPLES         = "samples";
     /** Projects require MPC 3.10, all versions since 3.4 support 8 layers in a key-group. */
     private static final int     LAYER_LIMIT         = 8;
     /** The smallest mixer volume which is converted to dB, avoids an infinite value. */
@@ -115,7 +116,7 @@ public class MPC3ProjectFile
         this.root = (ObjectNode) this.mapper.readTree (Functions.textFileFor (TEMPLATE));
         this.dataNode = (ObjectNode) this.root.get ("data");
         this.parts = (ObjectNode) this.mapper.readTree (Functions.textFileFor (TEMPLATE_PARTS));
-        this.samplesNode = (ArrayNode) this.dataNode.get ("samples");
+        this.samplesNode = (ArrayNode) this.dataNode.get (TAG_SAMPLES);
         this.samplesNode.removeAll ();
 
         // The first track of the template is the key-group track, all others are the bus tracks
@@ -200,7 +201,7 @@ public class MPC3ProjectFile
         for (final JsonNode sampleNode: trackSamplesNode)
             this.addSample (sampleNode);
         // Since program version 6 the program lists the samples which it needs as well
-        if (trackNode.path (TAG_PROGRAM).get ("samples") instanceof final ArrayNode programSamplesNode)
+        if (trackNode.path (TAG_PROGRAM).get (TAG_SAMPLES) instanceof final ArrayNode programSamplesNode)
         {
             programSamplesNode.removeAll ();
             for (final JsonNode sampleNode: trackSamplesNode)
@@ -231,7 +232,7 @@ public class MPC3ProjectFile
     private void addTrackNode (final ObjectNode trackNode, final String trackName, final IInstrumentSource instrumentSource)
     {
         // The project lists the samples of all tracks, only older track versions have a list
-        if (trackNode.get ("samples") instanceof final ArrayNode samplesOfTrackNode)
+        if (trackNode.get (TAG_SAMPLES) instanceof final ArrayNode samplesOfTrackNode)
             samplesOfTrackNode.removeAll ();
         trackNode.put ("name", trackName);
         trackNode.put ("colour", TRACK_COLOURS[this.tracks.size () % TRACK_COLOURS.length]);

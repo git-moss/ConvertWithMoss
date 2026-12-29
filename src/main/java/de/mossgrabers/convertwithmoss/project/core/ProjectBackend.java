@@ -23,6 +23,8 @@ import de.mossgrabers.convertwithmoss.core.utils.UniqueName;
 import de.mossgrabers.convertwithmoss.project.core.ProjectSettings.ExistingProjects;
 import de.mossgrabers.convertwithmoss.project.format.bento.BentoProjectDestination;
 import de.mossgrabers.convertwithmoss.project.format.bento.BentoProjectSource;
+import de.mossgrabers.convertwithmoss.project.format.blackbox.BlackboxProjectDestination;
+import de.mossgrabers.convertwithmoss.project.format.blackbox.BlackboxProjectSource;
 import de.mossgrabers.convertwithmoss.project.format.dawproject.DawProjectDestination;
 import de.mossgrabers.convertwithmoss.project.format.dawproject.DawProjectSource;
 import de.mossgrabers.convertwithmoss.project.format.mpc.MPCProjectDestination;
@@ -81,8 +83,8 @@ public class ProjectBackend
     public ProjectBackend (final INotifier notifier)
     {
         this.notifier = notifier;
-        this.sources = List.of (new MPCProjectSource (notifier), new BentoProjectSource (notifier), new DawProjectSource (notifier), new ReaperProjectSource (notifier));
-        this.destinations = List.of (new MPCProjectDestination (notifier), new BentoProjectDestination (notifier), new DawProjectDestination (notifier), new ReaperProjectDestination (notifier));
+        this.sources = List.of (new MPCProjectSource (notifier), new BentoProjectSource (notifier), new BlackboxProjectSource (notifier), new DawProjectSource (notifier), new ReaperProjectSource (notifier));
+        this.destinations = List.of (new MPCProjectDestination (notifier), new BentoProjectDestination (notifier), new BlackboxProjectDestination (notifier), new DawProjectDestination (notifier), new ReaperProjectDestination (notifier));
     }
 
 

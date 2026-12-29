@@ -93,8 +93,11 @@ public class MPCProjectSource extends AbstractProjectTask<InfoSettingsUI> implem
     private static final String MSG_SENDS          = "IDS_MPC_SENDS_NOT_CONVERTED";
     private static final String MSG_SUBMIX         = "IDS_MPC_SUBMIX_CONVERTED";
     private static final String MSG_PLUGINS        = "IDS_MPC_PLUGINS_NOT_CONVERTED";
+    private static final String TAG_LENGTH         = "length";
     private static final String TAG_PROGRAM        = "program";
     private static final String TAG_TRANSPOSITION  = "transposition";
+    private static final String TAG_VALUE          = "value";
+    private static final String TAG_VOLUME         = "volume";
 
 
     /** The state of one conversion. */
@@ -102,6 +105,7 @@ public class MPCProjectSource extends AbstractProjectTask<InfoSettingsUI> implem
     {
         File                           sourceFile;
         DawProjectContainer            dawProject;
+        IMediaFiles                    mediaFiles;
         double                         tempo;
         /** The tracks by their name, which are used as references in the clips. */
         final Map<String, TrackInfo>   tracks      = new LinkedHashMap<> ();
@@ -188,6 +192,7 @@ public class MPCProjectSource extends AbstractProjectTask<InfoSettingsUI> implem
             final Conversion conversion = new Conversion ();
             conversion.sourceFile = sourceFile.getAbsoluteFile ();
             conversion.dawProject = dawProject;
+            conversion.mediaFiles = mediaFiles;
 
             final List<PlacedSequence> sequences = placeSequences (dataNode);
             convertTransport (dataNode, sequences, conversion);
@@ -203,7 +208,7 @@ public class MPCProjectSource extends AbstractProjectTask<InfoSettingsUI> implem
                 final TrackInfo trackInfo = convertTrack (dataNode, trackNode, programType, masterTrack.channel, conversion);
                 conversion.tracks.put (trackInfo.track.name, trackInfo);
                 project.structure.add (trackInfo.track);
-                this.readInstrument (reader, dataNode, trackNode, trackInfo, conversion);
+                readInstrument (reader, dataNode, trackNode, trackInfo, conversion);
             }
             project.structure.add (masterTrack);
 
@@ -252,7 +257,7 @@ public class MPCProjectSource extends AbstractProjectTask<InfoSettingsUI> implem
     {
         final Map<Integer, JsonNode> sequences = new TreeMap<> ();
         for (final JsonNode sequenceNode: dataNode.path ("sequences"))
-            sequences.put (Integer.valueOf (sequenceNode.path ("key").asInt ()), sequenceNode.path ("value"));
+            sequences.put (Integer.valueOf (sequenceNode.path ("key").asInt ()), sequenceNode.path (TAG_VALUE));
 
         final List<JsonNode> order = new ArrayList<> ();
         for (final JsonNode songNode: dataNode.path ("songs"))
@@ -385,7 +390,7 @@ public class MPCProjectSource extends AbstractProjectTask<InfoSettingsUI> implem
         masterTrack.channel = new Channel ();
         masterTrack.channel.role = MixerRole.MASTER;
         // Same limit as for Reaper projects
-        final double gain = MPC3ProjectFile.volumeToDb (mixerNode.path ("volume").asDouble (MPC3ProjectFile.VOLUME_0_DB));
+        final double gain = MPC3ProjectFile.volumeToDb (mixerNode.path (TAG_VOLUME).asDouble (MPC3ProjectFile.VOLUME_0_DB));
         if (gain > 0)
             this.notifier.logError ("IDS_NOTIFY_MASTER_VOLUME_TOO_HIGH");
         masterTrack.channel.volume = Utility.createRealParameter (Unit.LINEAR, 0.0, 1.0, toVolume (Math.min (0, gain)));
@@ -417,7 +422,7 @@ public class MPCProjectSource extends AbstractProjectTask<InfoSettingsUI> implem
         // The transposition would select other pads
         trackInfo.transposition = trackInfo.isDrum ? 0 : trackNode.path (TAG_TRANSPOSITION).asInt (0);
         trackInfo.velocityScale = trackNode.path ("velocityScale").asDouble (1);
-        trackInfo.length = trackNode.path ("lengthFollowsSequenceLength").asBoolean (true) ? 0 : toBeats (trackNode, "length");
+        trackInfo.length = trackNode.path ("lengthFollowsSequenceLength").asBoolean (true) ? 0 : toBeats (trackNode, TAG_LENGTH);
 
         final Track track = new Track ();
         trackInfo.track = track;
@@ -467,7 +472,7 @@ public class MPCProjectSource extends AbstractProjectTask<InfoSettingsUI> implem
 
     private static double getGain (final JsonNode mixableNode)
     {
-        return MPC3ProjectFile.volumeToDb (mixableNode.path ("volume").asDouble (MPC3ProjectFile.VOLUME_0_DB));
+        return MPC3ProjectFile.volumeToDb (mixableNode.path (TAG_VOLUME).asDouble (MPC3ProjectFile.VOLUME_0_DB));
     }
 
 
@@ -502,7 +507,7 @@ public class MPCProjectSource extends AbstractProjectTask<InfoSettingsUI> implem
      * @param conversion The conversion
      * @throws IOException Could not read a sample
      */
-    private void readInstrument (final MPC3FileReader reader, final JsonNode dataNode, final JsonNode trackNode, final TrackInfo trackInfo, final Conversion conversion) throws IOException
+    private static void readInstrument (final MPC3FileReader reader, final JsonNode dataNode, final JsonNode trackNode, final TrackInfo trackInfo, final Conversion conversion) throws IOException
     {
         if (!MPC3FileReader.isSampleTrack (trackNode))
             return;
@@ -557,7 +562,7 @@ public class MPCProjectSource extends AbstractProjectTask<InfoSettingsUI> implem
                 final TrackInfo trackInfo = conversion.tracks.get (entryNode.path ("key").asText ());
                 if (trackInfo == null)
                     continue;
-                final JsonNode clipNode = entryNode.path ("value");
+                final JsonNode clipNode = entryNode.path (TAG_VALUE);
                 final double start = toBeats (clipNode, "startPulses");
                 // The loop is a copy of the one of the sequence. A track can be shorter than the
                 // sequence, then it is repeated
@@ -632,7 +637,7 @@ public class MPCProjectSource extends AbstractProjectTask<InfoSettingsUI> implem
         int transposition = 0;
         for (final JsonNode sequenceNode: dataNode.path ("sequences"))
             if (sequenceNode.path ("key").asInt () == dataNode.path ("currentSequence").asInt (0))
-                transposition = sequenceNode.path ("value").path (TAG_TRANSPOSITION).asInt (0);
+                transposition = sequenceNode.path (TAG_VALUE).path (TAG_TRANSPOSITION).asInt (0);
 
         int row = 0;
         for (final JsonNode rowNode: dataNode.path ("sharedClipMatrixData"))
@@ -644,7 +649,7 @@ public class MPCProjectSource extends AbstractProjectTask<InfoSettingsUI> implem
             for (final JsonNode entryNode: rowNode.path ("clips"))
             {
                 final TrackInfo trackInfo = conversion.tracks.get (entryNode.path ("key").asText ());
-                final Clip clip = trackInfo == null ? null : this.createSceneClip (entryNode.path ("value"), trackInfo, transposition, conversion);
+                final Clip clip = trackInfo == null ? null : this.createSceneClip (entryNode.path (TAG_VALUE), trackInfo, transposition, conversion);
                 if (clip != null)
                     clips.put (trackInfo, clip);
             }
@@ -782,7 +787,7 @@ public class MPCProjectSource extends AbstractProjectTask<InfoSettingsUI> implem
         }
         final Note note = new Note ();
         note.time = Double.valueOf (time);
-        note.duration = Double.valueOf (Math.max (1, noteNode.path ("length").asInt (1)) / (double) MPCFormat.PULSES_PER_BEAT);
+        note.duration = Double.valueOf (Math.max (1, noteNode.path (TAG_LENGTH).asInt (1)) / (double) MPCFormat.PULSES_PER_BEAT);
         note.key = key + keyOffset;
         note.channel = trackInfo.isDrum ? MPCFormat.DRUM_CHANNEL : 0;
         note.velocity = Double.valueOf (Math.max (1.0 / 127.0, velocity));
@@ -827,7 +832,7 @@ public class MPCProjectSource extends AbstractProjectTask<InfoSettingsUI> implem
                 envelope.target.expression = parameter == MPCFormat.PARAMETER_PITCH_BEND ? ExpressionType.PITCH_BEND : ExpressionType.CHANNEL_PRESSURE;
             return envelope;
         });
-        points.points.add (Utility.createPoint (time, Math.clamp (automationNode.path ("value").asDouble (0), 0, 1), Interpolation.HOLD));
+        points.points.add (Utility.createPoint (time, Math.clamp (automationNode.path (TAG_VALUE).asDouble (0), 0, 1), Interpolation.HOLD));
     }
 
 
@@ -872,7 +877,7 @@ public class MPCProjectSource extends AbstractProjectTask<InfoSettingsUI> implem
         final boolean isWarped = audioNode.path ("warpEnable").asBoolean (false);
         final double audioTempo = audioNode.path ("tempo").asDouble (0);
         final double beatsPerSecond = (isWarped && audioTempo > 0 ? audioTempo : conversion.tempo) / 60.0;
-        double length = toBeats (audioNode, "length");
+        double length = toBeats (audioNode, TAG_LENGTH);
         if (length <= 0)
             length = ((sliceEnd > sliceStart ? sliceEnd : fileDuration) - sliceStart) * beatsPerSecond;
         if (length <= 0 || fileDuration <= 0)
@@ -883,7 +888,7 @@ public class MPCProjectSource extends AbstractProjectTask<InfoSettingsUI> implem
 
         final String path = conversion.samplePaths.computeIfAbsent (audioFile, file -> {
             final String uniquePath = UniqueName.create ("samples/" + file.getName (), conversion.samplePaths::containsValue);
-            conversion.dawProject.getMediaFiles ().add (uniquePath, file);
+            conversion.mediaFiles.add (uniquePath, file);
             return uniquePath;
         });
         final Audio audio = Utility.createAudio (path, (int) sampleRate, fileFormat.getFormat ().getChannels (), fileDuration);
@@ -917,7 +922,7 @@ public class MPCProjectSource extends AbstractProjectTask<InfoSettingsUI> implem
      */
     private static Timeline addExpressions (final Warps warps, final JsonNode audioNode)
     {
-        final double volume = audioNode.path ("volume").asDouble (MPCFormat.AUDIO_VOLUME_0_DB) / MPCFormat.AUDIO_VOLUME_0_DB;
+        final double volume = audioNode.path (TAG_VOLUME).asDouble (MPCFormat.AUDIO_VOLUME_0_DB) / MPCFormat.AUDIO_VOLUME_0_DB;
         final double transpose = audioNode.path ("coarseTune").asInt (0) + audioNode.path ("fineTune").asInt (0) / 100.0;
         final boolean hasVolume = Math.abs (volume - 1) > 0.001;
         if (!hasVolume && transpose == 0)

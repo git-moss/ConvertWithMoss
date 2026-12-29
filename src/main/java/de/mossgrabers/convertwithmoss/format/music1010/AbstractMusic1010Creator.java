@@ -247,17 +247,12 @@ public abstract class AbstractMusic1010Creator extends AbstractWavCreator<Music1
      * Creates the velocity modulation matrix entry for the volume.
      *
      * @param document The XML document
-     * @param slotElement The element to which to add the modulation matrix entries
-     * @param multisampleSource The multi-sample
+     * @param slotElement The element to which to add the modulation matrix entry
+     * @param amount The modulation amount in the range of [-1000..1000]
      */
-    protected static void createVolumeVelocityModulator (final Document document, final Element slotElement, final IMultisampleSource multisampleSource)
+    protected static void createVolumeVelocityModulator (final Document document, final Element slotElement, final int amount)
     {
-        final Optional<Double> globalAmplitudeVelocity = multisampleSource.getGlobalAmplitudeVelocity ();
-        if (globalAmplitudeVelocity.isPresent ())
-        {
-            final double depth = globalAmplitudeVelocity.get ().doubleValue ();
-            createModulator (document, slotElement, "velocity", "gaindb", (int) Math.round (MathUtils.denormalize (depth, -1000, 1000)));
-        }
+        createModulator (document, slotElement, "velocity", "gaindb", amount);
     }
 
 

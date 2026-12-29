@@ -2,7 +2,7 @@
 // (c) 2019-2026
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
-package de.mossgrabers.convertwithmoss.project.format.reaper.model;
+package de.mossgrabers.convertwithmoss.format.reaper.model;
 
 import java.util.ArrayList;
 import java.util.List;
