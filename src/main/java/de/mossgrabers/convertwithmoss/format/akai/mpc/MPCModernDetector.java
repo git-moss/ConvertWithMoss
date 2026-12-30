@@ -67,16 +67,16 @@ import de.mossgrabers.tools.XMLUtils;
  */
 public class MPCModernDetector extends AbstractDetector<MPCKeygroupDetectorUI>
 {
-    private static final String    IDS_NOTIFY_ERR_LOAD_FILE            = "IDS_NOTIFY_ERR_LOAD_FILE";
-    private static final String    IDS_MPC_COULD_NOT_PARSE_ZONE_PLAY   = "IDS_MPC_COULD_NOT_PARSE_ZONE_PLAY";
-    private static final String    BAD_METADATA_FILE                   = "IDS_NOTIFY_ERR_BAD_METADATA_FILE";
+    private static final String    IDS_NOTIFY_ERR_LOAD_FILE          = "IDS_NOTIFY_ERR_LOAD_FILE";
+    private static final String    IDS_MPC_COULD_NOT_PARSE_ZONE_PLAY = "IDS_MPC_COULD_NOT_PARSE_ZONE_PLAY";
+    private static final String    BAD_METADATA_FILE                 = "IDS_NOTIFY_ERR_BAD_METADATA_FILE";
 
-    private static final String    TAG_PROGRAM                         = "program";
-    private static final String    TAG_TRANSPOSE                       = "transpose";
+    private static final String    TAG_PROGRAM                       = "program";
+    private static final String    TAG_TRANSPOSE                     = "transpose";
     /** The removed program type of MPC 2 which is loaded as a drum program. */
-    private static final String    TYPE_CLIP                           = "Clip";
+    private static final String    TYPE_CLIP                         = "Clip";
 
-    private static final String [] ENDINGS_PRESET                      =
+    private static final String [] ENDINGS_PRESET                    =
     {
         ".xpm",
         ".xpj",
@@ -84,7 +84,7 @@ public class MPCModernDetector extends AbstractDetector<MPCKeygroupDetectorUI>
         ".xtd"
     };
 
-    private static final String [] ENDINGS_PERFORMANCES                =
+    private static final String [] ENDINGS_PERFORMANCES              =
     {
         ".xpj",
         ".xty",

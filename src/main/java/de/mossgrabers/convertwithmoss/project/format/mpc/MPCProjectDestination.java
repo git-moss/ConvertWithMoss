@@ -267,7 +267,7 @@ public class MPCProjectDestination extends AbstractProjectTask<InfoSettingsUI> i
         if (contents.values ().stream ().anyMatch (content -> content.getEnd () > maximum + TrackContent.TOLERANCE))
         {
             this.notifier.logError ("IDS_MPC_ARRANGEMENT_TOO_LONG", Integer.toString (MPCFormat.MAXIMUM_BARS));
-            contents.replaceAll ( (_, content) -> content.slice (0, maximum));
+            contents.replaceAll ((_, content) -> content.slice (0, maximum));
         }
         return contents;
     }

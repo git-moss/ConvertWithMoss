@@ -32,8 +32,8 @@ public class SampleNames
 
     /**
      * The names of the zones are used as the names of the sample files. Zones which play the same
-     * sample keep the same name but different samples need to have different names, also if they are
-     * used by different tracks.
+     * sample keep the same name but different samples need to have different names, also if they
+     * are used by different tracks.
      *
      * @param zones The zones to rename
      * @param isTrimmed True if only the played part of a sample is stored. Zones which play

@@ -33,8 +33,8 @@ public class ZoneTools
 
     /**
      * The names of the zones are used as the names of the sample files. Zones which play the same
-     * sample keep the same name but different samples need to have different names, also if they are
-     * used by different tracks.
+     * sample keep the same name but different samples need to have different names, also if they
+     * are used by different tracks.
      *
      * @param zones The zones to rename
      * @param isTrimmed True if only the played part of a sample is stored. Zones which play
@@ -69,7 +69,8 @@ public class ZoneTools
 
 
     /**
-     * Create a source for a pad which can only play 1 sample. Uses the zone of the highest velocity.
+     * Create a source for a pad which can only play 1 sample. Uses the zone of the highest
+     * velocity.
      *
      * @param zones The zones of the pad
      * @return The source, contains 1 group with 1 zone

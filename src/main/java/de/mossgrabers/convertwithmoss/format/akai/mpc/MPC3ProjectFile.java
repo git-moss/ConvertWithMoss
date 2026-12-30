@@ -182,7 +182,8 @@ public class MPC3ProjectFile
     /**
      * Add an audio track.
      *
-     * @param instrumentSource Provides the name and the mixer settings, the multi-sample is not used
+     * @param instrumentSource Provides the name and the mixer settings, the multi-sample is not
+     *            used
      */
     public void addAudioTrack (final IInstrumentSource instrumentSource)
     {

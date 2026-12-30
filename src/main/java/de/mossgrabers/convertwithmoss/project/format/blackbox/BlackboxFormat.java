@@ -6,8 +6,8 @@ package de.mossgrabers.convertwithmoss.project.format.blackbox;
 
 /**
  * Constants of the preset files of the 1010music blackbox. A preset has 16 pads, 16 sequences with
- * up to 4 layers and up to 32 song sections (called scenes since firmware 3). A pad plays a
- * sample, a loop, slices or a multi-sample.
+ * up to 4 layers and up to 32 song sections (called scenes since firmware 3). A pad plays a sample,
+ * a loop, slices or a multi-sample.
  *
  * @author Jürgen Moßgraber
  */

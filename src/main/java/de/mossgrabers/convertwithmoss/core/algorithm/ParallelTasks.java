@@ -19,28 +19,28 @@ import javax.sound.sampled.UnsupportedAudioFileException;
 
 
 /**
- * Processes several audio samples at the same time to use all cores of the processor. The tasks must
- * be independent of each other, therefore the result is the same as if they are executed one after
- * the other.
+ * Processes several audio samples at the same time to use all cores of the processor. The tasks
+ * must be independent of each other, therefore the result is the same as if they are executed one
+ * after the other.
  *
  * @author Jürgen Moßgraber
  */
 final class ParallelTasks
 {
     /** It is not worth to use several threads if there are fewer bytes to process in total. */
-    private static final int             MINIMUM_SIZE     = 200000;
+    private static final int             MINIMUM_SIZE    = 200000;
     /**
      * The memory which is required for the conversion of 1 byte of audio data. The audio is
      * converted to double values (8 bytes for each 2 or 3 bytes) and exists several times.
      */
-    private static final int             MEMORY_FACTOR    = 16;
+    private static final int             MEMORY_FACTOR   = 16;
     /** The part of the maximum memory which can be used by all tasks together. */
-    private static final int             MEMORY_DIVISOR   = 4;
-    private static final int             NUMBER_OF_CORES  = Runtime.getRuntime ().availableProcessors ();
+    private static final int             MEMORY_DIVISOR  = 4;
+    private static final int             NUMBER_OF_CORES = Runtime.getRuntime ().availableProcessors ();
 
     // The threads end automatically if they are not used for a minute and do not prevent the
     // application from closing
-    private static final ExecutorService EXECUTOR         = Executors.newCachedThreadPool (WorkerThread::new);
+    private static final ExecutorService EXECUTOR        = Executors.newCachedThreadPool (WorkerThread::new);
 
 
     /** A task which processes one of several elements. */
@@ -87,8 +87,9 @@ final class ParallelTasks
      * no further ones are started and the error of the first element with an error is thrown.
      *
      * @param count The number of elements
-     * @param largestSize The number of bytes of the largest audio data to process. Limits the number
-     *            of tasks which are executed at the same time, so that the memory is sufficient
+     * @param largestSize The number of bytes of the largest audio data to process. Limits the
+     *            number of tasks which are executed at the same time, so that the memory is
+     *            sufficient
      * @param task The task to execute
      * @throws IOException Could not read or convert a sample
      * @throws UnsupportedAudioFileException The audio format is not supported

@@ -297,8 +297,8 @@ public abstract class AbstractDetector<T extends ICoreTaskSettings> extends Abst
 
 
     /**
-     * Test if the given file or folder is a source of this detector with the current
-     * configuration. Only the name of a file is tested but not its content.
+     * Test if the given file or folder is a source of this detector with the current configuration.
+     * Only the name of a file is tested but not its content.
      *
      * @param file The file or folder to test
      * @return True if it is a source

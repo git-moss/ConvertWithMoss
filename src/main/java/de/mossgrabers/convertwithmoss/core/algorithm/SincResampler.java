@@ -23,11 +23,11 @@ import java.util.List;
 public final class SincResampler
 {
     /** The number of zero crossings of the sinc kernel on each side of its center. */
-    private static final int             ZERO_CROSSINGS     = 24;
+    private static final int           ZERO_CROSSINGS     = 24;
     /** The number of kernel values which are pre-calculated per zero crossing. */
-    private static final int             STEPS_PER_CROSSING = 128;
+    private static final int           STEPS_PER_CROSSING = 128;
     /** The beta parameter of the Kaiser window, which gives about -100 dB of stop band. */
-    private static final double          KAISER_BETA        = 9.0;
+    private static final double        KAISER_BETA        = 9.0;
     /**
      * The cut-off is placed at this fraction of the Nyquist frequency instead of exactly at it. A
      * filter of a finite length has a transition band, and centering that band on the Nyquist
@@ -35,24 +35,24 @@ public final class SincResampler
      * converted to 48 kHz: the energy above the source Nyquist frequency is -56 dB at a factor of
      * 1.0 and -79 dB at this one, at the cost of 1.8 dB of the content above 15.2 kHz.
      */
-    private static final double          PASS_BAND          = 0.95;
+    private static final double        PASS_BAND          = 0.95;
     /**
      * The number of fractional positions for which the kernel weights of a loop are calculated
      * once, the weights in between are interpolated linearly. The error of the interpolation is
      * below -120 dB.
      */
-    private static final int             LOOP_PHASES        = 2048;
+    private static final int           LOOP_PHASES        = 2048;
 
     /**
      * The number of combinations of sample rates for which the weights are kept. Nearly always only
      * one is used, but the weights of unusual sample rates might need a lot of memory.
      */
-    private static final int             MAXIMUM_LATTICES   = 4;
+    private static final int           MAXIMUM_LATTICES   = 4;
 
-    private static final double []       KERNEL             = createKernel ();
+    private static final double []     KERNEL             = createKernel ();
 
     /** The most recently used weights, the first one was not used for the longest time. */
-    private static final List<Lattice>   LATTICES           = new ArrayList<> ();
+    private static final List<Lattice> LATTICES           = new ArrayList<> ();
 
 
     /**

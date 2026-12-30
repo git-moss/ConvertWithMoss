@@ -184,13 +184,23 @@ public class DiskImageIdentifier
      */
     private static IsoFormat identifyImage (final byte [] image)
     {
-        if (image.length == MirageFile.FILE_LENGTH)
-            return MirageFile.isMirageDisk (image) ? IsoFormat.ENSONIQ_MIRAGE : IsoFormat.UNKNOWN;
+
         // The disks of the Emulators have no signature but nothing else has this odd size
-        if (image.length == Emulator1Constants.IMAGE_SIZE)
-            return IsoFormat.EMULATOR_1;
-        if (image.length == Emulator2Constants.IMAGE_SIZE)
-            return IsoFormat.EMULATOR_2;
+        switch (image.length)
+        {
+            case MirageFile.FILE_LENGTH -> {
+                return MirageFile.isMirageDisk (image) ? IsoFormat.ENSONIQ_MIRAGE : IsoFormat.UNKNOWN;
+            }
+            case Emulator1Constants.IMAGE_SIZE -> {
+                return IsoFormat.EMULATOR_1;
+            }
+            case Emulator2Constants.IMAGE_SIZE -> {
+                return IsoFormat.EMULATOR_2;
+            }
+            default -> {
+                // Intentionally empty
+            }
+        }
 
         final IsoFormat isoFormat = identifyStart (image);
         final boolean isMPC2000 = isoFormat == IsoFormat.AKAI_MPC2000 || isoFormat == IsoFormat.AKAI_MPC2000XL;

@@ -310,7 +310,8 @@ public class BlackboxProjectDestination extends AbstractProjectTask<ClipsSourceS
         final List<Song> shortSongs = splitter.splitArrangement (NORMAL_LENGTH);
         if (shortSongs.isEmpty ())
             return null;
-        // Longer scenes need less pads for loops. Ignore the markers only if more of the arrangement
+        // Longer scenes need less pads for loops. Ignore the markers only if more of the
+        // arrangement
         // can be converted without them
         final List<Song> longSongs = splitter.splitArrangement (MAXIMUM_LENGTH);
         SongPlan result = null;
@@ -370,8 +371,8 @@ public class BlackboxProjectDestination extends AbstractProjectTask<ClipsSourceS
 
 
     /**
-     * Create a scene. Its length is the one of the longest sequence, shorter sequences and loops are
-     * repeated.
+     * Create a scene. Its length is the one of the longest sequence, shorter sequences and loops
+     * are repeated.
      *
      * @param songPlan The tracks and the previous scenes
      * @param section The section
@@ -401,7 +402,7 @@ public class BlackboxProjectDestination extends AbstractProjectTask<ClipsSourceS
             final TrackContent content = track.sections.get (index).slice (0, length);
             final String key = length + "\n" + content.createKey ();
             if (track.isAudio)
-                scene.loops.add (track.loops.stream ().filter (loop -> loop.key.equals (key)).findFirst ().orElseGet ( () -> {
+                scene.loops.add (track.loops.stream ().filter (loop -> loop.key.equals (key)).findFirst ().orElseGet (() -> {
                     final Loop loop = new Loop ();
                     loop.track = track;
                     loop.name = scene.name;
@@ -411,7 +412,7 @@ public class BlackboxProjectDestination extends AbstractProjectTask<ClipsSourceS
                     return loop;
                 }));
             else
-                scene.patterns.add (track.patterns.stream ().filter (pattern -> pattern.key.equals (key)).findFirst ().orElseGet ( () -> {
+                scene.patterns.add (track.patterns.stream ().filter (pattern -> pattern.key.equals (key)).findFirst ().orElseGet (() -> {
                     final Pattern pattern = new Pattern ();
                     pattern.track = track;
                     pattern.name = scene.name;
@@ -427,8 +428,9 @@ public class BlackboxProjectDestination extends AbstractProjectTask<ClipsSourceS
 
     /**
      * Assign the pads to the multi-samples, the sounds of the drum kits and the loops. If there are
-     * not enough pads, the sounds which are not audible are dropped first. The others are distributed
-     * evenly: each track gets a pad for its most important sound, then for the second one, ...
+     * not enough pads, the sounds which are not audible are dropped first. The others are
+     * distributed evenly: each track gets a pad for its most important sound, then for the second
+     * one, ...
      *
      * @param songPlan The song
      */
@@ -828,8 +830,8 @@ public class BlackboxProjectDestination extends AbstractProjectTask<ClipsSourceS
 
 
     /**
-     * Get the length of the steps of a sequence. Longer steps than 1/16 are only used if there would
-     * be too many of them.
+     * Get the length of the steps of a sequence. Longer steps than 1/16 are only used if there
+     * would be too many of them.
      *
      * @param pattern The notes
      * @return The index of the step length
@@ -844,8 +846,8 @@ public class BlackboxProjectDestination extends AbstractProjectTask<ClipsSourceS
 
 
     /**
-     * Check if all notes start and end on a step. Otherwise, the step mode needs to be off since the
-     * blackbox moves the notes to the steps.
+     * Check if all notes start and end on a step. Otherwise, the step mode needs to be off since
+     * the blackbox moves the notes to the steps.
      *
      * @param pattern The notes
      * @return True if all notes are on the grid

@@ -504,7 +504,8 @@ public final class AudioFileUtils
                         return Optional.empty ();
                     final byte [] oggData = new byte [(int) Math.min (chunkSize, fileLength - dataStart)];
                     file.readFully (oggData);
-                    // Only a complete Ogg stream can be decoded, other modes store raw Vorbis packets
+                    // Only a complete Ogg stream can be decoded, other modes store raw Vorbis
+                    // packets
                     if (oggData.length < 4 || !"OggS".equals (new String (oggData, 0, 4, StandardCharsets.US_ASCII)))
                         return Optional.empty ();
                     return Optional.of (oggData);

@@ -10,7 +10,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -69,19 +68,21 @@ import de.mossgrabers.tools.FileUtils;
  */
 public class AllDetector extends AbstractDetector<AllDetectorUI>
 {
-    private static final Set<String>          DISK_IMAGE_ENDINGS  = Set.of (".img", ".iso", ".hfe", ".hda", ".hds", ".ima", ".out", ".sdk");
+    private static final String             IDS_NOTIFY_ANALYZING = "IDS_NOTIFY_ANALYZING";
+
+    private static final Set<String>        DISK_IMAGE_ENDINGS   = Set.of (".img", ".iso", ".hfe", ".hda", ".hds", ".ima", ".out", ".sdk");
     /** Images of these formats can be read independent of the ending of the file. */
-    private static final Set<IsoFormat>       ANY_ENDING_FORMATS  = Set.of (IsoFormat.AKAI_S1000_S1100, IsoFormat.AKAI_S3000, IsoFormat.EMU3, IsoFormat.ENSONIQ, IsoFormat.ROLAND_S5XX, IsoFormat.ROLAND_S7XX, IsoFormat.YAMAHA_A_SERIES);
+    private static final Set<IsoFormat>     ANY_ENDING_FORMATS   = Set.of (IsoFormat.AKAI_S1000_S1100, IsoFormat.AKAI_S3000, IsoFormat.EMU3, IsoFormat.ENSONIQ, IsoFormat.ROLAND_S5XX, IsoFormat.ROLAND_S7XX, IsoFormat.YAMAHA_A_SERIES);
 
-    private final List<AbstractDetector<?>>   detectors;
-    private final SampleFileDetector          sampleFileDetector;
+    private final List<AbstractDetector<?>> detectors;
+    private final SampleFileDetector        sampleFileDetector;
 
-    private final IsoContentExtractor         isoContentExtractor = new IsoContentExtractor ();
+    private final IsoContentExtractor       isoContentExtractor  = new IsoContentExtractor ();
     /** All folders which contain a file of one of the formats. */
-    private final Set<File>                   formatFolders       = new HashSet<> ();
+    private final Set<File>                 formatFolders        = new HashSet<> ();
     /** All folders which contain a sample that is used by a file of one of the formats. */
-    private final Set<File>                   usedSampleFolders   = new HashSet<> ();
-    private int                               folderDepth         = 0;
+    private final Set<File>                 usedSampleFolders    = new HashSet<> ();
+    private int                             folderDepth          = 0;
 
 
     /**
@@ -218,10 +219,10 @@ public class AllDetector extends AbstractDetector<AllDetectorUI>
         return super.readSource (sourceFolder, sourceFile, indexInFile, detectPerformances);
     }
 
-
     // -----------------------------------------------------------
     // Searching
     // -----------------------------------------------------------
+
 
     /** {@inheritDoc} */
     @Override
@@ -321,10 +322,10 @@ public class AllDetector extends AbstractDetector<AllDetectorUI>
         return !Su700Volume.isSubFolder (folder) && su700Detector.isSource (folder) ? Optional.of (su700Detector) : Optional.empty ();
     }
 
-
     // -----------------------------------------------------------
     // Reading
     // -----------------------------------------------------------
+
 
     /** {@inheritDoc} */
     @Override
@@ -365,7 +366,7 @@ public class AllDetector extends AbstractDetector<AllDetectorUI>
             {
                 if (this.waitForDelivery ())
                     break;
-                this.notifier.log ("IDS_NOTIFY_ANALYZING", getRelativePath (contentFolder.get (), file));
+                this.notifier.log (IDS_NOTIFY_ANALYZING, getRelativePath (contentFolder.get (), file));
                 results.addAll (this.readPresets (file, contentFolder.get ()));
             }
             if (this.settingsConfiguration.isConvertSampleFiles ())
@@ -414,7 +415,7 @@ public class AllDetector extends AbstractDetector<AllDetectorUI>
             {
                 if (this.waitForDelivery ())
                     break;
-                this.notifier.log ("IDS_NOTIFY_ANALYZING", getRelativePath (contentFolder.get (), file));
+                this.notifier.log (IDS_NOTIFY_ANALYZING, getRelativePath (contentFolder.get (), file));
                 results.addAll (this.readPerformances (file, contentFolder.get ()));
             }
             for (final IPerformanceSource performanceSource: results)
@@ -471,10 +472,10 @@ public class AllDetector extends AbstractDetector<AllDetectorUI>
         }
     }
 
-
     // -----------------------------------------------------------
     // Identification
     // -----------------------------------------------------------
+
 
     /**
      * Identify the format of a file.
@@ -607,10 +608,10 @@ public class AllDetector extends AbstractDetector<AllDetectorUI>
         throw new IllegalArgumentException (detectorClass.getName ());
     }
 
-
     // -----------------------------------------------------------
     // Plain CD-ROM images
     // -----------------------------------------------------------
+
 
     /**
      * Extract the content of a plain CD-ROM image into a temporary folder.
@@ -686,10 +687,10 @@ public class AllDetector extends AbstractDetector<AllDetectorUI>
         multisampleSource.setFolder (isoFile);
     }
 
-
     // -----------------------------------------------------------
     // Sample files
     // -----------------------------------------------------------
+
 
     /**
      * Convert the sample files which are not related to a file of one of the formats.
@@ -709,7 +710,7 @@ public class AllDetector extends AbstractDetector<AllDetectorUI>
 
     private void deliverSampleFiles (final File folder, final List<File> files)
     {
-        this.notifier.log ("IDS_NOTIFY_ANALYZING", folder.getAbsolutePath ());
+        this.notifier.log (IDS_NOTIFY_ANALYZING, folder.getAbsolutePath ());
         final List<IMultisampleSource> multisampleSources = this.readSampleFiles (folder, files, this.sourceFolder);
         for (final IMultisampleSource multisampleSource: multisampleSources)
             if (!this.isCancelled ())
@@ -727,8 +728,8 @@ public class AllDetector extends AbstractDetector<AllDetectorUI>
 
     /**
      * Find all folders with sample files which are not related to a file of one of the formats. A
-     * folder is related if it or its parent folder contains such a file or a sample which is used by
-     * such a file. The first also covers files which could not be read.
+     * folder is related if it or its parent folder contains such a file or a sample which is used
+     * by such a file. The first also covers files which could not be read.
      *
      * @param folder The folder to search including its sub-folders
      * @return The folders
@@ -803,10 +804,10 @@ public class AllDetector extends AbstractDetector<AllDetectorUI>
             this.usedSampleFolders.add (getCanonicalFile (folder));
     }
 
-
     // -----------------------------------------------------------
     // Helpers
     // -----------------------------------------------------------
+
 
     private static File [] listSorted (final File folder)
     {

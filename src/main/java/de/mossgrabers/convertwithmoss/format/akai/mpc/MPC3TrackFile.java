@@ -260,8 +260,8 @@ public class MPC3TrackFile
 
     /**
      * Fill a track node with a drum kit. The node contains the 'SerialisableTrackData' structure of
-     * a drum track. Its instrument slots are the 128 pads, the first one is the prototype for all of
-     * them. The pads are assigned to the notes by the pad note map of the program.
+     * a drum track. Its instrument slots are the 128 pads, the first one is the prototype for all
+     * of them. The pads are assigned to the notes by the pad note map of the program.
      *
      * @param trackNode The track node to fill
      * @param samplesNode The sample list to which to add the samples of the track

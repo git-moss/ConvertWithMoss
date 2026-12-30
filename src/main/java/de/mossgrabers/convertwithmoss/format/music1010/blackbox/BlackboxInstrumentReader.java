@@ -48,7 +48,7 @@ import de.mossgrabers.tools.XMLUtils;
  */
 public class BlackboxInstrumentReader
 {
-    private static final String                                         ERR_BAD_METADATA_FILE = "IDS_NOTIFY_ERR_BAD_METADATA_FILE";
+    private static final String                                        ERR_BAD_METADATA_FILE = "IDS_NOTIFY_ERR_BAD_METADATA_FILE";
 
     private final INotifier                                            notifier;
     private final File                                                 presetFolder;

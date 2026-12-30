@@ -15,8 +15,8 @@ import com.bitwig.dawproject.Unit;
 
 
 /**
- * A track with its mixer settings including the ones of its parent groups. Used by formats which
- * do not support groups.
+ * A track with its mixer settings including the ones of its parent groups. Used by formats which do
+ * not support groups.
  *
  * @param track The track
  * @param channel The channel of the track, null if there is none

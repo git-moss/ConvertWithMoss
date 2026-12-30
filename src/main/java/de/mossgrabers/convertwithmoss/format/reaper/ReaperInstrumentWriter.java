@@ -78,9 +78,9 @@ public class ReaperInstrumentWriter extends AbstractWavCreator<WavChunkSettingsU
      * @param notifier For logging
      * @param isProjectCancelled Returns true if the conversion was cancelled
      * @param settings The settings for writing the samples
-     * @param samplePath The path to add to the names of the samples in the plug-ins. Reaper searches
-     *            relative paths in the folder of the project, which is not possible for a track
-     *            template
+     * @param samplePath The path to add to the names of the samples in the plug-ins. Reaper
+     *            searches relative paths in the folder of the project, which is not possible for a
+     *            track template
      * @param useMidiChannel True to play only the notes on the MIDI channel of the instrument. In a
      *            song, the notes of a track can be on another channel
      */
@@ -128,8 +128,8 @@ public class ReaperInstrumentWriter extends AbstractWavCreator<WavChunkSettingsU
      * @param trackChunk The track, must not contain any plug-ins yet
      * @param trackName The name of the track for logging
      * @param instrument The instrument
-     * @return The factor by which the volume of the track must be increased since the plug-ins could
-     *         not play the sound loud enough, 1 if they can
+     * @return The factor by which the volume of the track must be increased since the plug-ins
+     *         could not play the sound loud enough, 1 if they can
      * @throws IOException Could not read the samples
      */
     public double addSamplers (final Chunk trackChunk, final String trackName, final IInstrumentSource instrument) throws IOException

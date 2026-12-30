@@ -64,10 +64,10 @@ import de.mossgrabers.convertwithmoss.core.detector.DefaultMultisampleSource;
 import de.mossgrabers.convertwithmoss.core.utils.UniqueName;
 import de.mossgrabers.convertwithmoss.file.AudioFileReaders;
 import de.mossgrabers.convertwithmoss.file.StreamUtils;
+import de.mossgrabers.convertwithmoss.format.music1010.Music1010PolyMode;
 import de.mossgrabers.convertwithmoss.format.music1010.Music1010Tag;
 import de.mossgrabers.convertwithmoss.format.music1010.bento.BentoInstrumentReader;
 import de.mossgrabers.convertwithmoss.format.music1010.blackbox.BlackboxInstrumentReader;
-import de.mossgrabers.convertwithmoss.format.music1010.Music1010PolyMode;
 import de.mossgrabers.convertwithmoss.project.core.AbstractProjectTask;
 import de.mossgrabers.convertwithmoss.project.core.DawProjectContainer;
 import de.mossgrabers.convertwithmoss.project.core.IMediaFiles;
@@ -656,8 +656,8 @@ public class BlackboxProjectSource extends AbstractProjectTask<InfoSettingsUI> i
 
 
     /**
-     * Get the length of a section. Since firmware 3 it is the length of the longest sequence or loop
-     * multiplied with the number of repetitions, empty sequences count as well (tested on a
+     * Get the length of a section. Since firmware 3 it is the length of the longest sequence or
+     * loop multiplied with the number of repetitions, empty sequences count as well (tested on a
      * device). Before, it was a fixed number of bars.
      *
      * @param params The parameters of the section
@@ -820,7 +820,8 @@ public class BlackboxProjectSource extends AbstractProjectTask<InfoSettingsUI> i
         final double length = sequences.size () == 1 ? Math.min (sequences.getFirst ().length, section.length) : section.length;
         final Notes notes = new Notes ();
         // A monophonic pad only plays the last one of the notes which start at the same time. If
-        // they are in different sequences, it is the one of the last sequence (tested on a blackbox)
+        // they are in different sequences, it is the one of the last sequence (tested on a
+        // blackbox)
         final Map<Double, SequenceNote> monophonicNotes = new HashMap<> ();
         if (trackInfo.isMonophonic)
             for (final Sequence sequence: sequences)

@@ -85,7 +85,7 @@ public class Iso9660Image
 
         final Optional<byte []> longNamesDescriptor = preferLongNames ? this.readDescriptor (TYPE_SUPPLEMENTARY) : Optional.empty ();
         this.hasLongNames = longNamesDescriptor.isPresent ();
-        final byte [] descriptor = this.hasLongNames ? longNamesDescriptor.get () : this.readDescriptor (TYPE_PRIMARY).orElseThrow ( () -> new IOException ("Not an ISO 9660 image."));
+        final byte [] descriptor = this.hasLongNames ? longNamesDescriptor.get () : this.readDescriptor (TYPE_PRIMARY).orElseThrow (() -> new IOException ("Not an ISO 9660 image."));
         this.blockSize = descriptor[OFFSET_BLOCK_SIZE] & 0xFF | (descriptor[OFFSET_BLOCK_SIZE + 1] & 0xFF) << 8;
         if (this.blockSize == 0)
             throw new IOException ("The ISO 9660 image has no valid block size.");
@@ -197,16 +197,15 @@ public class Iso9660Image
      */
     public void extract (final Entry entry, final File destinationFile) throws IOException
     {
-        try (final FileInputStream in = new FileInputStream (this.file); final FileOutputStream out = new FileOutputStream (destinationFile))
+        try (final FileInputStream in = new FileInputStream (this.file); final FileOutputStream out = new FileOutputStream (destinationFile); final FileChannel source = in.getChannel (); final FileChannel destination = out.getChannel ())
         {
             if (entry.position () + entry.size () > this.file.length ())
                 throw new IOException ("The CD-ROM image is too short.");
-            final FileChannel source = in.getChannel ();
             long position = entry.position ();
             long remaining = entry.size ();
             while (remaining > 0)
             {
-                final long count = source.transferTo (position, remaining, out.getChannel ());
+                final long count = source.transferTo (position, remaining, destination);
                 if (count <= 0)
                     throw new IOException ("Could not read the CD-ROM image.");
                 position += count;

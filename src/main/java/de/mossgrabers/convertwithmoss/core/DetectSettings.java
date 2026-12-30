@@ -41,7 +41,9 @@ public class DetectSettings
     public boolean                       wantsMultipleFiles;
     /** True, if the source folder structure should be replicated in the output folder. */
     public boolean                       createFolderStructure;
-    /** True, if the created files should be sorted into folders which are named by their category. */
+    /**
+     * True, if the created files should be sorted into folders which are named by their category.
+     */
     public boolean                       createCategoryFolders;
     /** True, if an analysis run should log the details of every found source. */
     public boolean                       logAnalysisDetails;
