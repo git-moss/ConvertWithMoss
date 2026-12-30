@@ -22,6 +22,8 @@ public class SettingsDialog extends PseudoModalDialog
 {
     /** Check-box for creating a folder structure option. */
     public CheckBox createFolderStructureCheckbox;
+    /** Check-box for sorting the files into category folders option. */
+    public CheckBox createCategoryFoldersCheckbox;
     /** Check-box for only adding new files option. */
     public CheckBox addNewFilesCheckbox;
     /** Check-box for enabling the dark mode option. */
@@ -54,6 +56,7 @@ public class SettingsDialog extends PseudoModalDialog
         final BoxPanel panel = new BoxPanel (Orientation.VERTICAL);
 
         this.createFolderStructureCheckbox = panel.createCheckBox ("@IDS_MAIN_CREATE_FOLDERS", "@IDS_MAIN_CREATE_FOLDERS_TOOLTIP");
+        this.createCategoryFoldersCheckbox = panel.createCheckBox ("@IDS_MAIN_CREATE_CATEGORY_FOLDERS", "@IDS_MAIN_CREATE_CATEGORY_FOLDERS_TOOLTIP");
         this.addNewFilesCheckbox = panel.createCheckBox ("@IDS_MAIN_ADD_NEW", "@IDS_MAIN_ADD_NEW_TOOLTIP");
         this.enableDarkModeCheckbox = panel.createCheckBox ("@IDS_MAIN_ENABLE_DARK_MODE", "@IDS_MAIN_ENABLE_DARK_MODE_TOOLTIP");
 
@@ -65,6 +68,7 @@ public class SettingsDialog extends PseudoModalDialog
         this.setButtons ("@IDS_SETTINGS_DLG_OK", "@IDS_SETTINGS_DLG_CANCEL");
 
         this.traversalManager.add (this.createFolderStructureCheckbox);
+        this.traversalManager.add (this.createCategoryFoldersCheckbox);
         this.traversalManager.add (this.addNewFilesCheckbox);
         this.traversalManager.add (this.enableDarkModeCheckbox);
         this.traversalManager.add (this.analysisDetailsCheckbox);

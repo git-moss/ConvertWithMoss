@@ -30,6 +30,7 @@ import javax.sound.sampled.UnsupportedAudioFileException;
 import de.mossgrabers.convertwithmoss.core.algorithm.AudioSampleReducer;
 import de.mossgrabers.convertwithmoss.core.algorithm.KeySwitchSplitter;
 import de.mossgrabers.convertwithmoss.core.algorithm.LoopClickDetector;
+import de.mossgrabers.convertwithmoss.core.algorithm.LoopUnroller;
 import de.mossgrabers.convertwithmoss.core.algorithm.LoopZeroSnapper;
 import de.mossgrabers.convertwithmoss.core.algorithm.MultiSampleReducer;
 import de.mossgrabers.convertwithmoss.core.algorithm.PitchDetector;
@@ -38,12 +39,14 @@ import de.mossgrabers.convertwithmoss.core.detector.IDetector;
 import de.mossgrabers.convertwithmoss.core.model.IAudioMetadata;
 import de.mossgrabers.convertwithmoss.core.model.IEnvelope;
 import de.mossgrabers.convertwithmoss.core.model.IGroup;
+import de.mossgrabers.convertwithmoss.core.model.IMetadata;
 import de.mossgrabers.convertwithmoss.core.model.ISampleData;
 import de.mossgrabers.convertwithmoss.core.model.ISampleLoop;
 import de.mossgrabers.convertwithmoss.core.model.ISampleZone;
 import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultEnvelope;
 import de.mossgrabers.convertwithmoss.core.settings.ICoreTaskSettings;
 import de.mossgrabers.convertwithmoss.file.wav.WaveFile;
+import de.mossgrabers.convertwithmoss.format.TagDetector;
 import de.mossgrabers.convertwithmoss.format.ableton.AbletonCreator;
 import de.mossgrabers.convertwithmoss.format.ableton.AbletonDetector;
 import de.mossgrabers.convertwithmoss.format.akai.akp.AkpCreator;
@@ -58,6 +61,7 @@ import de.mossgrabers.convertwithmoss.format.akai.s1000.AkaiS1000Creator;
 import de.mossgrabers.convertwithmoss.format.akai.s1000.AkaiS1000Detector;
 import de.mossgrabers.convertwithmoss.format.akai.s700.AkaiS700Detector;
 import de.mossgrabers.convertwithmoss.format.akai.s900.AkaiS900Detector;
+import de.mossgrabers.convertwithmoss.format.all.AllDetector;
 import de.mossgrabers.convertwithmoss.format.bitwig.BitwigMultisampleCreator;
 import de.mossgrabers.convertwithmoss.format.bitwig.BitwigMultisampleDetector;
 import de.mossgrabers.convertwithmoss.format.bliss.BlissCreator;
@@ -100,7 +104,6 @@ import de.mossgrabers.convertwithmoss.format.groovesynthesis.ThirdWaveCreator;
 import de.mossgrabers.convertwithmoss.format.groovesynthesis.ThirdWaveDetector;
 import de.mossgrabers.convertwithmoss.format.isla.s2400.S2400Creator;
 import de.mossgrabers.convertwithmoss.format.isla.s2400.S2400Detector;
-import de.mossgrabers.convertwithmoss.format.iso.IsoDetector;
 import de.mossgrabers.convertwithmoss.format.kmp.KMPCreator;
 import de.mossgrabers.convertwithmoss.format.kmp.KMPDetector;
 import de.mossgrabers.convertwithmoss.format.korgmultisample.KorgmultisampleCreator;
@@ -281,7 +284,6 @@ public class ConverterBackend
         this.detectors.add (new DirectWaveDetector (notifier));
         this.detectors.add (new ThirdWaveDetector (notifier));
         this.detectors.add (new S2400Detector (notifier));
-        this.detectors.add (new IsoDetector (notifier));
         this.detectors.add (new KMPDetector (notifier));
         this.detectors.add (new KorgmultisampleDetector (notifier));
         this.detectors.add (new KurzweilDetector (notifier));
@@ -315,6 +317,8 @@ public class ConverterBackend
         this.detectors.add (new Ex5Detector (notifier));
         this.detectors.add (new Su700Detector (notifier));
         this.detectors.add (new YamahaYsfcDetector (notifier));
+        // Uses all other detectors including their settings
+        this.detectors.add (0, new AllDetector (notifier, List.copyOf (this.detectors)));
 
         this.creators = new ArrayList<> ();
         this.creators.add (new BentoCreator (notifier));
@@ -613,7 +617,7 @@ public class ConverterBackend
                 this.notifier.conversionFailed ();
                 return;
             }
-            final File multisampleOutputFolder = calcOutputFolder (this.detectionSettings.outputFolder, multisampleSource.getSubPath (), this.detectionSettings.createFolderStructure);
+            final File multisampleOutputFolder = this.calcOutputFolder (multisampleSource.getMetadata (), multisampleSource.getSubPath ());
             this.ensureUniquePresetName (multisampleOutputFolder, multisampleSource);
             this.creator.createPreset (multisampleOutputFolder, multisampleSource);
         }
@@ -676,7 +680,7 @@ public class ConverterBackend
 
         try
         {
-            final File multisampleOutputFolder = calcOutputFolder (this.detectionSettings.outputFolder, instrumentSources.get (0).getMultisampleSource ().getSubPath (), this.detectionSettings.createFolderStructure);
+            final File multisampleOutputFolder = this.calcOutputFolder (performanceSource.getMetadata (), instrumentSources.get (0).getMultisampleSource ().getSubPath ());
             this.creator.createPerformance (multisampleOutputFolder, performanceSource);
         }
         catch (final NoSuchFileException | FileNotFoundException ex)
@@ -1028,6 +1032,21 @@ public class ConverterBackend
                 final int crossfaded = crossfadeClickingLoops (groups, crossfadeFactor);
                 this.notifier.log ("IDS_PROCESSING_CROSSFADE_CLICKING_LOOPS", Integer.toString (crossfaded));
             }
+
+            // -----------------------------------------------------------
+            // Convert alternating loops to forward loops - at the end, since their turning points
+            // are seamless but would be detected as clicks
+
+            if (this.detectionSettings.unrollLoops)
+            {
+                final LoopUnroller.Result result = LoopUnroller.unroll (sampleZones, this.processedSampleData);
+                this.notifier.log ("IDS_PROCESSING_UNROLL_LOOPS", Integer.toString (result.converted ()));
+                if (result.skipped () > 0)
+                    this.notifier.log ("IDS_NOTIFY_LOOPS_NOT_UNROLLED", multisampleSource.getName (), Integer.toString (result.skipped ()));
+                // Zones which had the same audio but different loops need different names now
+                if (result.converted () > 0)
+                    ensureUniqueSampleFileNames (multisampleSource);
+            }
         }
         catch (final IOException | UnsupportedAudioFileException ex)
         {
@@ -1314,27 +1333,47 @@ public class ConverterBackend
 
 
     /**
-     * Creates the file object for the output folder.
+     * Get the folder in which to store a preset or performance and create it if necessary. If
+     * enabled, there is one folder for each category which contains the folder structure of the
+     * source.
      *
-     * @param out The top output folder
-     * @param parts The sub-folder parts
-     * @param createSubFolders If true the sub-folders are created inside of the top output folder
-     * @return The destination folder
-     * @throws IOException Could not create sub-folders
+     * @param metadata The metadata of the preset or performance
+     * @param parts The name of the multi-sample followed by the names of its folders
+     * @return The folder
+     * @throws IOException Could not create the folder
      */
-    private static File calcOutputFolder (final File out, final String [] parts, final boolean createSubFolders) throws IOException
+    private File calcOutputFolder (final IMetadata metadata, final String [] parts) throws IOException
     {
-        if (!createSubFolders)
-            return out;
+        File result = this.detectionSettings.outputFolder;
 
-        File result = out;
-        for (int i = parts.length - 2; i >= 1; i--)
+        if (this.detectionSettings.createCategoryFolders)
         {
-            result = new File (result, parts[i]);
-            if (!result.exists () && !result.mkdirs ())
-                throw new IOException (Functions.getMessage ("IDS_NOTIFY_FOLDER_COULD_NOT_BE_CREATED", result.getAbsolutePath ()));
+            final String category = metadata.getCategory ();
+            result = createFolder (result, category == null || category.isBlank () ? TagDetector.CATEGORY_UNKNOWN : SafeFileNames.create (category.trim ()));
         }
+
+        if (this.detectionSettings.createFolderStructure)
+            for (int i = parts.length - 2; i >= 1; i--)
+                result = createFolder (result, parts[i]);
+
         return result;
+    }
+
+
+    /**
+     * Create a sub-folder if it does not already exist.
+     *
+     * @param parentFolder The folder in which to create the folder
+     * @param name The name of the folder
+     * @return The folder
+     * @throws IOException Could not create the folder
+     */
+    private static File createFolder (final File parentFolder, final String name) throws IOException
+    {
+        final File folder = new File (parentFolder, name);
+        if (!folder.exists () && !folder.mkdirs ())
+            throw new IOException (Functions.getMessage ("IDS_NOTIFY_FOLDER_COULD_NOT_BE_CREATED", folder.getAbsolutePath ()));
+        return folder;
     }
 
 

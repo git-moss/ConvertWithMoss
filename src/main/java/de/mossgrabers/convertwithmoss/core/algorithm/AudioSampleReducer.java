@@ -44,7 +44,11 @@ public class AudioSampleReducer
 {
     // Full scale used to map 32-bit float samples (-1.0..1.0) onto the 32-bit signed integer
     // domain used internally by readSample/writeSample for all other bit depths.
-    private static final double FLOAT_SCALE = 2147483648.0; // 2^31
+    private static final double FLOAT_SCALE                 = 2147483648.0; // 2^31
+    /** The position of the number of bytes per second in the header of a WAV written by Java. */
+    private static final int    WAV_BYTES_PER_SECOND_OFFSET = 28;
+    /** The position of the number of bytes per frame in the header of a WAV written by Java. */
+    private static final int    WAV_BLOCK_ALIGN_OFFSET      = 32;
 
 
     /**
@@ -136,7 +140,7 @@ public class AudioSampleReducer
      * @return The sample data
      * @throws IOException Could not read the WAV data
      */
-    private static WavFileSampleData getSharedSampleData (final byte [] wavData, final Map<String, WeakReference<WavFileSampleData>> sharedSampleData) throws IOException
+    static WavFileSampleData getSharedSampleData (final byte [] wavData, final Map<String, WeakReference<WavFileSampleData>> sharedSampleData) throws IOException
     {
         final String hash;
         try
@@ -886,11 +890,25 @@ public class AudioSampleReducer
      * @return The WAV data structure
      * @throws IOException Could not create the data
      */
-    private static byte [] audioStreamToWavBytes (final AudioInputStream ais) throws IOException
+    static byte [] audioStreamToWavBytes (final AudioInputStream ais) throws IOException
     {
         final ByteArrayOutputStream baos = new ByteArrayOutputStream ();
         AudioSystem.write (ais, AudioFileFormat.Type.WAVE, baos);
-        return baos.toByteArray ();
+        final byte [] wavData = baos.toByteArray ();
+
+        // Java calculates the number of bytes for each frame and second from the bit depth without
+        // rounding it up to full bytes, e.g. 1 byte for each frame of a 12-bit sample
+        final AudioFormat format = ais.getFormat ();
+        if (format.getSampleSizeInBits () % 8 != 0)
+        {
+            final int blockAlign = format.getFrameSize ();
+            final int bytesPerSecond = Math.round (format.getSampleRate ()) * blockAlign;
+            for (int i = 0; i < 4; i++)
+                wavData[WAV_BYTES_PER_SECOND_OFFSET + i] = (byte) (bytesPerSecond >> 8 * i);
+            for (int i = 0; i < 2; i++)
+                wavData[WAV_BLOCK_ALIGN_OFFSET + i] = (byte) (blockAlign >> 8 * i);
+        }
+        return wavData;
     }
 
 

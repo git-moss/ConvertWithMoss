@@ -7,13 +7,21 @@
   * New: All projects of a folder and its sub-folders can be converted at once. If there is an error in one of them, the next one is converted. The failed ones are listed at the end.
   * New: 'Analyse' reads the projects and shows what is not supported without writing them.
   * New: Projects can be converted from the command line with the option '-t project', e.g. '-s reaper -d dawproject -t project'. Existing projects are never overwritten, a number is added to the name instead.
-  * Improved: A project is never overwritten with its own conversion, a number is added to the name instead.
-  * Improved: Canceling a conversion also stops in the middle of a large audio file. Incomplete projects are deleted and an already existing DAWproject file is kept.
-  * Fixed: Reaper to DAWproject: The length and sample rate of WAV files which contain another chunk before the format (e.g. written by Cubase) were wrong, since they were detected as MP3.
   * New: The automation of the enabled state (mute) of sends is converted between DAWproject and Reaper.
   * New: Projects of the Akai MPC 3 (*.xpj) can be read and written: sequences, songs (only reading), the clip matrix, locators, mixer settings, notes and audio tracks. The arrangement becomes a sequence and the scenes become the rows of the clip matrix. Written projects require MPC 3.10.
   * New: The multi-samples and drum kits of the tracks are converted between the 1010music Bento and blackbox, the Akai MPC 3 and Reaper (ReaSamplOmatic5000), including their samples. Before, only the notes of these tracks were converted.
   * New: Presets of the 1010music blackbox can be read and written as projects: sequences, song scenes, clips, multi-samples and drum sounds. Written presets require firmware 3.0. The 16 pads are distributed evenly to the tracks, the log lists the sounds for which no pad is left.
+  * Improved: A project is never overwritten with its own conversion, a number is added to the name instead.
+  * Improved: Canceling a conversion also stops in the middle of a large audio file. Incomplete projects are deleted and an already existing DAWproject file is kept.
+  * Fixed: Reaper to DAWproject: The length and sample rate of WAV files which contain another chunk before the format (e.g. written by Cubase) were wrong, since they were detected as MP3.
+* New: The new source format 'All' reads the files of all supported formats at once, e.g. to convert a folder which contains files of different formats. It replaces 'ISO/IMG file' (on the command line use `-s all` instead of `-s iso`).
+  * New: If several formats use the same file ending (e.g. *.img, *.iso, *.hfe, *.xml, *.pgm or *.kit), the format is identified by the content of the file. This includes the disk images of the Akai MPC60 and S900/S950, Casio FZ, E-mu Emax, Emulator and Emulator II, Ensoniq Mirage, Fairlight CMI IIx and Yamaha SU700, which could not be read with 'ISO/IMG file'.
+  * New: The settings of each format are the ones of its own source tab.
+  * New: The files on plain CD-ROM images (ISO 9660) are read, e.g. CD-ROMs with SoundFonts or MPC2000 programs. Before, they were rejected with the message 'Plain ISO 9660 disk format'.
+  * New: Folders with sample files (e.g. WAV) can be converted as well, if they are not related to a file of one of the formats (e.g. SFZ). The option is off by default.
+* New: The setting 'Sort files into category folders' (`-cf` on the command line) stores the created files in folders which are named by their category, e.g. 'Piano'. It works with all source formats.
+* New: Added the processing option 'Alternating to forward loops' (`-Zu` on the command line). Alternating loops, e.g. of the Roland S-50 series, are converted to forward loops which sound the same by adding the backwards played part to the sample. Before, destinations which only support forward loops played such a loop only in forward direction.
+* Fixed: 12-bit samples (e.g. of the Roland S-50 series) which were normalized or trimmed by the processing had a wrong block size in the header of their WAV files, which other applications might not be able to read.
 * Improved: The command line returns an exit code: 0 if there was no error, 1 if at least one file could not be converted and 2 if the arguments are wrong. Before, it was 0 in nearly all cases. Please check scripts which rely on it.
 * Improved: Conversions are faster. The processing options (e.g. re-sampling, normalizing and trimming) use all cores of the processor and converting the sample frequency needs less time, e.g. for the Yamaha YSFC format. Formats which need to convert the samples (e.g. Kontakt, SoundFont 2 and the 1010music formats) do not create temporary files anymore.
 * Improved: The check if a WAV file can be used only reads its header, which is much faster if the samples are stored on a slow drive.
@@ -40,6 +48,8 @@
   * New: Tracks with ReaSamplOmatic5000 plug-ins can be read from projects, track templates and FX chains and written. A preset is written as a track template, libraries and performances as a project with one track for each multi-sample.
 * Sample files
   * New: MP3 samples are supported as a source, also if they are stored inside of a WAV file. The option is off by default.
+* Waldorf Quantum/Iridium
+  * Fixed: The source options were shared with the Korg wavestate/modwave. They are now stored separately, please set them again if you changed them.
 
 ## 22.2.0
 

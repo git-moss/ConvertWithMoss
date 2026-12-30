@@ -29,8 +29,8 @@ import javafx.stage.Window;
  */
 public final class SourceFileSelector
 {
-    /** The prefix of the format which reads all disk images, whatever sampler wrote them. */
-    private static final String GENERIC_IMAGE_FORMAT = "ISO";
+    /** The prefix of the format which reads the files of all formats. */
+    private static final String ALL_FORMATS = "All";
 
 
     /**
@@ -74,10 +74,17 @@ public final class SourceFileSelector
             return Optional.empty ();
         config.setActivePath (file.getParentFile ());
 
-        // A format which was picked in the dialog wins, otherwise the file ending decides
+        // A format which was picked in the dialog wins, otherwise the file ending decides. There is
+        // no need to change the format if it reads the files of all formats
+        final int selectedFormat = taskPane.getSelectedFormatIndex ();
+        final boolean areAllSelected = selectedFormat >= 0 && ALL_FORMATS.equals (taskPane.getTasks ().get (selectedFormat).getPrefix ());
         final ExtensionFilter selectedFilter = chooser.getSelectedExtensionFilter ();
         final Integer pickedFormat = selectedFilter == preSelected ? null : formatOfFilter.get (selectedFilter);
-        final int format = pickedFormat == null ? findSourceFormat (taskPane.getTasks (), file) : pickedFormat.intValue ();
+        final int format;
+        if (pickedFormat != null)
+            format = pickedFormat.intValue ();
+        else
+            format = areAllSelected ? selectedFormat : findSourceFormat (taskPane.getTasks (), file);
         if (format >= 0)
             taskPane.setSelectedFormat (format);
         return Optional.of (file);
@@ -134,9 +141,9 @@ public final class SourceFileSelector
 
 
     /**
-     * Find the source format which reads the given file, judged by its file ending. Disk images are
-     * claimed by several formats - the E-mu ones read their own images - so the generic ISO/IMG
-     * format wins there, since it hands the image to whichever of them can read it.
+     * Find the source format which reads the given file, judged by its file ending. If several
+     * formats claim the ending (e.g. disk images), the format which reads the files of all formats
+     * wins, since it identifies the file by its content.
      *
      * @param tasks The available source formats
      * @param file The file to find the format for
@@ -145,23 +152,24 @@ public final class SourceFileSelector
     public static int findSourceFormat (final List<? extends ICoreTask<?>> tasks, final File file)
     {
         final String name = file.getName ().toLowerCase (Locale.US);
+        int allFormats = -1;
         int match = -1;
+        boolean isUnique = true;
         for (int index = 0; index < tasks.size (); index++)
         {
             final ICoreTask<?> task = tasks.get (index);
-            final Set<String> fileEndings = task.getFileEndings ();
-            if (fileEndings.isEmpty ())
-                continue;
-            for (final String fileEnding: fileEndings)
+            if (ALL_FORMATS.equals (task.getPrefix ()))
+                allFormats = index;
+            for (final String fileEnding: task.getFileEndings ())
                 if (name.endsWith (fileEnding.toLowerCase (Locale.US)))
                 {
-                    if (GENERIC_IMAGE_FORMAT.equals (task.getPrefix ()))
-                        return index;
                     if (match < 0)
                         match = index;
+                    else
+                        isUnique = false;
                     break;
                 }
         }
-        return match;
+        return isUnique || allFormats < 0 ? match : allFormats;
     }
 }

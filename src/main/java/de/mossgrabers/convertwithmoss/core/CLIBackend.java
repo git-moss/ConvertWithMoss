@@ -46,7 +46,7 @@ public class CLIBackend implements INotifier
 
     private static final String       TYPE_PROJECT              = "project";
     /** The options, besides the processing ones, which cannot be used for projects. */
-    private static final Set<String>  MULTI_SAMPLE_OPTIONS      = Set.of ("-l", "-ad", "-cp", "-cl");
+    private static final Set<String>  MULTI_SAMPLE_OPTIONS      = Set.of ("-cf", "-l", "-ad", "-cp", "-cl");
 
     private static final Set<Integer> ALLOWED_FREQUENCIES       = new HashSet<> ();
     private static final Set<Integer> ALLOWED_BIT_DEPTHS        = new HashSet<> ();
@@ -116,6 +116,7 @@ public class CLIBackend implements INotifier
             spec.addOption (OptionSpec.builder ("-cp", "--check-pitch").paramLabel ("CHECK_PITCH").description ("If present, the pitch of the samples is measured and a note is logged for every multi-sample whose samples sound away from their root keys.").build ());
             spec.addOption (OptionSpec.builder ("-cl", "--check-loops").paramLabel ("CHECK_LOOPS").description ("If present, the loops are measured and a note is logged for every multi-sample with loops which wrap with an audible step.").build ());
             spec.addOption (OptionSpec.builder ("-f", "--flat").paramLabel ("FLAT").description ("If present, the folder structure is not recreated in the output folder.").build ());
+            spec.addOption (OptionSpec.builder ("-cf", "--category-folders").paramLabel ("CATEGORY_FOLDERS").description ("If present, the created files are sorted into folders which are named by their category, e.g. 'Piano'. The folder structure is recreated in these folders, combine it with -f to prevent it. Libraries are not affected.").build ());
             spec.addOption (OptionSpec.builder ("-l", "--library").paramLabel ("LIBRARY").type (String.class).description ("Name for the library. Set to create a library.").build ());
             spec.addOption (OptionSpec.builder ("-p").paramLabel ("KEY=VALUE").description ("Key-value pairs in the form -pkey1=value1,key2=value2,...").required (false).arity ("0..*").type (Map.class).auxiliaryTypes (String.class, String.class).defaultValue (null).build ());
             spec.addOption (OptionSpec.builder ("-P", "--machine-progress").paramLabel ("MACHINE_PROGRESS").description ("If present, the progress of the conversion is additionally written to the error output in a machine-readable form ('CWM_PROGRESS pct=<0..100> phase=<token> detail=<text>'), which allows a hosting application to display it. Can also be requested by setting the environment variable CWM_MACHINE_PROGRESS to 1.").build ());
@@ -132,6 +133,7 @@ public class CLIBackend implements INotifier
             spec.addOption (OptionSpec.builder ("-Zl", "--ProcessLoopCrossfade").paramLabel ("PROCESS_LOOP_CROSSFADE").type (Integer.class).description ("Sets a fixed loop crossfade as a percentage. Valid values are 0-100.").build ());
             spec.addOption (OptionSpec.builder ("-Zlc", "--ProcessLoopCrossfadeClicking").paramLabel ("PROCESS_LOOP_CROSSFADE_CLICKING").type (Boolean.class).description ("Sets the loop crossfade of -Zl only on forward loops which still click at their wrap after snapping with -Zs, if enabled - loops which the snapping fixed get none - limited to the audio in front of the loop start, if processing is enabled.").build ());
             spec.addOption (OptionSpec.builder ("-Zs", "--ProcessSnapLoops").paramLabel ("PROCESS_SNAP_LOOPS").type (Boolean.class).description ("Moves the boundaries of forward loops which click at their wrap to a nearby zero-crossing or to where the waveform continues best, if processing is enabled.").build ());
+            spec.addOption (OptionSpec.builder ("-Zu", "--ProcessUnrollLoops").paramLabel ("PROCESS_UNROLL_LOOPS").type (Boolean.class).description ("Converts alternating loops to forward loops which sound the same by adding the backwards played part to the sample, if processing is enabled. Use it for destinations which only support forward loops.").build ());
             spec.addOption (OptionSpec.builder ("-Zpa", "--ProcessTransposeToPitch").paramLabel ("PROCESS_TRANSPOSE_TO_PITCH").type (Boolean.class).description ("Transposes each multi-sample by the pitch measured in its samples, if processing is enabled. Overrides -Zp.").build ());
             spec.addOption (OptionSpec.builder ("-Zp", "--ProcessTranspose").paramLabel ("PROCESS_TRANSPOSE").type (Integer.class).description ("Transposes playback by the given number of semitones (-24 to 24) by moving the sample root keys, if processing is enabled. The key ranges are not changed.").build ());
 
@@ -223,6 +225,7 @@ public class CLIBackend implements INotifier
         detectSettings.loopCrossfades = parseResult.matchedOptionValue ("Zl", Integer.valueOf (-1)).intValue () + 1;
         detectSettings.crossfadeClicking = parseResult.matchedOptionValue ("Zlc", Boolean.FALSE).booleanValue ();
         detectSettings.snapLoopsToZero = parseResult.matchedOptionValue ("Zs", Boolean.FALSE).booleanValue ();
+        detectSettings.unrollLoops = parseResult.matchedOptionValue ("Zu", Boolean.FALSE).booleanValue ();
         final Integer transpose = parseResult.matchedOptionValue ("Zp", Integer.valueOf (0));
         if (transpose != null && transpose.intValue () != 0)
         {
@@ -256,6 +259,7 @@ public class CLIBackend implements INotifier
         detectSettings.libraryName = parseResult.matchedOptionValue ('l', null);
         detectSettings.wantsMultipleFiles = detectSettings.libraryName != null;
         detectSettings.createFolderStructure = parseResult.matchedOptionValue ('f', null) == null;
+        detectSettings.createCategoryFolders = parseResult.matchedOptionValue ("cf", null) != null;
         detectSettings.logAnalysisDetails = parseResult.matchedOptionValue ("ad", null) != null;
         detectSettings.checkSamplePitch = parseResult.matchedOptionValue ("cp", null) != null;
         detectSettings.checkLoopClicks = parseResult.matchedOptionValue ("cl", null) != null;

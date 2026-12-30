@@ -16798,13 +16798,13 @@
     </table:table-row>
     <table:table-row table:style-name="ro7">
      <table:table-cell office:value-type="string" calcext:value-type="string">
-      <text:p>ISO/IMG file</text:p>
+      <text:p>All</text:p>
      </table:table-cell>
      <table:table-cell office:value-type="string" calcext:value-type="string">
       <text:p>Read</text:p>
      </table:table-cell>
      <table:table-cell office:value-type="string" calcext:value-type="string">
-      <text:p>iso, img, out, hda</text:p>
+      <text:p>all</text:p>
      </table:table-cell>
      <table:table-cell table:number-columns-spanned="1" table:number-rows-spanned="2"/>
      <table:table-cell office:value-type="float" office:value="32" calcext:value-type="float">

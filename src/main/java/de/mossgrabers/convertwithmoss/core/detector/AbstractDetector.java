@@ -225,8 +225,87 @@ public abstract class AbstractDetector<T extends ICoreTaskSettings> extends Abst
      */
     protected void startDetection ()
     {
+        this.initDetection ();
         this.notifier.updateButtonStates (false);
         this.executor.execute (this);
+    }
+
+
+    /**
+     * Called once before a detection starts. Overwrite to release the data of the previous
+     * detection.
+     */
+    public void initDetection ()
+    {
+        // Intentionally empty
+    }
+
+
+    /**
+     * Prepare this detector to read files on behalf of another detector, which searches the files
+     * and delivers their sources. Must be called before each call of
+     * {@link #readDelegatedPresets(File)} and {@link #readDelegatedPerformances(File)}.
+     *
+     * @param sourceFolder The folder which is the reference for all sub-path calculations
+     * @param detectPerformances If true, performances are detected otherwise presets
+     */
+    public void prepareDelegation (final File sourceFolder, final boolean detectPerformances)
+    {
+        this.configureFileEndings (detectPerformances);
+
+        this.sourceFolder = sourceFolder;
+        this.detectPerformances = detectPerformances;
+        this.unsupportedElements.clear ();
+        this.unsupportedAttributes.clear ();
+        this.isCancelled.set (false);
+    }
+
+
+    /**
+     * Read the presets of a file on behalf of another detector.
+     *
+     * @param sourceFile The file to read
+     * @return The found multi-samples
+     */
+    public List<IMultisampleSource> readDelegatedPresets (final File sourceFile)
+    {
+        return this.readPresetFile (sourceFile);
+    }
+
+
+    /**
+     * Read the performances of a file on behalf of another detector.
+     *
+     * @param sourceFile The file to read
+     * @return The found performances
+     */
+    public List<IPerformanceSource> readDelegatedPerformances (final File sourceFile)
+    {
+        return this.readPerformanceFile (sourceFile);
+    }
+
+
+    /**
+     * Get the file endings which are searched with the current configuration.
+     *
+     * @return The file endings including the dot, e.g. '.wav'
+     */
+    public String [] getActiveFileEndings ()
+    {
+        return this.fileEndings.clone ();
+    }
+
+
+    /**
+     * Test if the given file or folder is a source of this detector with the current
+     * configuration. Only the name of a file is tested but not its content.
+     *
+     * @param file The file or folder to test
+     * @return True if it is a source
+     */
+    public boolean isSource (final File file)
+    {
+        return this.matchesFileEnding (file);
     }
 
 

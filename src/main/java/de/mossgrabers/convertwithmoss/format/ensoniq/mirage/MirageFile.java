@@ -250,6 +250,19 @@ public class MirageFile
 
 
     /**
+     * Test if the first sector is the one of a Mirage disk, also if its operating system is not
+     * supported.
+     *
+     * @param data The start of the disk
+     * @return True if the disk starts with one of the known signatures
+     */
+    public static boolean isMirageDisk (final byte [] data)
+    {
+        return data.length >= 4 && (Arrays.compare (data, 0, 4, MAGIC_MIRAGE_OS, 0, 4) == 0 || Arrays.compare (data, 0, 4, MAGIC_SOUND_PROCESS_OS, 0, 4) == 0);
+    }
+
+
+    /**
      * Get the global sample rate.
      *
      * @return The sample rate in Hertz

@@ -121,6 +121,21 @@ public class EmaxDetector extends AbstractDetector<MetadataSettingsUI>
 
 
     /**
+     * Test if the image of a floppy disk or a hard disk contains at least one bank of an Emax.
+     *
+     * @param data The content of the disk image
+     * @return True if there is a bank
+     */
+    public static boolean containsBank (final byte [] data)
+    {
+        for (int offset = 0; offset + EmaxConstants.PARAMETER_SIZE <= data.length; offset++)
+            if (isBank (data, offset, true))
+                return true;
+        return false;
+    }
+
+
+    /**
      * Check if a file is the image of a floppy disk or a hard disk. On its disks the Emax keeps 8
      * KB of unused memory between the parameter memory and the sample memory of a bank, which the
      * files that hold the memory of the sampler (EM1, EB1) leave out. A bank of the Emax II has no

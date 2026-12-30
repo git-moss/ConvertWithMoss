@@ -92,6 +92,7 @@ public class MainFrame extends AbstractFrame implements INotifier
     private static final String    CHECK_SAMPLE_PITCH                  = "CheckSamplePitch";
     private static final String    CHECK_LOOP_CLICKS                   = "CheckLoopClicks";
     private static final String    DESTINATION_CREATE_FOLDER_STRUCTURE = "DestinationCreateFolderStructure";
+    private static final String    DESTINATION_CREATE_CATEGORY_FOLDERS = "DestinationCreateCategoryFolders";
     private static final String    DESTINATION_ADD_NEW_FILES           = "DestinationAddNewFiles";
     private static final String    DESTINATION_FORMAT                  = "DestinationFormat";
     private static final String    DESTINATION_TYPE                    = "DestinationType";
@@ -108,6 +109,7 @@ public class MainFrame extends AbstractFrame implements INotifier
     private static final String    PROCESSING_ALWAYS_RESAMPLE          = "ProcessingAlwaysResample";
     private static final String    PROCESSING_LOOP_CROSSFADES          = "ProcessingLoopCrossfades";
     private static final String    PROCESSING_SNAP_LOOPS               = "ProcessingSnapLoops";
+    private static final String    PROCESSING_UNROLL_LOOPS             = "ProcessingUnrollLoops";
     private static final String    PROCESSING_CROSSFADE_CLICKING       = "ProcessingCrossfadeClicking";
     private static final String    PROCESSING_TRANSPOSE                = "ProcessingTranspose";
     private static final String    PROCESSING_TRANSPOSE_TO_PITCH       = "ProcessingTransposeToPitch";
@@ -624,6 +626,7 @@ public class MainFrame extends AbstractFrame implements INotifier
         this.detectSettings.alwaysResample = this.config.getBoolean (PROCESSING_ALWAYS_RESAMPLE, false);
         this.detectSettings.loopCrossfades = this.config.getInteger (PROCESSING_LOOP_CROSSFADES, 0);
         this.detectSettings.snapLoopsToZero = this.config.getBoolean (PROCESSING_SNAP_LOOPS, false);
+        this.detectSettings.unrollLoops = this.config.getBoolean (PROCESSING_UNROLL_LOOPS, false);
         this.detectSettings.crossfadeClicking = this.config.getBoolean (PROCESSING_CROSSFADE_CLICKING, false);
         this.detectSettings.transposeSemitones = this.config.getInteger (PROCESSING_TRANSPOSE, 0);
         this.detectSettings.transposeToPitch = this.config.getBoolean (PROCESSING_TRANSPOSE_TO_PITCH, false);
@@ -632,6 +635,7 @@ public class MainFrame extends AbstractFrame implements INotifier
         // Options
 
         this.detectSettings.createFolderStructure = this.config.getBoolean (DESTINATION_CREATE_FOLDER_STRUCTURE, true);
+        this.detectSettings.createCategoryFolders = this.config.getBoolean (DESTINATION_CREATE_CATEGORY_FOLDERS, false);
         this.addNewFiles = this.config.getBoolean (DESTINATION_ADD_NEW_FILES, false);
         this.detectSettings.logAnalysisDetails = this.config.getBoolean (ANALYSIS_DETAILS, false);
         this.detectSettings.checkSamplePitch = this.config.getBoolean (CHECK_SAMPLE_PITCH, false);
@@ -690,6 +694,7 @@ public class MainFrame extends AbstractFrame implements INotifier
         this.config.setBoolean (PROCESSING_ALWAYS_RESAMPLE, this.detectSettings.alwaysResample);
         this.config.setInteger (PROCESSING_LOOP_CROSSFADES, this.detectSettings.loopCrossfades);
         this.config.setBoolean (PROCESSING_SNAP_LOOPS, this.detectSettings.snapLoopsToZero);
+        this.config.setBoolean (PROCESSING_UNROLL_LOOPS, this.detectSettings.unrollLoops);
         this.config.setBoolean (PROCESSING_CROSSFADE_CLICKING, this.detectSettings.crossfadeClicking);
         this.config.setInteger (PROCESSING_TRANSPOSE, this.detectSettings.transposeSemitones);
         this.config.setBoolean (PROCESSING_TRANSPOSE_TO_PITCH, this.detectSettings.transposeToPitch);
@@ -698,6 +703,7 @@ public class MainFrame extends AbstractFrame implements INotifier
         // Options
 
         this.config.setBoolean (DESTINATION_CREATE_FOLDER_STRUCTURE, this.detectSettings.createFolderStructure);
+        this.config.setBoolean (DESTINATION_CREATE_CATEGORY_FOLDERS, this.detectSettings.createCategoryFolders);
         this.config.setBoolean (DESTINATION_ADD_NEW_FILES, this.addNewFiles);
         this.config.setBoolean (ANALYSIS_DETAILS, this.detectSettings.logAnalysisDetails);
         this.config.setBoolean (CHECK_SAMPLE_PITCH, this.detectSettings.checkSamplePitch);
@@ -780,6 +786,7 @@ public class MainFrame extends AbstractFrame implements INotifier
     private void openSettings ()
     {
         this.settingsDialog.createFolderStructureCheckbox.setSelected (this.detectSettings.createFolderStructure);
+        this.settingsDialog.createCategoryFoldersCheckbox.setSelected (this.detectSettings.createCategoryFolders);
         this.settingsDialog.addNewFilesCheckbox.setSelected (this.addNewFiles);
         this.settingsDialog.analysisDetailsCheckbox.setSelected (this.detectSettings.logAnalysisDetails);
         this.settingsDialog.checkSamplePitchCheckbox.setSelected (this.detectSettings.checkSamplePitch);
@@ -790,6 +797,7 @@ public class MainFrame extends AbstractFrame implements INotifier
             if (result.booleanValue ())
             {
                 this.detectSettings.createFolderStructure = this.settingsDialog.createFolderStructureCheckbox.isSelected ();
+                this.detectSettings.createCategoryFolders = this.settingsDialog.createCategoryFoldersCheckbox.isSelected ();
                 this.addNewFiles = this.settingsDialog.addNewFilesCheckbox.isSelected ();
                 this.detectSettings.logAnalysisDetails = this.settingsDialog.analysisDetailsCheckbox.isSelected ();
                 this.detectSettings.checkSamplePitch = this.settingsDialog.checkSamplePitchCheckbox.isSelected ();
@@ -817,6 +825,7 @@ public class MainFrame extends AbstractFrame implements INotifier
         this.processingDialog.alwaysResampleCheckbox.setSelected (this.detectSettings.alwaysResample);
         this.processingDialog.selectLoopCrossfades (this.detectSettings.loopCrossfades);
         this.processingDialog.snapLoopsCheckbox.setSelected (this.detectSettings.snapLoopsToZero);
+        this.processingDialog.unrollLoopsCheckbox.setSelected (this.detectSettings.unrollLoops);
         this.processingDialog.crossfadeClickingCheckbox.setSelected (this.detectSettings.crossfadeClicking);
         this.processingDialog.selectTranspose (this.detectSettings.transposeSemitones, this.detectSettings.transposeToPitch);
 
@@ -834,6 +843,7 @@ public class MainFrame extends AbstractFrame implements INotifier
                 this.detectSettings.alwaysResample = this.processingDialog.alwaysResampleCheckbox.isSelected ();
                 this.detectSettings.loopCrossfades = this.processingDialog.getLoopCrossfades ();
                 this.detectSettings.snapLoopsToZero = this.processingDialog.snapLoopsCheckbox.isSelected ();
+                this.detectSettings.unrollLoops = this.processingDialog.unrollLoopsCheckbox.isSelected ();
                 this.detectSettings.crossfadeClicking = this.processingDialog.crossfadeClickingCheckbox.isSelected ();
                 this.detectSettings.transposeSemitones = this.processingDialog.getTranspose ();
                 this.detectSettings.transposeToPitch = this.processingDialog.isTransposeToPitch ();

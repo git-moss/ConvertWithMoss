@@ -124,12 +124,22 @@ public class SampleFileDetector extends AbstractDetector<SampleFileDetectorUI>
         for (final SampleFileType sampleFileType: sampleFileTypes)
             Collections.addAll (endings, sampleFileType.getFileEndings ());
         final Optional<List<File>> filesOpt = this.listFiles (folderWithSamples, endings.toArray (new String [endings.size ()]));
-        if (filesOpt.isEmpty ())
-            return Collections.emptyList ();
-        final List<File> allFiles = filesOpt.get ();
+        return filesOpt.isEmpty () ? Collections.emptyList () : this.readFolder (folderWithSamples, filesOpt.get ());
+    }
 
+
+    /**
+     * Combine the sample files of one folder into multi-samples, one for each of the configured
+     * sample file types.
+     *
+     * @param folderWithSamples The folder which contains the sample files
+     * @param allFiles The files of the folder, files which are no sample files are ignored
+     * @return The multi-samples
+     */
+    public List<IMultisampleSource> readFolder (final File folderWithSamples, final List<File> allFiles)
+    {
         final List<IMultisampleSource> sources = new ArrayList<> ();
-        for (final SampleFileType sampleFileType: sampleFileTypes)
+        for (final SampleFileType sampleFileType: this.settingsConfiguration.getSampleFileTypes ())
         {
             this.fileEndings = sampleFileType.getFileEndings ();
 

@@ -75,6 +75,8 @@ public class ProcessingDialog extends PseudoModalDialog
     public ComboBox<String> loopCrossfadesCombobox;
     /** Check-box to snap forward loop boundaries to zero-crossings. */
     public CheckBox         snapLoopsCheckbox;
+    /** Check-box to convert alternating loops to forward loops. */
+    public CheckBox         unrollLoopsCheckbox;
     /** Check-box to only cross-fade loops which do click. */
     public CheckBox         crossfadeClickingCheckbox;
     /** Combo-box for transposing play-back by semi-tones. */
@@ -273,11 +275,16 @@ public class ProcessingDialog extends PseudoModalDialog
 
         final BoxPanel panel4 = new TwoColsPanel ();
         // In the order in which they are applied: the loops are snapped first, then the
-        // cross-fade is set, optionally only on the loops which still click
-        this.snapLoopsCheckbox = panel4.createCheckBox ("@IDS_PROCESSING_SNAP_LOOPS_LABEL", "@IDS_PROCESSING_SNAP_LOOPS_TOOLTIP");
-        // The check box which limits the cross-fade to the loops which still click shares the row
-        // of the cross-fade, a further row would push the buttons out of the window on a small
-        // screen
+        // cross-fade is set, optionally only on the loops which still click. The conversion of the
+        // alternating loops is independent of them. The check boxes share the rows, further rows
+        // would push the buttons out of the window on a small screen
+        this.snapLoopsCheckbox = new CheckBox (Functions.getMessage ("IDS_PROCESSING_SNAP_LOOPS_LABEL"));
+        this.snapLoopsCheckbox.setTooltip (new Tooltip (Functions.getMessage ("IDS_PROCESSING_SNAP_LOOPS_TOOLTIP")));
+        this.unrollLoopsCheckbox = new CheckBox (Functions.getMessage ("IDS_PROCESSING_UNROLL_LOOPS_LABEL"));
+        this.unrollLoopsCheckbox.setTooltip (new Tooltip (Functions.getMessage ("IDS_PROCESSING_UNROLL_LOOPS_TOOLTIP")));
+        final HBox loopsRow = new HBox (12, this.snapLoopsCheckbox, this.unrollLoopsCheckbox);
+        loopsRow.setAlignment (Pos.CENTER_LEFT);
+        panel4.addComponent (loopsRow);
         this.loopCrossfadesCombobox = new ComboBox<> (FXCollections.observableList (LOOP_CROSSFADES));
         this.crossfadeClickingCheckbox = new CheckBox (Functions.getMessage ("IDS_PROCESSING_CROSSFADE_CLICKING_LABEL"));
         this.crossfadeClickingCheckbox.setTooltip (new Tooltip (Functions.getMessage ("IDS_PROCESSING_CROSSFADE_CLICKING_TOOLTIP")));
@@ -308,6 +315,7 @@ public class ProcessingDialog extends PseudoModalDialog
         this.traversalManager.add (this.reduceFrequencyCombobox);
         this.traversalManager.add (this.alwaysResampleCheckbox);
         this.traversalManager.add (this.snapLoopsCheckbox);
+        this.traversalManager.add (this.unrollLoopsCheckbox);
         this.traversalManager.add (this.loopCrossfadesCombobox);
         this.traversalManager.add (this.crossfadeClickingCheckbox);
         this.traversalManager.add (this.transposeCombobox);

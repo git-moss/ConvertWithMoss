@@ -131,6 +131,18 @@ public abstract class AbstractFileSampleData extends AbstractSampleData implemen
     }
 
 
+    /**
+     * Get the file in which the sample is stored.
+     *
+     * @return The file, empty if the sample is not stored directly in the file system, e.g. if it
+     *         is an entry of a ZIP file
+     */
+    public Optional<File> getSampleFile ()
+    {
+        return Optional.ofNullable (this.sampleFile);
+    }
+
+
     /** {@inheritDoc} */
     @Override
     public String getFilename ()

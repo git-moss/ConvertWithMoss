@@ -5,11 +5,15 @@
 package de.mossgrabers.convertwithmoss.file.iso9660;
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.RandomAccessFile;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 
 /**
@@ -26,7 +30,9 @@ public class Iso9660Image
     private static final int    FIRST_DESCRIPTOR   = 16;
     private static final int    MAX_DESCRIPTORS    = 64;
     private static final int    TYPE_PRIMARY       = 1;
+    private static final int    TYPE_SUPPLEMENTARY = 2;
     private static final int    TYPE_TERMINATOR    = 255;
+    private static final int    OFFSET_ESCAPE      = 88;
     private static final int    OFFSET_BLOCK_SIZE  = 128;
     private static final int    OFFSET_ROOT_RECORD = 156;
     private static final int    MIN_RECORD_SIZE    = 34;
@@ -47,22 +53,39 @@ public class Iso9660Image
     }
 
 
-    private final File  file;
-    private final int   blockSize;
-    private final Entry root;
+    private final File    file;
+    private final int     blockSize;
+    private final boolean hasLongNames;
+    private final Entry   root;
 
 
     /**
-     * Constructor.
+     * Constructor. Uses the short names of the files.
      *
      * @param file The image file
      * @throws IOException Could not read the file or it is not an ISO 9660 image
      */
     public Iso9660Image (final File file) throws IOException
     {
+        this (file, false);
+    }
+
+
+    /**
+     * Constructor.
+     *
+     * @param file The image file
+     * @param preferLongNames If true, the long names of the files are used if the image contains
+     *            them (Joliet extension)
+     * @throws IOException Could not read the file or it is not an ISO 9660 image
+     */
+    public Iso9660Image (final File file, final boolean preferLongNames) throws IOException
+    {
         this.file = file;
 
-        final byte [] descriptor = this.readPrimaryDescriptor ();
+        final Optional<byte []> longNamesDescriptor = preferLongNames ? this.readDescriptor (TYPE_SUPPLEMENTARY) : Optional.empty ();
+        this.hasLongNames = longNamesDescriptor.isPresent ();
+        final byte [] descriptor = this.hasLongNames ? longNamesDescriptor.get () : this.readDescriptor (TYPE_PRIMARY).orElseThrow ( () -> new IOException ("Not an ISO 9660 image."));
         this.blockSize = descriptor[OFFSET_BLOCK_SIZE] & 0xFF | (descriptor[OFFSET_BLOCK_SIZE + 1] & 0xFF) << 8;
         if (this.blockSize == 0)
             throw new IOException ("The ISO 9660 image has no valid block size.");
@@ -165,12 +188,43 @@ public class Iso9660Image
 
 
     /**
-     * Read the primary volume descriptor.
+     * Write the content of a file of the image into a file. In contrast to {@link #read(Entry)} the
+     * content is not loaded into memory.
      *
-     * @return The content of the descriptor
-     * @throws IOException Could not read or there is no primary volume descriptor
+     * @param entry The entry of the file
+     * @param destinationFile The file to write
+     * @throws IOException Could not read or write the content or the image is too short
      */
-    private byte [] readPrimaryDescriptor () throws IOException
+    public void extract (final Entry entry, final File destinationFile) throws IOException
+    {
+        try (final FileInputStream in = new FileInputStream (this.file); final FileOutputStream out = new FileOutputStream (destinationFile))
+        {
+            if (entry.position () + entry.size () > this.file.length ())
+                throw new IOException ("The CD-ROM image is too short.");
+            final FileChannel source = in.getChannel ();
+            long position = entry.position ();
+            long remaining = entry.size ();
+            while (remaining > 0)
+            {
+                final long count = source.transferTo (position, remaining, out.getChannel ());
+                if (count <= 0)
+                    throw new IOException ("Could not read the CD-ROM image.");
+                position += count;
+                remaining -= count;
+            }
+        }
+    }
+
+
+    /**
+     * Read the first volume descriptor of the given type.
+     *
+     * @param descriptorType The type of the descriptor. A supplementary one is only returned if it
+     *            contains long names
+     * @return The content of the descriptor, empty if there is none
+     * @throws IOException Could not read
+     */
+    private Optional<byte []> readDescriptor (final int descriptorType) throws IOException
     {
         try (final RandomAccessFile raf = new RandomAccessFile (this.file, "r"))
         {
@@ -185,11 +239,27 @@ public class Iso9660Image
                 final int type = data[0] & 0xFF;
                 if (!hasTag (data) || type == TYPE_TERMINATOR)
                     break;
-                if (type == TYPE_PRIMARY)
-                    return data;
+                if (type == descriptorType && (type == TYPE_PRIMARY || isJoliet (data)))
+                    return Optional.of (data);
             }
         }
-        throw new IOException ("Not an ISO 9660 image.");
+        return Optional.empty ();
+    }
+
+
+    /**
+     * Test if a supplementary volume descriptor contains long names, which is identified by the
+     * escape sequences of UCS-2 (level 1 to 3).
+     *
+     * @param descriptor The descriptor
+     * @return True if the names are stored in UCS-2
+     */
+    private static boolean isJoliet (final byte [] descriptor)
+    {
+        if (descriptor[OFFSET_ESCAPE] != '%' || descriptor[OFFSET_ESCAPE + 1] != '/')
+            return false;
+        final byte level = descriptor[OFFSET_ESCAPE + 2];
+        return level == '@' || level == 'C' || level == 'E';
     }
 
 
@@ -207,7 +277,7 @@ public class Iso9660Image
         if (offset + 33 + nameLength > data.length)
             throw new IOException ("Damaged directory record.");
 
-        String name = new String (data, offset + 33, nameLength, StandardCharsets.ISO_8859_1);
+        String name = new String (data, offset + 33, nameLength, this.hasLongNames ? StandardCharsets.UTF_16BE : StandardCharsets.ISO_8859_1);
         final int version = name.indexOf (';');
         if (version >= 0)
             name = name.substring (0, version);

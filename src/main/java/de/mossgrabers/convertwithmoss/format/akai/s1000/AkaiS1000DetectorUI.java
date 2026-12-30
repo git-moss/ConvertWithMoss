@@ -20,8 +20,7 @@ import javafx.scene.layout.Pane;
 
 
 /**
- * Settings for reading Akai S1000/S3000 disk images. Used by the Akai S1000/S3000 detector and the
- * ISO/IMG detector.
+ * Settings for reading Akai S1000/S3000 disk images.
  *
  * @author Jürgen Moßgraber
  */

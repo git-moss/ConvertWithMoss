@@ -132,12 +132,11 @@ public class AbletonDetector extends AbstractDetector<MetadataSettingsUI>
 
     /** {@inheritDoc} */
     @Override
-    protected void startDetection ()
+    public void initDetection ()
     {
         // The samples of the packs of the previous detection are not read anymore
         this.disposeLivePacks ();
         this.coreLibrary = new AbletonCoreLibrary ();
-        super.startDetection ();
     }
 
 

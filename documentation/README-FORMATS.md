@@ -52,6 +52,7 @@ Some parameters are supported by many formats but need a common reference point 
 
 The following multi-sample formats are supported. See the chapter [Supported Project Formats](README-PROJECT-FORMATS.md) for DAW projects.
 
+* [All](#all)
 * [1010music bento](#1010music-bento)
 * [1010music blackbox, tangerine, bitbox](#1010music-blackbox-tangerine-bitbox)
 * [Ableton Sampler](#ableton-sampler)
@@ -89,7 +90,6 @@ The following multi-sample formats are supported. See the chapter [Supported Pro
 * [GigaStudio/GigaSampler](#gigastudiogigasampler)
 * [Groove Synthesis 3rd Wave](#groove-synthesis-3rd-wave)
 * [ISLA S2400](#isla-s2400)
-* [ISO/IMG Files](#isoimg-files)
 * [Korg KSC/KMP/KSF](#korg-ksckmpksf)
 * [Korg wavestate/modwave](#korg-wavestatemodwave)
 * [Kurzweil K2000/K2500/K2600](#kurzweil-k2000k2500k2600)
@@ -123,6 +123,19 @@ The following multi-sample formats are supported. See the chapter [Supported Pro
 * [Yamaha EX5/EX5R/EX7](#yamaha-ex5-ex5r-and-ex7)
 * [Yamaha SU700](#yamaha-su700) - read only
 * [Yamaha YSFC](#yamaha-ysfc)
+
+## All
+
+This source reads the files of all formats which are described in this document at once. Select it to convert a folder which contains files of different formats or if you do not know the format of a file. There is no matching destination.
+
+* Each file is read by its own format and the settings of the source tab of this format are used. On the command line use the parameters of the specific formats, e.g. `-s all -p S1000CombineLayeredPrograms=0`.
+* If several formats use the same file ending (e.g. *.IMG, *.ISO, *.HFE, *.HDA, *.XML, *.PGM or *.KIT) the format is identified by the content of the file. The detected format is shown in the log. If it could not be identified, the file is skipped, which is also shown in the log.
+* Plain CD-ROM images in ISO 9660 format are read as well, e.g. CD-ROMs with SoundFonts or MPC2000 programs. All supported files on the CD-ROM are converted. For this, the content is extracted into the temporary folder of the operating system, which needs enough free space. The extracted files are deleted when the next conversion is started or the application is closed.
+* If performances are converted, only the formats which support performances are read.
+
+### Source Options
+
+* Convert unrelated sample files: If enabled, folders which only contain sample files (e.g. WAV) are converted as well with the settings of the source tab [Sample Files](#sample-files-aiff-caf-flac-mp3-ncw-ogg-wav). A folder is ignored if it or its parent folder contains a file of one of the formats (e.g. SFZ) or a sample which is used by such a file. Off by default. On the command line use the parameter `AllConvertSampleFiles` with the value `1` or `0`.
 
 ## 1010music bento
 
@@ -236,7 +249,7 @@ Programs of a volume which share their MIDI program number (on the same MIDI cha
 
 ### Source Options
 
-* Combine layered programs (same MIDI program number) into one multi-sample: If enabled (the default), the programs which play layered are combined into one multi-sample with one group per program as described above. If disabled, each program becomes a multi-sample of its own. On the command line use the parameter `S1000CombineLayeredPrograms` with the value `1` or `0` (`ISOCombineLayeredPrograms` for the ISO/IMG detector).
+* Combine layered programs (same MIDI program number) into one multi-sample: If enabled (the default), the programs which play layered are combined into one multi-sample with one group per program as described above. If disabled, each program becomes a multi-sample of its own. On the command line use the parameter `S1000CombineLayeredPrograms` with the value `1` or `0`.
 
 ### Writing
 
@@ -763,21 +776,6 @@ As a source, each pad (track) of the kit becomes one zone. The pads are mapped t
 
 As a destination, one kit folder is written per multi-sample: the kit file named after the folder and one WAV file per zone (up to the 32 pads of the device, additional zones are ignored). The samples are written in the device native 48 kHz / 16-bit format - a sample above 48 kHz is down-sampled, a sample at 44.1 kHz is kept since the device supports it - and their loop is stored in the *smpl* chunk so that the device picks it up.
 
-## ISO/IMG Files
-
-Searches for files ending with *.ISO, *.IMG or *.HDA. Currently, the following formats can be handled:
-
-* [Akai MPC2000/MPC2000XL](#akai-mpc2000mpc2000xlmpc3000)
-* [Akai S1000/3000](#akai-s1000s3000-series-disk-image) (see there for the option to combine layered programs)
-* [E-mu Emulator](#e-mu-emulator) (only *.IMG)
-* [E-mu Emulator II](#e-mu-emulator-ii) (only *.IMG)
-* [E-mu Emulator III](#e-mu-emulator-iiiiiixesi)
-* [E-mu Emulator IV](#e-mu-emulator-iv)
-* [Ensoniq EPS/ASR](#ensoniq-epseps16asr-10) (only *.ISO)
-* [Roland S-50 series](#roland-s-50-series)
-* [Roland S-770 series](#roland-s-770-series)
-* [Yamaha A3000/A4000/A5000](#yamaha-a3000-a4000-and-a5000) (hard disk, floppy disk and CD-ROM images, use the Yamaha A3000/A4000/A5000 source for *.HDS and *.IMA files)
-
 ## Korg KSC/KMP/KSF
 
 The KSC/KMP/KSF format (*.KSC, *.KMP, *.KSF) was first introduced in the Korg Trinity workstation (1995) and since then supported in many Korg workstations and entertainment keyboards up to the latest Korg Nautilus (2020). The following devices are known to support the format:
@@ -1049,11 +1047,15 @@ The format of the S-50 is slightly different to the one used on the other models
 
 There was a specific CD-ROM drive for the S-550 (CD-5). This format can be read as well. The main difference to the diskette format is that it uses 16-bit samples.
 
+The samples are stored without emphasis. Some other converters apply a de-emphasis filter to them, therefore their results sound duller.
+
 ## Roland S-770 Series
 
 The Roland S-770 series comprises a family of digital PCM samplers introduced between 1989 and 1995, including the S-750, S-770, S-760, DJ-70, DJ-70 MkII, and SP-700. These instruments share a common sampling architecture based on high-resolution PCM playback, digital resonant Time Variant Filters (TVFs), and sophisticated modulation and envelope generators. The flagship S-770 expanded the platform with advanced multisampling capabilities, internal digital signal processing, and video-based graphical editing, while the later S-760 provided similar functionality in a more compact and cost-effective form. The DJ-70 and SP-700 adapted the technology for performance-oriented and phrase-sampling applications.
 
 Reading supports both HD/CD-Rom and diskette image files. Also files that span multiple diskettes are supported (all disk files need to be in the same folder).
+
+The samples are stored without emphasis. Some other converters apply a de-emphasis filter to them, therefore their results sound duller.
 
 Writing creates a CD-ROM image (*.iso*) in the layout of a disk formatted by an S-760. Copy the image to the SD card of a SCSI emulator (e.g. a ZuluSCSI in CD-ROM mode) or burn it on a CD-ROM and load the performances on the sampler from the CD-ROM drive. The image contains no operating system, the S-760 and SP-700 start from their internal ROM. The disk is named after the library or multi-sample, e.g. *ID0:Strings*. An image holds up to 512 performances, 1024 patches, 4096 partials and 8192 samples with about 600MB of audio data. A library is written into one image. The layout was taken from S-760 CD-ROM images which are known to work on the hardware, the written images are not yet tested on the hardware. The following mapping is applied:
 
@@ -1374,8 +1376,8 @@ They are rack samplers from Yamaha and store their data in volumes, which contai
 
 The following sources are supported:
 
-* Hard disk images (*.hds, *.hda, *.img) with all their partitions and volumes, e.g. the internal disk of an emulator of the sampler or the image of a SCSI disk. Images which end with *.img or *.hda are also read by the [ISO/IMG](#isoimg-files) source.
-* CD-ROM images (*.iso) of the A3000, A4000 and A5000 in ISO 9660 format with all their partitions and volumes, e.g. the factory CD-ROMs. They are also read by the [ISO/IMG](#isoimg-files) source.
+* Hard disk images (*.hds, *.hda, *.img) with all their partitions and volumes, e.g. the internal disk of an emulator of the sampler or the image of a SCSI disk.
+* CD-ROM images (*.iso) of the A3000, A4000 and A5000 in ISO 9660 format with all their partitions and volumes, e.g. the factory CD-ROMs.
 * Floppy disk images (*.img, *.ima) and folders with the files of a floppy disk (with the file YAMAHA.SYM). A volume which is distributed across several floppy disks is read as a whole if the images (or folders) of all disks are in the same folder: the further disks are read together with the first one, incl. the waves which are split across 2 disks.
 * A3kDisky archives (*.a3k), which contain one volume.
 * Folders which contain volumes, i.e. a folder with the sub-folders PROG, SBNK and SMPL, e.g. copied from a disk or a mounted CD-ROM (the names are read from the index files 0000). A single program file (in the PROG folder) can be selected as well.

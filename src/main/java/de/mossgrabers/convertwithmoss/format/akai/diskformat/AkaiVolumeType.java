@@ -54,6 +54,17 @@ public enum AkaiVolumeType
 
 
     /**
+     * Get the type ID.
+     *
+     * @return The type ID
+     */
+    public int getTypeId ()
+    {
+        return this.typeId;
+    }
+
+
+    /**
      * Get the readable name.
      *
      * @return The name

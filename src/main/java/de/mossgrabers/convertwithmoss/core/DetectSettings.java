@@ -41,6 +41,8 @@ public class DetectSettings
     public boolean                       wantsMultipleFiles;
     /** True, if the source folder structure should be replicated in the output folder. */
     public boolean                       createFolderStructure;
+    /** True, if the created files should be sorted into folders which are named by their category. */
+    public boolean                       createCategoryFolders;
     /** True, if an analysis run should log the details of every found source. */
     public boolean                       logAnalysisDetails;
     /**
@@ -75,6 +77,8 @@ public class DetectSettings
     public boolean                       crossfadeClicking  = false;
     /** Snap forward loop boundaries to the nearest zero-crossing to avoid loop clicks. */
     public boolean                       snapLoopsToZero    = false;
+    /** Convert alternating loops to forward loops by adding the backwards played part. */
+    public boolean                       unrollLoops        = false;
     /** Transpose playback by this number of semitones by moving the sample root keys. 0 is off. */
     public int                           transposeSemitones = 0;
     /**
@@ -91,6 +95,6 @@ public class DetectSettings
      */
     public boolean needsProcessing ()
     {
-        return this.enableProcessing && (this.maxNumberOfSamples > 0 || this.enableMakeMono || this.enableTrimSample || this.reduceBitDepth > 0 || this.reduceFrequency > 0 || this.enableNormalize || this.loopCrossfades > 0 || this.snapLoopsToZero || this.transposeSemitones != 0 || this.transposeToPitch);
+        return this.enableProcessing && (this.maxNumberOfSamples > 0 || this.enableMakeMono || this.enableTrimSample || this.reduceBitDepth > 0 || this.reduceFrequency > 0 || this.enableNormalize || this.loopCrossfades > 0 || this.snapLoopsToZero || this.unrollLoops || this.transposeSemitones != 0 || this.transposeToPitch);
     }
 }

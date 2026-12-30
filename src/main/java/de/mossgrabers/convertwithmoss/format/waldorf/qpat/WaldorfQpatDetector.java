@@ -124,7 +124,7 @@ public class WaldorfQpatDetector extends AbstractDetector<MetadataSettingsUI>
      */
     public WaldorfQpatDetector (final INotifier notifier)
     {
-        super ("Waldorf Quantum/Iridium", "QPAT", notifier, new MetadataSettingsUI ("KorgMultisample"), ".qpat");
+        super ("Waldorf Quantum/Iridium", "QPAT", notifier, new MetadataSettingsUI ("QPAT"), ".qpat");
     }
 
 

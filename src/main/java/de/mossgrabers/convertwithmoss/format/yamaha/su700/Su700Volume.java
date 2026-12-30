@@ -19,6 +19,7 @@ import de.mossgrabers.convertwithmoss.core.INotifier;
 import de.mossgrabers.convertwithmoss.format.akai.mpc2000.diskformat.AkaiMPC2000DirectoryEntry;
 import de.mossgrabers.convertwithmoss.format.akai.mpc2000.diskformat.AkaiMPC2000DiskImage;
 import de.mossgrabers.convertwithmoss.format.yamaha.aseries.ASeriesDiskImage;
+import de.mossgrabers.convertwithmoss.format.yamaha.aseries.ASeriesFile;
 import de.mossgrabers.convertwithmoss.format.yamaha.aseries.ASeriesVolume;
 
 
@@ -30,8 +31,20 @@ import de.mossgrabers.convertwithmoss.format.yamaha.aseries.ASeriesVolume;
  *
  * @author Jürgen Moßgraber
  */
-class Su700Volume
+public class Su700Volume
 {
+    /** The files which are stored on a hard disk. */
+    public enum ContentType
+    {
+        /** There are only files of the SU700. */
+        ONLY_SU700,
+        /** There are no files of the SU700. */
+        NO_SU700,
+        /** There are files of the SU700 and programs of the A-series. */
+        BOTH
+    }
+
+
     /** The name of the file which contains the list of the songs. */
     static final String                                 SONG_LIST       = "SONGCONT.DAT";
     /** The ending of the songs. */
@@ -74,6 +87,54 @@ class Su700Volume
     {
         final File [] files = folder.listFiles (file -> isRelevant (file.getName ()) && file.isFile ());
         return files != null && files.length > 0;
+    }
+
+
+    /**
+     * Test if a file is a song or a sample, which are read together with their folder.
+     *
+     * @param file The file
+     * @return True if it is a song or a sample
+     */
+    public static boolean isVolumeFile (final File file)
+    {
+        final String normalized = normalize (file.getName ());
+        return normalized.endsWith (ENDING_SONG) || normalized.endsWith (ENDING_SAMPLE);
+    }
+
+
+    /**
+     * The hard disks of the SU700 and the A-series use the same file system. Test which files a
+     * disk image contains.
+     *
+     * @param image The disk image
+     * @param notifier Where to report errors
+     * @return The type of the content
+     */
+    public static ContentType getContentType (final File image, final INotifier notifier)
+    {
+        if (!ASeriesDiskImage.isDiskImage (image))
+            return ContentType.NO_SU700;
+
+        boolean hasSu700 = false;
+        boolean hasASeries = false;
+        try
+        {
+            for (final ASeriesVolume volume: ASeriesDiskImage.readVolumes (image, notifier))
+            {
+                hasASeries |= !volume.getFiles (ASeriesFile.KIND_PROGRAM).isEmpty ();
+                for (final String folder: Arrays.asList (ASeriesVolume.NO_FOLDER, FOLDER_SONGS, FOLDER_SAMPLES))
+                    for (final String fileName: volume.getFiles (folder).keySet ())
+                        hasSu700 |= isRelevant (fileName);
+            }
+        }
+        catch (final IOException _)
+        {
+            // Is reported when the image is read
+        }
+        if (!hasSu700)
+            return ContentType.NO_SU700;
+        return hasASeries ? ContentType.BOTH : ContentType.ONLY_SU700;
     }
 
 
