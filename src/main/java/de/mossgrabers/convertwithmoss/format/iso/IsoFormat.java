@@ -45,6 +45,8 @@ public enum IsoFormat
     FAIRLIGHT_CMI,
     /** The ISO 9660 format. */
     ISO_9660,
+    /** The formats used by the Korg DSS-1 and DSM-1. */
+    KORG_DSS1,
     /** The format used by Roland S550 and compatible samplers. */
     ROLAND_S5XX,
     /** The format used by Roland S7xx and compatible samplers. */
@@ -78,6 +80,7 @@ public enum IsoFormat
         NAMES.put (ENSONIQ_MIRAGE, "Ensoniq Mirage");
         NAMES.put (FAIRLIGHT_CMI, "Fairlight CMI IIx");
         NAMES.put (ISO_9660, "ISO 9660");
+        NAMES.put (KORG_DSS1, "Korg DSS-1/DSM-1");
         NAMES.put (ROLAND_S5XX, "Roland S5xx");
         NAMES.put (ROLAND_S7XX, "Roland S7xx");
         NAMES.put (YAMAHA_A_SERIES, "Yamaha A3000/A4000/A5000");

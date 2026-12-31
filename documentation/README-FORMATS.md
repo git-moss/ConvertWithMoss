@@ -90,6 +90,7 @@ The following multi-sample formats are supported. See the chapter [Supported Pro
 * [GigaStudio/GigaSampler](#gigastudiogigasampler)
 * [Groove Synthesis 3rd Wave](#groove-synthesis-3rd-wave)
 * [ISLA S2400](#isla-s2400)
+* [Korg DSS-1/DSM-1](#korg-dss-1dsm-1) - read only
 * [Korg KSC/KMP/KSF](#korg-ksckmpksf)
 * [Korg wavestate/modwave](#korg-wavestatemodwave)
 * [Kurzweil K2000/K2500/K2600](#kurzweil-k2000k2500k2600)
@@ -775,6 +776,19 @@ The ISLA Instruments S2400 is a sampling drum machine. It stores a set of pads a
 As a source, each pad (track) of the kit becomes one zone. The pads are mapped to consecutive MIDI notes starting at note 36 for pad A1, which matches the default sample track MIDI map of the device. Each zone carries the name of its WAV file, the base gain in dB, the fine tuning in cents, the choke group, the filter (low-pass, band-pass or high-pass with its cutoff in Hertz and its resonance) and the volume envelope. A HiFi envelope stores its attack, hold, decay, sustain and release; since the device expresses the envelope times as a percentage of the sample length they are converted back to seconds using the length of the sample. A classic envelope is approximated by its release stage. The loop points are read from the *smpl* chunk of the WAV file, which is where the device stores them.
 
 As a destination, one kit folder is written per multi-sample: the kit file named after the folder and one WAV file per zone (up to the 32 pads of the device, additional zones are ignored). The samples are written in the device native 48 kHz / 16-bit format - a sample above 48 kHz is down-sampled, a sample at 44.1 kHz is kept since the device supports it - and their loop is stored in the *smpl* chunk so that the device picks it up.
+
+## Korg DSS-1/DSM-1
+
+The DSS-1 is a 12-bit sampling synthesizer from 1986 with a built-in 3.5" floppy drive, the DSM-1 is its rack version with more memory. The following files are supported:
+
+* Images of the floppy disks: raw images (*.img, *.dsk, *.dss), CopyQM images (*.dsk, *.dss) and HxC floppy emulator files (*.hfe).
+* The files of a DSS-1 with the memory and USB upgrade: programs (*.DS1) and multi-sounds (*.DMS). Both need to be in the same folder. A DMS file which is used by a DS1 file is only read together with it.
+
+A DSS-1 disk contains up to 4 systems (A-D) with 32 programs each. Every program becomes one multi-sample with a group for each of the 2 oscillators. Programs which are stored identically in several systems are only converted once, unused programs are ignored. Multi-sounds which are not used by any program and single sounds are converted as well.
+
+A DSM-1 disk contains 32 programs, which play one multi-sound each. The combinations, which layer or split up to 4 programs, are converted to additional multi-samples with a group for each program. Combinations which only play an unchanged program are ignored. The ones of the type Multi are not converted since their programs are played on different MIDI channels.
+
+The key ranges, loops, tuning, octave, interval, levels, velocity switch, pitch bend range, filter and both envelopes are converted. The times of the envelopes and the cutoff frequencies are only an approximation since they are not documented. The LFOs, auto bend, oscillator sync, noise, equalizer and delays are not converted.
 
 ## Korg KSC/KMP/KSF
 

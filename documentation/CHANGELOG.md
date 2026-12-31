@@ -25,6 +25,7 @@
 * Improved: The command line returns an exit code: 0 if there was no error, 1 if at least one file could not be converted and 2 if the arguments are wrong. Before, it was 0 in nearly all cases. Please check scripts which rely on it.
 * Improved: Conversions are faster. The processing options (e.g. re-sampling, normalizing and trimming) use all cores of the processor and converting the sample frequency needs less time, e.g. for the Yamaha YSFC format. Formats which need to convert the samples (e.g. Kontakt, SoundFont 2 and the 1010music formats) do not create temporary files anymore.
 * Improved: The check if a WAV file can be used only reads its header, which is much faster if the samples are stored on a slow drive.
+* New: Added support for reading floppy disk images of the Korg DSS-1 and DSM-1 (*.img, *.dsk, *.dss, *.hfe), also if they were created with CopyQM, and the files of an upgraded DSS-1 (*.DS1, *.DMS). Each program becomes a multi-sample with the sounds of both oscillators incl. loops, tuning, velocity switch, filter and envelopes. The combinations of the DSM-1 (layers and splits of up to 4 programs) are converted as well. The times of the envelopes and the cutoff frequencies are only approximated.
 * 1010music bento
   * New: The kits of one-shot tracks are read as drum kits, each pad is mapped to its MIDI note (36 to 51).
   * New: Projects and patches of firmware 1.6 (version 3) can be read.

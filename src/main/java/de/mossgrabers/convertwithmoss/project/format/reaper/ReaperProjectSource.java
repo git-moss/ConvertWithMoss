@@ -117,7 +117,8 @@ import de.mossgrabers.tools.ui.Functions;
  */
 public class ReaperProjectSource extends AbstractProjectTask<ReaperProjectSourceUI> implements IProjectSource<ReaperProjectSourceUI>
 {
-    private static final String              FORMAT_NAME                = "Reaper";
+    private static final String              FORMAT_NAME                = "Cockos Reaper";
+    private static final String              PREFIX                     = "Reaper";
 
     private static final String              ERR_COULD_NOT_MATCH_DEVICE = "IDS_NOTIFY_COULD_NOT_MATCH_DEVICE";
 
@@ -169,7 +170,7 @@ public class ReaperProjectSource extends AbstractProjectTask<ReaperProjectSource
      */
     public ReaperProjectSource (final INotifier notifier)
     {
-        super (FORMAT_NAME, FORMAT_NAME, notifier, new ReaperProjectSourceUI (FORMAT_NAME), ".rpp");
+        super (FORMAT_NAME, PREFIX, notifier, new ReaperProjectSourceUI (PREFIX), ".rpp");
     }
 
 

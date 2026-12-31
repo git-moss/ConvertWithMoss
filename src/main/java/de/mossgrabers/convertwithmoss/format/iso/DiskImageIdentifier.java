@@ -26,6 +26,8 @@ import de.mossgrabers.convertwithmoss.format.emu.emax.EmaxDetector;
 import de.mossgrabers.convertwithmoss.format.emu.emulator1.Emulator1Constants;
 import de.mossgrabers.convertwithmoss.format.emu.emulator2.Emulator2Constants;
 import de.mossgrabers.convertwithmoss.format.ensoniq.mirage.MirageFile;
+import de.mossgrabers.convertwithmoss.format.korg.dss1.DSM1Disk;
+import de.mossgrabers.convertwithmoss.format.korg.dss1.DSS1Disk;
 import de.mossgrabers.convertwithmoss.format.roland.s5xx.S5xxSamplerType;
 import de.mossgrabers.convertwithmoss.format.yamaha.aseries.ASeriesDiskImage;
 import de.mossgrabers.convertwithmoss.format.yamaha.aseries.ASeriesFloppy;
@@ -218,6 +220,9 @@ public class DiskImageIdentifier
             return IsoFormat.CASIO_FZ;
         if (isFairlight (image))
             return IsoFormat.FAIRLIGHT_CMI;
+        // Same size as the disks of the S900 but the names of the multi-sounds are checked
+        if (DSS1Disk.isDSS1Disk (image) || DSM1Disk.isDSM1Disk (image))
+            return IsoFormat.KORG_DSS1;
         if (isAkaiS900 (image))
             return IsoFormat.AKAI_S900;
         if (isAkaiS1000 (image, image.length))

@@ -106,6 +106,7 @@ import de.mossgrabers.convertwithmoss.format.isla.s2400.S2400Creator;
 import de.mossgrabers.convertwithmoss.format.isla.s2400.S2400Detector;
 import de.mossgrabers.convertwithmoss.format.kmp.KMPCreator;
 import de.mossgrabers.convertwithmoss.format.kmp.KMPDetector;
+import de.mossgrabers.convertwithmoss.format.korg.dss1.DSS1Detector;
 import de.mossgrabers.convertwithmoss.format.korgmultisample.KorgmultisampleCreator;
 import de.mossgrabers.convertwithmoss.format.korgmultisample.KorgmultisampleDetector;
 import de.mossgrabers.convertwithmoss.format.kurzweil.KurzweilCreator;
@@ -284,6 +285,7 @@ public class ConverterBackend
         this.detectors.add (new DirectWaveDetector (notifier));
         this.detectors.add (new ThirdWaveDetector (notifier));
         this.detectors.add (new S2400Detector (notifier));
+        this.detectors.add (new DSS1Detector (notifier));
         this.detectors.add (new KMPDetector (notifier));
         this.detectors.add (new KorgmultisampleDetector (notifier));
         this.detectors.add (new KurzweilDetector (notifier));

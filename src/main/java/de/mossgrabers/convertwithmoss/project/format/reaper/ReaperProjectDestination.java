@@ -121,7 +121,8 @@ import de.mossgrabers.tools.ExecutionTimer;
  */
 public class ReaperProjectDestination extends AbstractProjectTask<ClipsSourceSettingsUI> implements IProjectDestination<ClipsSourceSettingsUI>
 {
-    private static final String                FORMAT_NAME                       = "Reaper";
+    private static final String                FORMAT_NAME                       = "Cockos Reaper";
+    private static final String                PREFIX                            = "Reaper";
 
     private static final String                ERR_AUTOMATION_NOT_CONVERTED      = "IDS_NOTIFY_AUTOMATION_NOT_CONVERTED";
     private static final String                IDS_NOTIFY_UNSUPPORTED_ENVELOPE   = "IDS_NOTIFY_UNSUPPORTED_ENVELOPE";
@@ -189,7 +190,7 @@ public class ReaperProjectDestination extends AbstractProjectTask<ClipsSourceSet
      */
     public ReaperProjectDestination (final INotifier notifier)
     {
-        super (FORMAT_NAME, FORMAT_NAME, notifier, new ClipsSourceSettingsUI (FORMAT_NAME, "IDS_ARRANGEMENT_OR_SCENES", null));
+        super (FORMAT_NAME, PREFIX, notifier, new ClipsSourceSettingsUI (PREFIX, "IDS_ARRANGEMENT_OR_SCENES", null));
     }
 
 

@@ -47,6 +47,7 @@ import de.mossgrabers.convertwithmoss.format.ensoniq.epsasr.EnsoniqEpsAsrDetecto
 import de.mossgrabers.convertwithmoss.format.ensoniq.mirage.MirageDetector;
 import de.mossgrabers.convertwithmoss.format.iso.DiskImageIdentifier;
 import de.mossgrabers.convertwithmoss.format.iso.IsoFormat;
+import de.mossgrabers.convertwithmoss.format.korg.dss1.DSS1Detector;
 import de.mossgrabers.convertwithmoss.format.roland.s5xx.S5xxDetector;
 import de.mossgrabers.convertwithmoss.format.roland.s7xx.S770Detector;
 import de.mossgrabers.convertwithmoss.format.samplefile.SampleFileDetector;
@@ -535,6 +536,7 @@ public class AllDetector extends AbstractDetector<AllDetectorUI>
             case FAIRLIGHT_CMI -> List.of (this.getDetector (FairlightCmi3Detector.class));
             // Most samplers have their own CD-ROM format, the Yamaha A-series is an exception
             case ISO_9660 -> ASeriesCdRom.isCdRom (sourceFile) ? List.of (this.getDetector (ASeriesDetector.class)) : Collections.emptyList ();
+            case KORG_DSS1 -> List.of (this.getDetector (DSS1Detector.class));
             case ROLAND_S5XX -> List.of (this.getDetector (S5xxDetector.class));
             case ROLAND_S7XX -> List.of (this.getDetector (S770Detector.class));
             case YAMAHA_A_SERIES -> this.getYamahaDetectors (sourceFile);

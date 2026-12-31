@@ -83,8 +83,8 @@ public class ProjectBackend
     public ProjectBackend (final INotifier notifier)
     {
         this.notifier = notifier;
-        this.sources = List.of (new MPCProjectSource (notifier), new BentoProjectSource (notifier), new BlackboxProjectSource (notifier), new DawProjectSource (notifier), new ReaperProjectSource (notifier));
-        this.destinations = List.of (new MPCProjectDestination (notifier), new BentoProjectDestination (notifier), new BlackboxProjectDestination (notifier), new DawProjectDestination (notifier), new ReaperProjectDestination (notifier));
+        this.sources = List.of (new BentoProjectSource (notifier), new BlackboxProjectSource (notifier), new MPCProjectSource (notifier), new ReaperProjectSource (notifier), new DawProjectSource (notifier));
+        this.destinations = List.of (new BentoProjectDestination (notifier), new BlackboxProjectDestination (notifier), new MPCProjectDestination (notifier), new ReaperProjectDestination (notifier), new DawProjectDestination (notifier));
     }
 
 
