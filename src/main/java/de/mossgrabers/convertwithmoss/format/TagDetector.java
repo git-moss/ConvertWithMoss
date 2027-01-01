@@ -184,6 +184,7 @@ public class TagDetector
             "Musical Box",
             "Music Box",
             "Fantasia",
+            "Musicbox",
             "Tubular",
             "Carillon",
             "Glocke"
@@ -201,7 +202,9 @@ public class TagDetector
             "Tuba",
             "Trpt",
             "Bras",
-            "Brs"
+            "TrTp",
+            "Brs",
+            "Hrn"
         });
         // 'Wave' is deliberately not a keyword: it is part of the names of the wavetable
         // synthesizers
@@ -239,8 +242,10 @@ public class TagDetector
             "Choir",
             "Voice",
             "Shout",
+            "Voyce",
             "Sing",
             "Male",
+            "Voic",
             "Vox",
             "Boy",
             "Ahh",
@@ -261,10 +266,16 @@ public class TagDetector
             "Kalimba",
             "Balafon",
             "Barafon",
+            "Kilimba",
             "Talkdr",
             "Mallet",
             "Vibes",
-            "Xylo"
+            "St.Dr",
+            "StDr.",
+            "Glock",
+            "Xylph",
+            "Xylo",
+            "Vibe"
         });
         CATEGORIES.put (CATEGORY_CLAP, new String []
         {
@@ -286,6 +297,7 @@ public class TagDetector
             "Drum Kit",
             "Drum-Set",
             "Drumset",
+            "Simmons",
             "Rhythm",
             "Cymbal",
             "Crash",
@@ -303,8 +315,10 @@ public class TagDetector
         CATEGORIES.put (CATEGORY_ENSEMBLE, new String []
         {
             CATEGORY_ENSEMBLE,
+            "Big Band",
             "Str Ens",
             "Slo Ens",
+            "BigBand",
             "Ensmbl"
         });
         CATEGORIES.put (CATEGORY_FX, new String []
@@ -365,6 +379,7 @@ public class TagDetector
             "Door",
             "Yell",
             "Baby",
+            "S.E.",
             "Cow",
             "Gun",
             "Car",
@@ -393,6 +408,7 @@ public class TagDetector
             CATEGORY_GUITAR,
             "RockGit",
             "Ovation",
+            "Rock Gt",
             "Fender",
             "Gibson",
             "Nylon",
@@ -403,7 +419,8 @@ public class TagDetector
             "Strat",
             "Mute",
             "Guit",
-            "GTR"
+            "GTR",
+            ".Gt"
         });
         CATEGORIES.put (CATEGORY_HITS, new String []
         {
@@ -473,7 +490,10 @@ public class TagDetector
             "Gospel",
             "Church",
             "Churh",
+            "BX-3",
             "Org",
+            "B-3",
+            "BX3",
             "B3",
             "C3"
         });
@@ -482,6 +502,7 @@ public class TagDetector
             CATEGORY_PAD,
             "Mellotron",
             "Ambient",
+            "Mlotron",
             "Newage",
             "Heaven",
             "Atmo"
@@ -521,6 +542,7 @@ public class TagDetector
             "Donbak",
             "Dumbek",
             "Brazil",
+            "Tambor",
             "Stick",
             "Chime",
             "Agogo",
@@ -551,17 +573,30 @@ public class TagDetector
             "AcPiano",
             "Upright",
             "Klavier",
+            "RD-1000",
             "Spinet",
             "Celest",
             "Whirly",
             "Mark I",
             "Rhodes",
+            "RD1000",
             "Grand",
             "SCase",
             "Honky",
+            "80Rho",
+            "CP-70",
+            "CP-80",
+            "Wurli",
             "Clav",
+            "CP70",
+            "CP80",
+            "Rhod",
             "E.P",
             "Pno",
+            " PF",
+            "-PF",
+            ".PF",
+            "_PF",
             "EP"
         });
         CATEGORIES.put (CATEGORY_PIPE, new String []
@@ -571,14 +606,17 @@ public class TagDetector
             "Shakuhashi",
             "Shinobue",
             "Recorder",
+            "Calliope",
             "Whistle",
             "Piccolo",
             "Bansuri",
             "Bansri",
+            "Zamfir",
             "Flute",
             "Basri",
             "Shino",
-            CATEGORY_PIPE
+            CATEGORY_PIPE,
+            "Shaku"
         });
         CATEGORIES.put (CATEGORY_PLUCK, new String []
         {
@@ -596,6 +634,8 @@ public class TagDetector
             "Zither",
             "Santur",
             "Sitar",
+            " Lute",
+            "_Lute",
             "Pick",
             "Harp",
             "Koto",
@@ -638,16 +678,22 @@ public class TagDetector
             "Single Cycle",
             "SingleCycle",
             "Sequence",
+            "Poly Six",
             "Prophet",
+            "DW-8000",
+            "PolySix",
             "Trance",
             "Analog",
             "Filter",
             "Square",
+            "DW8000",
             "Sweep",
             "Swell",
             "Pulse",
             "Virus",
             "Stack",
+            "Oberh",
+            "Anlog",
             "Sine",
             "Juno",
             "Mini",
@@ -673,8 +719,10 @@ public class TagDetector
             "BasClar",
             "Bottle",
             "Hohner",
+            "Reeds",
             "Oboe",
             "Alto",
+            "W.W.",
             "Sax"
         });
         CATEGORIES.put (CATEGORY_LOOPS, new String []

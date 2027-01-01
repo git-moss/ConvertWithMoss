@@ -15,39 +15,39 @@ import java.util.TreeMap;
 /**
  * Access to the content of a Korg DSM-1 floppy disk. The disk is double sided with 80 tracks, 10
  * sectors per track and 1,024 bytes per sector. There is no directory, everything has a fixed
- * position: 32 combinations, 32 programs, a table with 4 banks of 8 multi-sounds, their headers and the samples of
- * each bank.
+ * position: 32 combinations, 32 programs, a table with 4 banks of 8 multi-sounds, their headers and
+ * the samples of each bank.
  *
  * @author Jürgen Moßgraber
  */
 public class DSM1Disk
 {
     /** The size of a disk image in bytes. */
-    public static final int       DISK_SIZE         = 1638400;
+    public static final int        DISK_SIZE        = 1638400;
     /** The number of banks. */
-    public static final int       NUM_BANKS         = 4;
+    public static final int        NUM_BANKS        = 4;
     /** The number of multi-sounds in a bank. */
-    public static final int       MULTI_SOUNDS      = 8;
+    public static final int        MULTI_SOUNDS     = 8;
 
-    private static final int      SECTOR_SIZE       = 1024;
-    private static final int      SAMPLES_SECTOR    = 682;
+    private static final int       SECTOR_SIZE      = 1024;
+    private static final int       SAMPLES_SECTOR   = 682;
 
-    private static final int      OFFSET_PROGRAMS   = 5 * SECTOR_SIZE;
-    private static final int      NUM_PROGRAMS      = 32;
-    private static final int      NAME_LENGTH       = 8;
+    private static final int       OFFSET_PROGRAMS  = 5 * SECTOR_SIZE;
+    private static final int       NUM_PROGRAMS     = 32;
+    private static final int       NAME_LENGTH      = 8;
 
     /** The sectors with 16 combinations each. */
-    private static final int []   COMBINATIONS      =
+    private static final int []    COMBINATIONS     =
     {
         3,
         7
     };
-    private static final int      COMBIS_PER_BLOCK  = 16;
+    private static final int       COMBIS_PER_BLOCK = 16;
 
-    private static final int      OFFSET_TABLE      = 9 * SECTOR_SIZE;
-    private static final int      TABLE_ENTRY_SIZE  = 14;
+    private static final int       OFFSET_TABLE     = 9 * SECTOR_SIZE;
+    private static final int       TABLE_ENTRY_SIZE = 14;
     /** The number of used multi-sounds followed by the 8 entries. */
-    private static final int      TABLE_BANK_SIZE   = 1 + MULTI_SOUNDS * TABLE_ENTRY_SIZE;
+    private static final int       TABLE_BANK_SIZE  = 1 + MULTI_SOUNDS * TABLE_ENTRY_SIZE;
 
     /** The sectors with the headers of the multi-sounds 1-4 and 5-8 of each bank. */
     private static final int [] [] HEADER_SECTORS   =
@@ -70,10 +70,10 @@ public class DSM1Disk
         }
     };
 
-    private static final int      FIRST_SAMPLES     = 60;
-    private static final int      SECTORS_PER_BANK  = 385;
+    private static final int       FIRST_SAMPLES    = 60;
+    private static final int       SECTORS_PER_BANK = 385;
 
-    private final byte []         image;
+    private final byte []          image;
 
 
     /**
@@ -132,8 +132,8 @@ public class DSM1Disk
     /**
      * Get all multi-sounds.
      *
-     * @return The multi-sounds, the key is the index as it is used by the programs: bits 4-5 are the
-     *         bank, bits 0-3 the index in the bank
+     * @return The multi-sounds, the key is the index as it is used by the programs: bits 4-5 are
+     *         the bank, bits 0-3 the index in the bank
      */
     public Map<Integer, DSS1MultiSound> getMultiSounds ()
     {
@@ -153,7 +153,7 @@ public class DSM1Disk
                 final int availableSectors = Math.clamp ((this.image.length - (long) bankOffset) / SECTOR_SIZE, 0, SECTORS_PER_BANK);
                 final int availableWords = Math.max (0, availableSectors * SAMPLES_SECTOR - start);
                 final byte [] header = Arrays.copyOfRange (this.image, headerOffset, headerOffset + DSS1MultiSound.DSM1_HEADER_SIZE);
-                multiSounds.put (Integer.valueOf (bank << 4 | i), new DSS1MultiSound (header, DSS1MultiSound.DSM1_HEADER_SIZE, availableWords, (first, numFrames, rateIndex) -> DSS1Samples.readPacked (this.image, bankOffset, 0, start + first, numFrames, rateIndex)));
+                multiSounds.put (Integer.valueOf (bank << 4 | i), new DSS1MultiSound (header, DSS1MultiSound.DSM1_HEADER_SIZE, availableWords, (first, numFrames) -> DSS1Samples.readPacked (this.image, bankOffset, 0, start + first, numFrames)));
             }
         return multiSounds;
     }

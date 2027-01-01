@@ -208,12 +208,15 @@ public class AudioSampleReducer
                 continue;
 
             final double sampleRateRatio = newSampleRate / (double) sourceSampleRates[i];
+            // The positions behind a loop which is repeated by the conversion are moved
+            final int sourceLoopStart = resampledLoops[i] == null ? -1 : resampledLoops[i].getStart ();
+            final int sourceLoopEnd = resampledLoops[i] == null ? -1 : resampledLoops[i].getEnd ();
             final int start = sampleZone.getStart ();
             if (start > 0)
                 sampleZone.setStart ((int) Math.round (start * sampleRateRatio));
             final int stop = sampleZone.getStop ();
             if (stop > 0)
-                sampleZone.setStop (Math.min ((int) Math.round (stop * sampleRateRatio), sampleData.getAudioMetadata ().getNumberOfSamples ()));
+                sampleZone.setStop (Math.min (SincResampler.mapPosition (stop, sourceLoopStart, sourceLoopEnd, sourceSampleRates[i], newSampleRate), sampleData.getAudioMetadata ().getNumberOfSamples ()));
 
             for (final ISampleLoop loop: sampleZone.getLoops ())
             {
@@ -229,10 +232,10 @@ public class AudioSampleReducer
 
                 final int loopStart = loop.getStart ();
                 if (loopStart > 0)
-                    loop.setStart ((int) Math.round (loopStart * sampleRateRatio));
+                    loop.setStart (SincResampler.mapPosition (loopStart, sourceLoopStart, sourceLoopEnd, sourceSampleRates[i], newSampleRate));
                 final int loopEnd = loop.getEnd ();
                 if (loopEnd > 0)
-                    loop.setEnd ((int) Math.round (loopEnd * sampleRateRatio));
+                    loop.setEnd (SincResampler.mapPosition (loopEnd, sourceLoopStart, sourceLoopEnd, sourceSampleRates[i], newSampleRate));
             }
         }
     }

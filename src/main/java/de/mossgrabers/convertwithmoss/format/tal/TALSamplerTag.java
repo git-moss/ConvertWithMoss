@@ -107,6 +107,38 @@ public class TALSamplerTag
     /** The mute (= exclusive) group of the sample, 0 means that it is not assigned to one. */
     public static final String MUTE_GROUP              = "mutegroup";
 
+    /** The velocity tracking of a sample (since version 14), missing means 0. */
+    public static final String VELOCITY_TRACKING       = "velocitytracking";
+    /** The delay of a sample in seconds (since version 14), missing means 0. */
+    public static final String START_DELAY             = "startdelay";
+    /** The sample is muted (since version 14). */
+    public static final String MUTED                   = "muted";
+    /** The number of steps of the round robin of a sample (since version 14). */
+    public static final String ROUND_ROBIN_LENGTH      = "roundrobinlength";
+    /** The step of the round robin on which a sample plays, starts with 1 (since version 14). */
+    public static final String ROUND_ROBIN_POSITION    = "roundrobinposition";
+    /** The round robin of a sample is random (since version 14). */
+    public static final String ROUND_ROBIN_RANDOM      = "roundrobinrandom";
+    /** The envelope of a sample is enabled (since version 14). */
+    public static final String SAMPLE_ENV_ENABLED      = "envenabled";
+    /** The attack of the envelope of a sample in seconds. */
+    public static final String SAMPLE_ENV_ATTACK       = "envattack";
+    /** The hold of the envelope of a sample in seconds. */
+    public static final String SAMPLE_ENV_HOLD         = "envhold";
+    /** The decay of the envelope of a sample in seconds. */
+    public static final String SAMPLE_ENV_DECAY        = "envdecay";
+    /** The sustain of the envelope of a sample. */
+    public static final String SAMPLE_ENV_SUSTAIN      = "envsustain";
+    /** The release of the envelope of a sample in seconds. */
+    public static final String SAMPLE_ENV_RELEASE      = "envrelease";
+    /** The high-pass cutoff of the 6dB filter of a sample. */
+    public static final String SAMPLE_FILTER_HIGH_PASS = "filterhighpass";
+    /**
+     * The key tracking of the filter of a sample, bipolar. The mode, cutoff and resonance have the
+     * same names as the ones of the program.
+     */
+    public static final String SAMPLE_FILTER_KEY_TRACK = "filterkeyfollow";
+
     /** The global amplitude envelope attack attribute. */
     public static final String ADSR_AMP_ATTACK         = "adsrampattack";
     /** The global amplitude envelope hold attribute. */

@@ -29,10 +29,16 @@ public class TALSamplerConstants
     public static final double       ZONE_VOLUME_0_DB  = 0.7843;
 
     /**
-     * The current file format version to set. Version 12 is required for the Sine wave form of the
-     * LFOs, a file with an older version is read by the plug-in with only 5 wave forms.
+     * The file format version to set for TAL Sampler 4. Version 12 is required for the Sine wave
+     * form of the LFOs, a file with an older version is read by the plug-in with only 5 wave forms.
      */
-    public static final String       CURRENT_VERSION   = "12";
+    public static final int          VERSION_4         = 12;
+    /**
+     * The file format version of TAL Sampler 5 (5.0.3). It added overlapping samples in a layer as
+     * well as round robin, an envelope, a delay and a velocity tracking for each sample. The number
+     * of voices has a different range.
+     */
+    public static final int          VERSION_5         = 14;
 
     /**
      * The longest stage of an envelope in seconds, which the value 1 of an attack, hold or release
@@ -56,6 +62,21 @@ public class TALSamplerConstants
     public static final double       DECAY_TIME_FACTOR = 37.1;
     private static final double      DECAY_EXPONENT    = 3.75;
 
+    /**
+     * The decay and the release of the envelope of a sample (since version 14) fall exponentially
+     * by 100dB in the stored time. Recorded (version 5.0.3) with the decays 0.5, 1 and 3 seconds
+     * and the releases 0.1, 1 and 3 seconds: -20dB are reached after a fifth of the time. The
+     * attack is linear and the hold is exact.
+     */
+    private static final double      SAMPLE_TIME_20_DB = 0.2;
+    /** The part of a linear decay after which -20dB (a level of 0.1) are reached. */
+    private static final double      LINEAR_TIME_20_DB = 0.9;
+    /**
+     * The sample rate with which the 6dB filter of a sample was measured divided by 2 PI, see
+     * {@link #denormalizeCutoff6(double)}.
+     */
+    private static final double      CUTOFF_6_FACTOR   = 44100.0 / (2.0 * Math.PI);
+
     /** The modulation range of the master tune in cents: the amount is -12..12 semitones. */
     public static final double       TUNE_RANGE_CENTS  = 1200.0;
     /**
@@ -74,9 +95,16 @@ public class TALSamplerConstants
      * It selects one of 12 discrete steps, therefore the normalized value is
      * <code>(voices - 1) / 11</code>. This was confirmed with the factory presets, which only
      * contain the values 0.0 (1 voice, used by the monophonic bass and lead presets), 1/11, 4/11,
-     * 5/11 and 7/11 (8 voices, which is the most frequently used value).
+     * 5/11 and 7/11 (8 voices, which is the most frequently used value). TAL Sampler 5 supports 24
+     * voices: it stores the 8 voices of a version 12 file as 7/23.
      */
-    public static final int          MAX_VOICES        = 12;
+    private static final int         MAX_VOICES_4      = 12;
+    private static final int         MAX_VOICES_5      = 24;
+    /** The number of entries of the modulation matrix. */
+    private static final int         MATRIX_ENTRIES_4  = 10;
+    private static final int         MATRIX_ENTRIES_5  = 15;
+    /** The number of samples of a layer which can play together (since version 14). */
+    public static final int          MAX_OVERLAPPING   = 8;
     /** The IDs to for the 4 layers. */
     protected static final String [] LAYERS            =
     {
@@ -103,11 +131,13 @@ public class TALSamplerConstants
      * Convert a number of voices into the normalized value of the number of voices parameter.
      *
      * @param voices The number of voices
+     * @param version The version of the file format
      * @return The normalized value in the range of [0..1]
      */
-    public static double normalizeVoices (final int voices)
+    public static double normalizeVoices (final int voices, final double version)
     {
-        return (Math.clamp (voices, 1, MAX_VOICES) - 1) / (double) (MAX_VOICES - 1);
+        final int maxVoices = getMaxVoices (version);
+        return (Math.clamp (voices, 1, maxVoices) - 1) / (double) (maxVoices - 1);
     }
 
 
@@ -115,11 +145,170 @@ public class TALSamplerConstants
      * Convert the normalized value of the number of voices parameter into a number of voices.
      *
      * @param normalizedVoices The normalized value in the range of [0..1]
-     * @return The number of voices in the range of [1..12]
+     * @param version The version of the file format
+     * @return The number of voices in the range of [1..12] or [1..24] since version 14
      */
-    public static int denormalizeVoices (final double normalizedVoices)
+    public static int denormalizeVoices (final double normalizedVoices, final double version)
     {
-        return (int) Math.round (Math.clamp (normalizedVoices, 0.0, 1.0) * (MAX_VOICES - 1)) + 1;
+        return (int) Math.round (Math.clamp (normalizedVoices, 0.0, 1.0) * (getMaxVoices (version) - 1)) + 1;
+    }
+
+
+    /**
+     * Get the maximum number of voices. Which range version 13 uses is not known.
+     *
+     * @param version The version of the file format
+     * @return The number of voices
+     */
+    private static int getMaxVoices (final double version)
+    {
+        return version < VERSION_5 ? MAX_VOICES_4 : MAX_VOICES_5;
+    }
+
+
+    /**
+     * Get the number of entries of the modulation matrix.
+     *
+     * @param version The version of the file format
+     * @return The number of entries
+     */
+    public static int getMatrixEntries (final double version)
+    {
+        return version < VERSION_5 ? MATRIX_ENTRIES_4 : MATRIX_ENTRIES_5;
+    }
+
+
+    /**
+     * Get the type of the filter of a sample (since version 14). In contrast to the filter of the
+     * program, the mode is not normalized. Confirmed by importing a SFZ file with all filter types
+     * into the plug-in, except of the mode 1 which the import does not use. The mode 1 has a
+     * low-pass and a high-pass cutoff, it is only a high-pass if the low-pass is fully open.
+     *
+     * @param filterMode The mode: 0 = Off, 1 = Low- and high-pass 6dB, 2 = Low-pass 12dB, 3 =
+     *            High-pass 12dB, 4 = Band-pass 12dB, 5 = Notch
+     * @param cutoff The cutoff in Hertz
+     * @param highPassCutoff The cutoff of the high-pass in Hertz, 0 if it is off. Only used by the
+     *            mode 1
+     * @param resonance The resonance in the range of [0..1]
+     * @return The filter, empty if it is off or unknown
+     */
+    public static Optional<IFilter> createSampleFilter (final int filterMode, final double cutoff, final double highPassCutoff, final double resonance)
+    {
+        return switch (filterMode)
+        {
+            case 1 -> Optional.of (highPassCutoff > 0 && cutoff >= MathUtils.denormalizeCutoff (1.0) ? new DefaultFilter (FilterType.HIGH_PASS, 1, highPassCutoff, resonance) : new DefaultFilter (FilterType.LOW_PASS, 1, cutoff, resonance));
+            case 2 -> Optional.of (new DefaultFilter (FilterType.LOW_PASS, 2, cutoff, resonance));
+            case 3 -> Optional.of (new DefaultFilter (FilterType.HIGH_PASS, 2, cutoff, resonance));
+            case 4 -> Optional.of (new DefaultFilter (FilterType.BAND_PASS, 2, cutoff, resonance));
+            case 5 -> Optional.of (new DefaultFilter (FilterType.BAND_REJECTION, 2, cutoff, resonance));
+            default -> Optional.empty ();
+        };
+    }
+
+
+    /**
+     * Get the filter mode of a sample, the inverse of
+     * {@link #createSampleFilter(int, double, double, double)}. There are no steeper filters than
+     * 12dB.
+     *
+     * @param filter The filter
+     * @return The mode
+     */
+    public static int getSampleFilterMode (final IFilter filter)
+    {
+        return switch (filter.getType ())
+        {
+            case HIGH_PASS -> filter.getPoles () == 1 ? 1 : 3;
+            case BAND_PASS -> 4;
+            case BAND_REJECTION -> 5;
+            default -> filter.getPoles () == 1 ? 1 : 2;
+        };
+    }
+
+
+    /**
+     * Convert a cutoff value of the 6dB filter of a sample into Hertz. In contrast to all other
+     * filters, the square of the value is the coefficient of a 1-pole filter. Recorded (version
+     * 5.0.3) with noise and the high-pass values 0.25, 0.5 and 0.75 as well as the low-pass value
+     * 0.5, which gives the coefficients 0.064, 0.251, 0.563 and 0.250.
+     *
+     * @param value The value in the range of [0..1]
+     * @return The cutoff in Hertz, 1 is fully open
+     */
+    public static double denormalizeCutoff6 (final double value)
+    {
+        final double openCutoff = MathUtils.denormalizeCutoff (1.0);
+        return value >= 1 ? openCutoff : Math.clamp (-Math.log (1.0 - value * value) * CUTOFF_6_FACTOR, 0.0, openCutoff);
+    }
+
+
+    /**
+     * Inverse of {@link #denormalizeCutoff6(double)}.
+     *
+     * @param cutoff The cutoff in Hertz
+     * @return The value in the range of [0..1]
+     */
+    public static double normalizeCutoff6 (final double cutoff)
+    {
+        return Math.sqrt (1.0 - Math.exp (-Math.max (0, cutoff) / CUTOFF_6_FACTOR));
+    }
+
+
+    /**
+     * Convert the decay or release time of the envelope of a sample into the linear time which
+     * reaches -20dB at the same moment, as for the decay of the program, see
+     * {@link #DECAY_TIME_FACTOR}.
+     *
+     * @param time The stored time in seconds
+     * @return The linear time in seconds
+     */
+    public static double sampleTimeToLinear (final double time)
+    {
+        return Math.max (0, time) * SAMPLE_TIME_20_DB / LINEAR_TIME_20_DB;
+    }
+
+
+    /**
+     * Convert a decay or release time of the model into the one of the envelope of a sample, which
+     * reaches -20dB at the same moment.
+     *
+     * @param time The time in seconds
+     * @param slope The slope of the stage in the range of [-1..1], 0 is linear
+     * @return The time to store in seconds
+     */
+    public static double linearToSampleTime (final double time, final double slope)
+    {
+        // See IEnvelope for the curve of a slope
+        final double k = 10.0 * Math.clamp (slope, -1.0, 1.0);
+        final double position = Math.abs (k) < 0.001 ? LINEAR_TIME_20_DB : Math.log (1.0 - LINEAR_TIME_20_DB * (1.0 - Math.exp (k))) / k;
+        return Math.max (0, time) * position / SAMPLE_TIME_20_DB;
+    }
+
+
+    /**
+     * Convert the resonance of the filter of a sample into the resonance of the model. The law -20
+     * log (4 x (1 - 0.99 x value)) dB was derived from the values which the plug-in (5.0.3) stores
+     * when importing a SFZ file with the resonances 0, 3, 6, 12 and 24dB. Values below 0dB are 0dB.
+     *
+     * @param value The value in the range of [0..1]
+     * @return The resonance in the range of [0..1], see {@link IFilter#MAX_RESONANCE}
+     */
+    public static double sampleResonanceToModel (final double value)
+    {
+        final double db = -MathUtils.valueToDb (4.0 * (1.0 - 0.99 * Math.clamp (value, 0.0, 1.0)));
+        return Math.clamp (db / IFilter.MAX_RESONANCE, 0.0, 1.0);
+    }
+
+
+    /**
+     * Inverse of {@link #sampleResonanceToModel(double)}. The maximum is about 28dB.
+     *
+     * @param resonance The resonance in the range of [0..1]
+     * @return The value in the range of [0..1]
+     */
+    public static double modelToSampleResonance (final double resonance)
+    {
+        return Math.clamp ((1.0 - Math.pow (10.0, -resonance * IFilter.MAX_RESONANCE / 20.0) / 4.0) / 0.99, 0.0, 1.0);
     }
 
 

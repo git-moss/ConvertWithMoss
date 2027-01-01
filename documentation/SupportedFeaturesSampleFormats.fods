@@ -8470,7 +8470,7 @@
       <text:p>Loop start + length</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
-      <text:p>Tune, octave, interval, detune (range assumed)</text:p>
+      <text:p>Tune, octave, interval, detune</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>Transpose on / off</text:p>
@@ -8503,7 +8503,7 @@
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
      <table:table-cell table:style-name="ce21" office:value-type="string" calcext:value-type="string">
-      <text:p>Attack, decay, break point, slope, sustain, release (times estimated)</text:p>
+      <text:p>Attack, decay, break point, slope, sustain, release</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
@@ -8520,11 +8520,11 @@
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>Pitch bend range</text:p>
      </table:table-cell>
-     <table:table-cell table:style-name="ce44" office:value-type="string" calcext:value-type="string">
-      <text:p>TODO: Auto bend</text:p>
+     <table:table-cell table:style-name="ce21" office:value-type="string" calcext:value-type="string">
+      <text:p>Auto bend (DSM-1: speed estimated, velocity influence fixed)</text:p>
      </table:table-cell>
-     <table:table-cell table:style-name="ce44" office:value-type="string" calcext:value-type="string">
-      <text:p>TODO: OSC MG</text:p>
+     <table:table-cell table:style-name="ce21" office:value-type="string" calcext:value-type="string">
+      <text:p>OSC MG, joystick up -&gt; modulation wheel (DSM-1: speed estimated)</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce24"/>
      <table:table-cell table:style-name="ce14"/>
@@ -8541,7 +8541,7 @@
       <text:p>Resonance</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce21" office:value-type="string" calcext:value-type="string">
-      <text:p>Attack, decay, break point, slope, sustain, release (times estimated), intensity, polarity</text:p>
+      <text:p>Attack, decay, break point, slope, sustain, release, intensity, polarity</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>VCF cutoff velocity sensitivity</text:p>
@@ -8549,8 +8549,8 @@
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>VCF keyboard tracking</text:p>
      </table:table-cell>
-     <table:table-cell table:style-name="ce44" office:value-type="string" calcext:value-type="string">
-      <text:p>TODO: VCF MG</text:p>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
+      <text:p>VCF MG</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="Default" table:number-columns-repeated="66"/>
      <table:table-cell/>
@@ -14450,7 +14450,10 @@
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
       <text:p>pan</text:p>
      </table:table-cell>
-     <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
+      <text:p>roundrobinlength, roundrobinposition, roundrobinrandom (version 14)</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>mutegroup</text:p>
@@ -14475,11 +14478,12 @@
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:style-name="ce23"/>
      <table:table-cell table:style-name="ce5"/>
-     <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2"><text:p>adsrampattack, adsramphold,</text:p><text:p>adsrampdecay, adsrampsustain,</text:p><text:p>adsramprelease</text:p>
+     <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2"><text:p>adsrampattack, adsramphold,</text:p><text:p>adsrampdecay, adsrampsustain,</text:p><text:p>adsramprelease</text:p><text:p>Per sample (version 14): startdelay, envattack, envhold, envdecay, envsustain, envrelease</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
       <text:p>ModMatrix: Vel → Volume A</text:p>
+      <text:p>velocitytracking (per sample, version 14)</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce44" table:number-columns-repeated="2"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
@@ -14502,6 +14506,7 @@
      <table:table-cell table:style-name="ce14"/>
      <table:table-cell table:style-name="ce8" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
       <text:p>Lowpass, Highpass, Bandpass, Bandstop</text:p>
+      <text:p>filtermode (also per sample, version 14)</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce8" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
       <text:p>1, 2, 4</text:p>
@@ -14519,6 +14524,7 @@
      </table:table-cell>
      <table:table-cell table:style-name="ce15" office:value-type="string" calcext:value-type="string" table:number-columns-spanned="1" table:number-rows-spanned="2">
       <text:p>filterkeyboardvalue</text:p>
+      <text:p>filterkeyfollow (per sample, version 14)</text:p>
      </table:table-cell>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>LFO 1-3 -&gt; Cutoff (mod matrix), MW -&gt; Matrix n</text:p>
@@ -14565,7 +14571,10 @@
      <table:covered-table-cell table:style-name="ce24"/>
      <table:table-cell table:style-name="ce44"/>
      <table:covered-table-cell table:number-columns-repeated="7" table:style-name="ce24"/>
-     <table:table-cell table:style-name="ce29" table:number-columns-repeated="2"/>
+     <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
+      <text:p>roundrobinlength, roundrobinposition, roundrobinrandom (version 14)</text:p>
+     </table:table-cell>
+     <table:table-cell table:style-name="ce29"/>
      <table:table-cell table:style-name="ce44"/>
      <table:table-cell table:style-name="ce14" office:value-type="string" calcext:value-type="string">
       <text:p>mutegroup</text:p>

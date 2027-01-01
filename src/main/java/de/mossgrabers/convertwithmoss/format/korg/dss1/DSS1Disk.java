@@ -17,40 +17,40 @@ import de.mossgrabers.tools.ui.Functions;
 
 /**
  * Access to the files on a Korg DSS-1 floppy disk. The disk is double sided with 80 tracks, 5
- * sectors per track and 1,024 bytes per sector. The first sector is reserved, the following 8 contain
- * the directory with 64 bytes for each entry. An entry references up to 24 sectors, larger files use
- * several entries.
+ * sectors per track and 1,024 bytes per sector. The first sector is reserved, the following 8
+ * contain the directory with 64 bytes for each entry. An entry references up to 24 sectors, larger
+ * files use several entries.
  *
  * @author Jürgen Moßgraber
  */
 public class DSS1Disk
 {
     /** The file ending of a multi-sound. */
-    public static final String       TYPE_MULTI_SOUND       = "WTB";
+    public static final String         TYPE_MULTI_SOUND      = "WTB";
     /** The file ending of a single sound, which is not part of a multi-sound. */
-    public static final String       TYPE_SOUND             = "PCM";
+    public static final String         TYPE_SOUND            = "PCM";
     /** The file ending of a system, which contains 32 programs. */
-    public static final String       TYPE_SYSTEM            = "SPG";
+    public static final String         TYPE_SYSTEM           = "SPG";
     /** The file ending of the list with the multi-sounds of the 4 systems. */
-    public static final String       TYPE_LIST              = "LST";
+    public static final String         TYPE_LIST             = "LST";
 
-    private static final int         CYLINDERS              = 80;
-    private static final int         HEADS                  = 2;
-    private static final int         SECTORS                = 5;
-    private static final int         SECTOR_SIZE            = 1024;
+    private static final int           CYLINDERS             = 80;
+    private static final int           HEADS                 = 2;
+    private static final int           SECTORS               = 5;
+    private static final int           SECTOR_SIZE           = 1024;
     /** The size of a disk image in bytes. */
-    public static final int          DISK_SIZE              = CYLINDERS * HEADS * SECTORS * SECTOR_SIZE;
+    public static final int            DISK_SIZE             = CYLINDERS * HEADS * SECTORS * SECTOR_SIZE;
 
-    private static final int         DIRECTORY_SECTORS      = 8;
-    private static final int         ENTRY_SIZE             = 64;
-    private static final int         MAX_SECTORS_PER_ENTRY  = 24;
-    private static final int         NAME_LENGTH            = 8;
+    private static final int           DIRECTORY_SECTORS     = 8;
+    private static final int           ENTRY_SIZE            = 64;
+    private static final int           MAX_SECTORS_PER_ENTRY = 24;
+    private static final int           NAME_LENGTH           = 8;
 
     /**
-     * The DSS-1 translates the numbers of the sectors, the 2nd one is stored in the 3rd sector and so
-     * on.
+     * The DSS-1 translates the numbers of the sectors, the 2nd one is stored in the 3rd sector and
+     * so on.
      */
-    private static final int []      INTERLEAVED            =
+    private static final int []        INTERLEAVED           =
     {
         0,
         2,
@@ -59,7 +59,7 @@ public class DSS1Disk
         3
     };
     /** For images in which the sectors are already sorted. */
-    private static final int []      SORTED                 =
+    private static final int []        SORTED                =
     {
         0,
         1,
@@ -68,9 +68,9 @@ public class DSS1Disk
         4
     };
 
-    private final byte []            image;
-    private int []                   sectorOrder;
-    private final Map<String, byte []> files                = new LinkedHashMap<> ();
+    private final byte []              image;
+    private int []                     sectorOrder;
+    private final Map<String, byte []> files                 = new LinkedHashMap<> ();
 
 
     /**
@@ -85,7 +85,8 @@ public class DSS1Disk
         if (image.length != DISK_SIZE)
             throw new IOException (Functions.getMessage ("IDS_DSS1_UNEXPECTED_IMAGE_SIZE", Integer.toString (image.length), Integer.toString (DISK_SIZE)));
 
-        // The order of the sectors depends on the tool which created the image. Only the correct one
+        // The order of the sectors depends on the tool which created the image. Only the correct
+        // one
         // leads to multi-sounds which start with the name in the directory
         this.sectorOrder = SORTED;
         this.readDirectory ();

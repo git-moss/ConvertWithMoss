@@ -49,6 +49,12 @@ public final class SincResampler
      */
     private static final int           MAXIMUM_LATTICES   = 4;
 
+    /**
+     * The maximum change of the pitch of a loop in cent. Shorter loops are repeated until the
+     * rounding of their length to whole frames stays below it.
+     */
+    private static final double        MAXIMUM_LOOP_ERROR = 1.0;
+
     private static final double []     KERNEL             = createKernel ();
 
     /** The most recently used weights, the first one was not used for the longest time. */
@@ -98,9 +104,12 @@ public final class SincResampler
      * Therefore the loop is converted as the periodic signal it is played as: its frames are
      * interpolated from the loop repeated in both directions, and it is stretched to the nearest
      * whole number of frames, which changes its pitch by less than half a frame per loop length (a
-     * loop of 4096 frames by less than 0.25 cents). The audio in front of the loop is converted on
-     * a grid which ends exactly at the loop start and the audio behind it on a grid which starts
-     * exactly behind the loop end, so both join the loop without an offset.
+     * loop of 4096 frames by less than 0.25 cents). A short loop, e.g. a single-cycle waveform,
+     * would be audibly out of tune (8 frames which become 6 by more than a semitone). The result
+     * contains several repetitions of such a loop, see {@link #getLoopRepetitions(int, double)}.
+     * The audio in front of the loop is converted on a grid which ends exactly at the loop start
+     * and the audio behind it on a grid which starts exactly behind the loop end, so both join the
+     * loop without an offset.
      *
      * @param input The input samples
      * @param sourceRate The sample rate of the input
@@ -129,12 +138,13 @@ public final class SincResampler
         for (int index = 0; index < targetStart; index++)
             output[index] = lattice.interpolate (input, (index - targetStart) * (long) lattice.step + startOffset);
 
-        // The loop: the input positions advance by loopLength / targetLoopLength per frame
+        // The loop: the input positions advance by sourceLength / targetLoopLength per frame
         final int loopLength = loopEnd - loopStart + 1;
+        final long sourceLength = (long) loopLength * getLoopRepetitions (loopLength, targetRate / (double) sourceRate);
         final LoopWeights loopWeights = lattice.getLoopWeights ();
         for (int index = 0; index < targetLoopLength; index++)
         {
-            final long numerator = (long) index * loopLength;
+            final long numerator = index * sourceLength;
             final int base = loopStart + (int) (numerator / targetLoopLength);
             final double fraction = numerator % targetLoopLength / (double) targetLoopLength;
             output[targetStart + index] = lattice.interpolateLoop (input, loopWeights, base, fraction, loopStart, loopLength);
@@ -152,7 +162,8 @@ public final class SincResampler
 
     /**
      * Calculate where a loop is located after {@link #resampleLoop(double[], int, int, int, int)}.
-     * The start is scaled and the length is the scaled loop length rounded to whole frames.
+     * The start is scaled and the length is the scaled length of all repetitions of the loop
+     * rounded to whole frames.
      *
      * @param loopStart The first frame of the loop in the source
      * @param loopEnd The last frame of the loop in the source (inclusive)
@@ -164,12 +175,54 @@ public final class SincResampler
     {
         final double ratio = targetRate / (double) sourceRate;
         final int start = (int) Math.round (loopStart * ratio);
-        final int loopLength = Math.max (1, (int) Math.round ((loopEnd - loopStart + 1) * ratio));
+        final int sourceLength = loopEnd - loopStart + 1;
+        final int loopLength = Math.max (1, (int) Math.round (sourceLength * ratio * getLoopRepetitions (sourceLength, ratio)));
         return new int []
         {
             start,
             start + loopLength - 1
         };
+    }
+
+
+    /**
+     * Calculate where a position is located after
+     * {@link #resampleLoop(double[], int, int, int, int)}. The audio behind the loop is moved if
+     * the loop is repeated.
+     *
+     * @param position The position in the source
+     * @param loopStart The first frame of the loop in the source, -1 if there is no loop
+     * @param loopEnd The last frame of the loop in the source (inclusive), -1 if there is no loop
+     * @param sourceRate The sample rate of the source
+     * @param targetRate The sample rate of the result
+     * @return The position in the result
+     */
+    public static int mapPosition (final int position, final int loopStart, final int loopEnd, final int sourceRate, final int targetRate)
+    {
+        final double ratio = targetRate / (double) sourceRate;
+        if (loopEnd <= loopStart || position < loopEnd || getLoopRepetitions (loopEnd - loopStart + 1, ratio) == 1)
+            return (int) Math.round (position * ratio);
+        return mapLoop (loopStart, loopEnd, sourceRate, targetRate)[1] + (int) Math.round ((position - loopEnd) * ratio);
+    }
+
+
+    /**
+     * Calculate how often a loop needs to be repeated that its pitch is not changed audibly by
+     * rounding its length to whole frames.
+     *
+     * @param loopLength The number of frames of the loop in the source
+     * @param ratio The target sample rate divided by the source sample rate
+     * @return The number of repetitions, 1 if the loop is long enough
+     */
+    private static int getLoopRepetitions (final int loopLength, final double ratio)
+    {
+        final double length = loopLength * ratio;
+        int repetitions = 1;
+        // Ends at the latest with less than 900 frames, where half a frame is less than the maximum
+        // error
+        while (Math.abs (1200 * Math.log (Math.max (1, Math.round (length * repetitions)) / (length * repetitions)) / Math.log (2)) > MAXIMUM_LOOP_ERROR)
+            repetitions++;
+        return repetitions;
     }
 
 

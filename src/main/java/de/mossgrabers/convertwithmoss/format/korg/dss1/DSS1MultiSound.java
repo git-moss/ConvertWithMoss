@@ -6,7 +6,9 @@ package de.mossgrabers.convertwithmoss.format.korg.dss1;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import de.mossgrabers.convertwithmoss.core.model.ISampleLoop;
@@ -38,11 +40,45 @@ public class DSS1MultiSound
      * A sound of the multi-sound.
      *
      * @param zone The zone with the sample, the key range and the tuning
-     * @param relativeCutoff The relative cutoff in the range of 0..1, 1 is no change
+     * @param cutoffOffset The change of the cutoff in steps of the cutoff parameter
+     * @param samples The samples
+     * @param loopStart The first sample of the loop, which always runs to the end, -1 if there is
+     *            none
+     * @param sampleRate The sample rate of the samples
      */
-    public record Sound (ISampleZone zone, double relativeCutoff)
+    public record Sound (ISampleZone zone, double cutoffOffset, short [] samples, int loopStart, int sampleRate)
     {
-        // Intentionally empty
+        /** {@inheritDoc} */
+        @Override
+        public int hashCode ()
+        {
+            final int prime = 31;
+            int result = 1;
+            result = prime * result + Arrays.hashCode (this.samples);
+            result = prime * result + Objects.hash (this.zone, Double.valueOf (this.cutoffOffset), Integer.valueOf (this.loopStart), Integer.valueOf (this.sampleRate));
+            return result;
+        }
+
+
+        /** {@inheritDoc} */
+        @Override
+        public boolean equals (final Object obj)
+        {
+            if (this == obj)
+                return true;
+            if (obj == null || this.getClass () != obj.getClass ())
+                return false;
+            final Sound other = (Sound) obj;
+            return Objects.equals (this.zone, other.zone) && Double.doubleToLongBits (this.cutoffOffset) == Double.doubleToLongBits (other.cutoffOffset) && Arrays.equals (this.samples, other.samples) && this.loopStart == other.loopStart && this.sampleRate == other.sampleRate;
+        }
+
+
+        /** {@inheritDoc} */
+        @Override
+        public String toString ()
+        {
+            return "Sound [zone=" + this.zone + ", cutoffOffset=" + this.cutoffOffset + ", samples=" + Arrays.toString (this.samples) + ", loopStart=" + this.loopStart + ", sampleRate=" + this.sampleRate + "]";
+        }
     }
 
 
@@ -83,7 +119,7 @@ public class DSS1MultiSound
      */
     public static DSS1MultiSound createFromDisk (final byte [] data)
     {
-        return new DSS1MultiSound (data, DSS1_HEADER_SIZE, DSS1Samples.getMaximumSize (data.length, DSS1_HEADER_SIZE), (start, numFrames, rateIndex) -> DSS1Samples.readPacked (data, 0, DSS1_HEADER_SIZE, start, numFrames, rateIndex));
+        return new DSS1MultiSound (data, DSS1_HEADER_SIZE, DSS1Samples.getMaximumSize (data.length, DSS1_HEADER_SIZE), (start, numFrames) -> DSS1Samples.readPacked (data, 0, DSS1_HEADER_SIZE, start, numFrames));
     }
 
 
@@ -95,7 +131,7 @@ public class DSS1MultiSound
      */
     public static DSS1MultiSound createFromFile (final byte [] data)
     {
-        return new DSS1MultiSound (data, DSS1_HEADER_SIZE, (data.length - DSS1_HEADER_SIZE) / 2, (start, numFrames, rateIndex) -> DSS1Samples.readUnpacked (data, DSS1_HEADER_SIZE + 2 * start, numFrames, rateIndex));
+        return new DSS1MultiSound (data, DSS1_HEADER_SIZE, (data.length - DSS1_HEADER_SIZE) / 2, (start, numFrames) -> DSS1Samples.readUnpacked (data, DSS1_HEADER_SIZE + 2 * start, numFrames));
     }
 
 
@@ -150,12 +186,12 @@ public class DSS1MultiSound
         {
             final int offset = OFFSET_SOUNDS + i * this.soundSize;
             final int topKey = this.header[offset] & 0x7F;
-            final Optional<ISampleZone> zone = this.createZone (offset, String.format ("%s %02d", this.name, Integer.valueOf (i + 1)));
-            if (zone.isPresent () && topKey >= keyLow)
+            final Optional<Sound> sound = this.createSound (offset, String.format ("%s %02d", this.name, Integer.valueOf (i + 1)));
+            if (sound.isPresent () && topKey >= keyLow)
             {
-                zone.get ().setKeyLow (keyLow);
-                zone.get ().setKeyHigh (topKey);
-                sounds.add (new Sound (zone.get (), Math.clamp (this.header[offset + 4] / 64.0, 0, 1)));
+                sound.get ().zone ().setKeyLow (keyLow);
+                sound.get ().zone ().setKeyHigh (topKey);
+                sounds.add (sound.get ());
             }
             keyLow = Math.max (keyLow, topKey + 1);
         }
@@ -163,7 +199,7 @@ public class DSS1MultiSound
     }
 
 
-    private Optional<ISampleZone> createZone (final int offset, final String zoneName)
+    private Optional<Sound> createSound (final int offset, final String zoneName)
     {
         // Sounds with a single value are used to mute the keys above and below of the others
         if (readUnsigned24 (this.header, offset + 5) <= 1)
@@ -181,26 +217,29 @@ public class DSS1MultiSound
 
         final int rateAndTranspose = this.header[endOffset - 1] & 0xFF;
         final int numFrames = end - start;
-        final ISampleZone zone = new DefaultSampleZone (zoneName, this.sampleReader.read (start, numFrames, rateAndTranspose & 3));
+        final short [] samples = this.sampleReader.read (start, numFrames);
+        final ISampleZone zone = new DefaultSampleZone (zoneName, DSS1Samples.createSampleData (samples, rateAndTranspose & 3));
         zone.setStart (0);
         zone.setStop (numFrames);
         zone.setKeyRoot (this.header[offset + 1] & 0x7F);
-        // The values 1..127 are -63..63, which is 1 semitone
-        zone.setTuning ((this.header[offset + 2] - 64) / 63.0);
+        // The values 1..127 are -63..63, 64 steps are 1 semitone
+        zone.setTuning ((this.header[offset + 2] - 64) / AbstractDSSProgram.PITCH_STEPS);
         zone.setGain (levelToGain (this.header[offset + 3], 64));
         // Without transposition all keys play the original pitch
         if (rateAndTranspose >> 6 != 0)
             zone.setKeyTracking (0);
 
         // A length of 1 holds the last value, which is how sounds are played without a loop
-        if (this.isLoopEnabled && loopLength > 1 && loopStart >= start)
+        final boolean hasLoop = this.isLoopEnabled && loopLength > 1 && loopStart >= start;
+        if (hasLoop)
         {
             final ISampleLoop loop = new DefaultSampleLoop ();
             loop.setStart (loopStart - start);
-            loop.setEnd (numFrames);
+            loop.setEnd (numFrames - 1);
             zone.addLoop (loop);
         }
-        return Optional.of (zone);
+        // The cutoff is in the range of 1..64, 2 steps are 1 step of the cutoff of the program
+        return Optional.of (new Sound (zone, (Math.clamp (this.header[offset + 4], 0, 64) - 64) / 2.0, samples, hasLoop ? loopStart - start : -1, DSS1Samples.getSampleRate (rateAndTranspose & 3)));
     }
 
 

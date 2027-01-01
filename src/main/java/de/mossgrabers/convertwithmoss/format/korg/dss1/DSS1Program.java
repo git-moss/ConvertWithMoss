@@ -6,8 +6,10 @@ package de.mossgrabers.convertwithmoss.format.korg.dss1;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.List;
 
 import de.mossgrabers.convertwithmoss.core.model.ISampleZone;
+import de.mossgrabers.convertwithmoss.core.model.enumeration.LfoWaveform;
 
 
 /**
@@ -20,38 +22,71 @@ import de.mossgrabers.convertwithmoss.core.model.ISampleZone;
 public class DSS1Program extends AbstractDSSProgram
 {
     /** The size of the parameters of a program. */
-    public static final int  PROGRAM_SIZE          = 80;
+    public static final int     PROGRAM_SIZE          = 80;
     /** The length of the name of a program. */
-    public static final int  NAME_LENGTH           = 8;
+    public static final int     NAME_LENGTH           = 8;
     /** The number of programs in a system. */
-    public static final int  NUM_PROGRAMS          = 32;
+    public static final int     NUM_PROGRAMS          = 32;
 
     /**
-     * On a disk, the parameters of the programs start in the 2nd sector of the system. It contains 10
-     * programs, the next 2 sectors 11 each.
+     * On a disk, the parameters of the programs start in the 2nd sector of the system. It contains
+     * 10 programs, the next 2 sectors 11 each.
      */
-    private static final int PROGRAMS_IN_1ST_BLOCK = 10;
-    private static final int PROGRAMS_PER_BLOCK    = 11;
-    private static final int SECTOR_SIZE           = 1024;
+    private static final int    PROGRAMS_IN_1ST_BLOCK = 10;
+    private static final int    PROGRAMS_PER_BLOCK    = 11;
+    private static final int    SECTOR_SIZE           = 1024;
 
-    private static final int MIX_OSC1              = 0;
-    private static final int VCF_MODE              = 4;
-    private static final int VCF_EG_POLARITY       = 5;
-    private static final int VCF_CUTOFF            = 6;
-    private static final int VCF_EG_INTENSITY      = 7;
-    private static final int VCF_RESONANCE         = 8;
-    private static final int VCF_KEYBOARD_TRACKING = 9;
-    private static final int VCF_EG                = 13;
-    private static final int VCA_LEVEL             = 20;
-    private static final int VCA_EG                = 21;
-    private static final int VELOCITY_CUTOFF       = 28;
-    private static final int VELOCITY_LEVEL        = 32;
-    private static final int PITCH_BEND            = 40;
-    private static final int OSC1_MULTI_SOUND      = 60;
-    private static final int OSC1_OCTAVE           = 65;
-    private static final int OSC2_DETUNE           = 67;
-    private static final int OSC2_INTERVAL         = 68;
-    private static final int VELOCITY_SWITCH       = 77;
+    private static final int    MIX_OSC1              = 0;
+    private static final int    AUTO_BEND_INTENSITY   = 2;
+    private static final int    VCF_MODE              = 4;
+    private static final int    VCF_EG_POLARITY       = 5;
+    private static final int    VCF_CUTOFF            = 6;
+    private static final int    VCF_EG_INTENSITY      = 7;
+    private static final int    VCF_RESONANCE         = 8;
+    private static final int    VCF_KEYBOARD_TRACKING = 9;
+    private static final int    VCF_MG_FREQUENCY      = 10;
+    private static final int    VCF_EG                = 13;
+    private static final int    VCA_LEVEL             = 20;
+    private static final int    VCA_EG                = 21;
+    private static final int    VELOCITY_CUTOFF       = 28;
+    private static final int    VELOCITY_LEVEL        = 32;
+    private static final int    PITCH_BEND            = 40;
+    private static final int    OSC1_MULTI_SOUND      = 60;
+    private static final int    OSC_SYNC              = 63;
+    private static final int    OSC1_OCTAVE           = 65;
+    private static final int    OSC2_DETUNE           = 67;
+    private static final int    OSC2_INTERVAL         = 68;
+    private static final int    OSC_MG_SELECT         = 69;
+    private static final int    OSC_MG_FREQUENCY      = 70;
+    private static final int    OSC_MG_INTENSITY      = 71;
+    private static final int    OSC_MG_DELAY          = 72;
+    private static final int    AUTO_BEND_SELECT      = 73;
+    private static final int    AUTO_BEND_POLARITY    = 74;
+    private static final int    AUTO_BEND_TIME        = 75;
+    private static final int    VELOCITY_SWITCH       = 77;
+
+    /** The update interval of the envelopes and the filter LFO in seconds. */
+    private static final double UPDATE_INTERVAL       = 0.008004;
+    /** The depths of the vibrato in steps of the pitch. */
+    private static final int [] VIBRATO_DEPTHS        =
+    {
+        0,
+        4,
+        6,
+        8,
+        10,
+        13,
+        16,
+        20,
+        25,
+        32,
+        40,
+        50,
+        64,
+        80,
+        100,
+        127
+    };
 
 
     /**
@@ -63,7 +98,7 @@ public class DSS1Program extends AbstractDSSProgram
      */
     public DSS1Program (final byte [] data, final int nameOffset, final int parameterOffset)
     {
-        super (new String (data, nameOffset, NAME_LENGTH, StandardCharsets.US_ASCII), data, parameterOffset, PROGRAM_SIZE);
+        super (new String (data, nameOffset, NAME_LENGTH, StandardCharsets.US_ASCII), data, parameterOffset, PROGRAM_SIZE, UPDATE_INTERVAL);
     }
 
 
@@ -92,9 +127,14 @@ public class DSS1Program extends AbstractDSSProgram
 
     /** {@inheritDoc} */
     @Override
-    public int getNumberOfOscillators ()
+    public List<Layer> getLayers ()
     {
-        return 2;
+        if (this.get (VELOCITY_SWITCH) == 0)
+            return List.of (new Layer (0, 0, 1, 127), new Layer (1, 1, 1, 127));
+
+        // The oscillators swap their multi-sounds if a note is played hard
+        final int threshold = Math.clamp (this.get (VELOCITY_SWITCH) * 4L, 2, 127);
+        return List.of (new Layer (0, 0, 1, threshold - 1), new Layer (1, 1, 1, threshold - 1), new Layer (0, 1, threshold, 127), new Layer (1, 0, threshold, 127));
     }
 
 
@@ -102,7 +142,7 @@ public class DSS1Program extends AbstractDSSProgram
     @Override
     public int getOscillatorLevel (final int oscillator)
     {
-        return this.isVelocitySwitched () ? 100 : this.get (MIX_OSC1 + oscillator);
+        return this.get (MIX_OSC1 + oscillator);
     }
 
 
@@ -128,37 +168,83 @@ public class DSS1Program extends AbstractDSSProgram
 
     /** {@inheritDoc} */
     @Override
-    public void apply (final DSS1MultiSound.Sound sound, final int oscillator)
+    public boolean apply (final DSS1MultiSound.Sound sound, final Layer layer)
     {
         final ISampleZone zone = sound.zone ();
+        final int oscillator = layer.oscillator ();
+
+        zone.setVelocityLow (layer.velocityLow ());
+        zone.setVelocityHigh (layer.velocityHigh ());
 
         // 0 = 16', 1 = 8', 2 = 4'
-        double tuning = zone.getTuning () + 12 * (this.get (OSC1_OCTAVE + oscillator) - 1);
-        // The range of the detune parameter is not documented, assume 1 semitone as for the sounds
+        int transpose = 12 * (this.get (OSC1_OCTAVE + oscillator) - 1);
         if (oscillator == 1)
-            tuning += this.get (OSC2_INTERVAL) + this.get (OSC2_DETUNE) / 63.0;
-        zone.setTuning (tuning);
+        {
+            transpose += this.get (OSC2_INTERVAL);
+            zone.setTuning (zone.getTuning () + this.get (OSC2_DETUNE) / PITCH_STEPS);
+        }
+        if (!transpose (zone, transpose))
+            return false;
         zone.setGain (zone.getGain () + DSS1MultiSound.levelToGain (this.getOscillatorLevel (oscillator), 100) + DSS1MultiSound.levelToGain (this.get (VCA_LEVEL), 63));
         setBendRange (zone, this.get (PITCH_BEND));
 
-        // The 1st oscillator plays the soft notes and the 2nd one the hard ones
-        if (this.isVelocitySwitched ())
-        {
-            final int threshold = Math.clamp (this.get (VELOCITY_SWITCH) * 4L, 2, 127);
-            zone.setVelocityLow (oscillator == 0 ? 1 : threshold);
-            zone.setVelocityHigh (oscillator == 0 ? threshold - 1 : 127);
-        }
-
-        zone.getAmplitudeVelocityModulator ().setDepth (Math.min (this.get (VELOCITY_LEVEL) / 63.0, 1));
+        this.applyVelocity (zone, VELOCITY_LEVEL);
         zone.getAmplitudeEnvelopeModulator ().setDepth (1);
         this.fillEnvelope (zone.getAmplitudeEnvelopeModulator ().getSource (), VCA_EG);
 
-        this.applyFilter (zone, this.get (VCF_CUTOFF) * sound.relativeCutoff (), this.get (VCF_RESONANCE) / 63.0, this.get (VCF_MODE) == 0 ? 2 : 4, VCF_KEYBOARD_TRACKING, VELOCITY_CUTOFF, VCF_EG_POLARITY, VCF_EG_INTENSITY, VCF_EG);
+        this.applyFilter (zone, this.get (VCF_CUTOFF) + sound.cutoffOffset (), this.get (VCF_RESONANCE) / 63.0, this.get (VCF_MODE) == 0 ? 2 : 4, VCF_KEYBOARD_TRACKING, VELOCITY_CUTOFF, VCF_EG_POLARITY, VCF_EG_INTENSITY, VCF_EG);
+        this.applyCutoffLfo (zone, LfoWaveform.TRIANGLE, VCF_MG_FREQUENCY);
+
+        // A synchronized oscillator always has the pitch of the 1st one. For both parameters: 0 =
+        // off, 1
+        // = oscillator 1, 2 = oscillator 2, 3 = both
+        final int oscillatorBit = 1 << (this.isSynchronized () ? 0 : oscillator);
+        if ((this.get (OSC_MG_SELECT) & oscillatorBit) != 0)
+            this.applyVibrato (zone, LfoWaveform.TRIANGLE, OSC_MG_FREQUENCY, OSC_MG_DELAY, VIBRATO_DEPTHS[Math.min (this.get (OSC_MG_INTENSITY), VIBRATO_DEPTHS.length - 1)], PITCH_INTERVAL);
+        if ((this.get (AUTO_BEND_SELECT) & oscillatorBit) != 0)
+        {
+            // 4 steps are 1 semitone, the time depends on the distance
+            final int intensity = this.get (AUTO_BEND_INTENSITY);
+            applyAutoBend (zone, this.get (AUTO_BEND_POLARITY), intensity / 4.0, 64.0 * intensity / this.getAutoBendRate (AUTO_BEND_TIME) * PITCH_INTERVAL);
+        }
+        return true;
     }
 
 
-    private boolean isVelocitySwitched ()
+    /** {@inheritDoc} */
+    @Override
+    public boolean isSynchronized ()
     {
-        return this.get (VELOCITY_SWITCH) > 0;
+        return this.get (OSC_SYNC) > 0;
+    }
+
+
+    /**
+     * Transpose a zone. The transposition happens in front of the key map, therefore it also
+     * selects which sample is played by a key.
+     *
+     * @param zone The zone
+     * @param semitones The number of semitones
+     * @return False if the zone is not reached by any key
+     */
+    private static boolean transpose (final ISampleZone zone, final int semitones)
+    {
+        // The lowest and highest sounds are also played by the keys outside of the range
+        final int keyLow = zone.getKeyLow () == 0 ? 0 : Math.max (0, zone.getKeyLow () - semitones);
+        final int keyHigh = zone.getKeyHigh () == 127 ? 127 : Math.min (127, zone.getKeyHigh () - semitones);
+        if (keyLow > 127 || keyHigh < 0)
+            return false;
+        zone.setKeyLow (keyLow);
+        zone.setKeyHigh (keyHigh);
+
+        // Sounds which are not transposed always have the same pitch
+        if (zone.getKeyTracking () > 0)
+        {
+            final int root = zone.getKeyRoot () - semitones;
+            final int limitedRoot = Math.clamp (root, 0, 127);
+            zone.setKeyRoot (limitedRoot);
+            zone.setTuning (zone.getTuning () + limitedRoot - root);
+        }
+        return true;
     }
 }

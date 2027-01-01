@@ -9,6 +9,7 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.DoubleUnaryOperator;
@@ -22,7 +23,6 @@ import de.mossgrabers.convertwithmoss.core.SafeFileNames;
 import de.mossgrabers.convertwithmoss.core.algorithm.MathUtils;
 import de.mossgrabers.convertwithmoss.core.creator.AbstractCreator;
 import de.mossgrabers.convertwithmoss.core.creator.AbstractWavCreator;
-import de.mossgrabers.convertwithmoss.core.creator.SampleFileFormat;
 import de.mossgrabers.convertwithmoss.core.model.IEnvelope;
 import de.mossgrabers.convertwithmoss.core.model.IEnvelopeModulator;
 import de.mossgrabers.convertwithmoss.core.model.IFilter;
@@ -31,10 +31,11 @@ import de.mossgrabers.convertwithmoss.core.model.ILfo;
 import de.mossgrabers.convertwithmoss.core.model.ILfoModulator;
 import de.mossgrabers.convertwithmoss.core.model.ISampleLoop;
 import de.mossgrabers.convertwithmoss.core.model.ISampleZone;
+import de.mossgrabers.convertwithmoss.core.model.enumeration.FilterType;
 import de.mossgrabers.convertwithmoss.core.model.enumeration.LfoWaveform;
 import de.mossgrabers.convertwithmoss.core.model.enumeration.LoopType;
+import de.mossgrabers.convertwithmoss.core.model.enumeration.PlayLogic;
 import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultGroup;
-import de.mossgrabers.convertwithmoss.core.settings.WavChunkSettingsUI;
 import de.mossgrabers.tools.XMLUtils;
 
 
@@ -44,7 +45,7 @@ import de.mossgrabers.tools.XMLUtils;
  *
  * @author Jürgen Moßgraber
  */
-public class TALSamplerCreator extends AbstractWavCreator<WavChunkSettingsUI>
+public class TALSamplerCreator extends AbstractWavCreator<TALSamplerCreatorUI>
 {
     /**
      * Constructor.
@@ -53,7 +54,7 @@ public class TALSamplerCreator extends AbstractWavCreator<WavChunkSettingsUI>
      */
     public TALSamplerCreator (final INotifier notifier)
     {
-        super ("TAL Sampler", "TALSampler", notifier, new WavChunkSettingsUI ("TALSampler", true, false, false, false, SampleFileFormat.WAV, SampleFileFormat.AIFF, SampleFileFormat.FLAC));
+        super ("TAL Sampler", "TALSampler", notifier, new TALSamplerCreatorUI ("TALSampler"));
     }
 
 
@@ -116,10 +117,13 @@ public class TALSamplerCreator extends AbstractWavCreator<WavChunkSettingsUI>
         final Document document = optionalDocument.get ();
         document.setXmlStandalone (true);
 
+        final int version = this.settingsConfiguration.getFileVersion ();
+        final boolean isVersion5 = version >= TALSamplerConstants.VERSION_5;
+
         final Element rootElement = document.createElement (TALSamplerTag.ROOT);
         document.appendChild (rootElement);
         rootElement.setAttribute (TALSamplerTag.ROOT_CUR_PROGRAM, "0");
-        rootElement.setAttribute (TALSamplerTag.ROOT_VERSION, TALSamplerConstants.CURRENT_VERSION);
+        rootElement.setAttribute (TALSamplerTag.ROOT_VERSION, Integer.toString (version));
 
         // No metadata at all, except program name
 
@@ -132,13 +136,25 @@ public class TALSamplerCreator extends AbstractWavCreator<WavChunkSettingsUI>
         if (multisampleSource.isMonophonicLegato ())
             polyphony = 1;
         if (polyphony > 0)
-            XMLUtils.setDoubleAttribute (programElement, TALSamplerTag.PROGRAM_NUM_VOICES, TALSamplerConstants.normalizeVoices (polyphony), 6);
+            XMLUtils.setDoubleAttribute (programElement, TALSamplerTag.PROGRAM_NUM_VOICES, TALSamplerConstants.normalizeVoices (polyphony, version), 6);
         else
             programElement.setAttribute (TALSamplerTag.PROGRAM_NUM_VOICES, "1.0");
 
         // Add up to 4 groups
         int groupCounter = 0;
-        final List<IGroup> groups = this.optimizeGroups (multisampleSource.getNonEmptyGroups (true));
+        final List<IGroup> sourceGroups = multisampleSource.getNonEmptyGroups (true);
+        final Optional<IFilter> sharedFilter = getSharedFilter (sourceGroups);
+        final List<IGroup> groups = isVersion5 ? this.distributeToLayers (sourceGroups, sharedFilter.isPresent ()) : this.optimizeGroups (sourceGroups);
+
+        // The settings of the samples are only used if they differ
+        final List<ISampleZone> zones = new ArrayList<> ();
+        for (final IGroup group: groups)
+            zones.addAll (group.getSampleZones ());
+        final boolean useSampleEnvelopes = isVersion5 && hasDifferentEnvelopes (zones);
+        final boolean useSampleVelocity = isVersion5 && hasDifferentVelocityDepths (zones);
+        final boolean useSampleFilters = isVersion5 && sharedFilter.isEmpty ();
+        if (useSampleFilters && hasFilterModulation (zones))
+            this.notifier.log ("IDS_TAL_FILTER_MODULATION_LOST", multisampleSource.getName ());
 
         // The volume of a sample reaches only +2.1dB, the main volume and then the volume of the
         // layers carry the gain above it
@@ -159,14 +175,18 @@ public class TALSamplerCreator extends AbstractWavCreator<WavChunkSettingsUI>
             // No group name and trigger types
 
             for (final ISampleZone sample: group.getSampleZones ())
-                createSample (document, folderName, programElement, groupCounter, multisamplesElement, sample, gainAboveDB, this.getSampleFileEnding ());
+            {
+                final Element sampleElement = createSample (document, folderName, programElement, groupCounter, multisamplesElement, sample, gainAboveDB, this.getSampleFileEnding ());
+                if (isVersion5)
+                    addSampleModulationAttributes (sampleElement, sample, zones, useSampleEnvelopes, useSampleVelocity, useSampleFilters);
+            }
 
             groupCounter++;
             if (groupCounter == 4)
                 break;
         }
 
-        addModulationAttributes (document, groups, programElement, getSharedFilter (groups));
+        addModulationAttributes (document, groups, programElement, sharedFilter, useSampleEnvelopes, useSampleVelocity, TALSamplerConstants.getMatrixEntries (version));
 
         return this.createXMLString (document);
     }
@@ -184,8 +204,9 @@ public class TALSamplerCreator extends AbstractWavCreator<WavChunkSettingsUI>
      * @param gainAboveDB The part of the gain which the main volume and the volume of the layer
      *            carry, in dB
      * @param fileEnding The file ending of the sample files
+     * @return The created sample element
      */
-    private static void createSample (final Document document, final String folderName, final Element programElement, final int groupCounter, final Element groupElement, final ISampleZone zone, final double gainAboveDB, final String fileEnding)
+    private static Element createSample (final Document document, final String folderName, final Element programElement, final int groupCounter, final Element groupElement, final ISampleZone zone, final double gainAboveDB, final String fileEnding)
     {
         // -----------------------------------------------------------
         // Sample element and attributes
@@ -266,6 +287,176 @@ public class TALSamplerCreator extends AbstractWavCreator<WavChunkSettingsUI>
 
         // The mute group is the exclusive group, 0 means that the sample is not assigned to one
         XMLUtils.setIntegerAttribute (sampleElement, TALSamplerTag.MUTE_GROUP, Math.max (0, zone.getExclusiveGroup ()));
+
+        return sampleElement;
+    }
+
+
+    /**
+     * Add the attributes which each sample has since TAL Sampler 5. Like the plug-in, they are only
+     * written if they are used.
+     *
+     * @param sampleElement The sample element
+     * @param zone Where to get the sample info from
+     * @param zones All zones
+     * @param useSampleEnvelopes True to write the envelope of the sample, otherwise the one of the
+     *            program is used
+     * @param useSampleVelocity True to write the velocity tracking of the sample, otherwise the
+     *            modulation matrix is used
+     * @param useSampleFilters True to write the filter of the sample, otherwise the one of the
+     *            program is used
+     */
+    private static void addSampleModulationAttributes (final Element sampleElement, final ISampleZone zone, final List<ISampleZone> zones, final boolean useSampleEnvelopes, final boolean useSampleVelocity, final boolean useSampleFilters)
+    {
+        // -----------------------------------------------------------
+        // Round robin
+
+        if (zone.getPlayLogic () != PlayLogic.ALWAYS)
+        {
+            int count = 0;
+            int index = 1;
+            int length = zone.getSequencePosition ();
+            for (final ISampleZone other: zones)
+                if (other.getPlayLogic () != PlayLogic.ALWAYS && isOverlapping (zone, other))
+                {
+                    count++;
+                    if (other == zone)
+                        index = count;
+                    length = Math.max (length, other.getSequencePosition ());
+                }
+
+            // Not all formats have positions, e.g. for a random selection
+            final boolean hasPosition = zone.getSequencePosition () > 0;
+            if (!hasPosition)
+                length = Math.max (length, count);
+
+            if (length > 1)
+            {
+                XMLUtils.setIntegerAttribute (sampleElement, TALSamplerTag.ROUND_ROBIN_LENGTH, length);
+                XMLUtils.setIntegerAttribute (sampleElement, TALSamplerTag.ROUND_ROBIN_POSITION, hasPosition ? zone.getSequencePosition () : index);
+                XMLUtils.setIntegerAttribute (sampleElement, TALSamplerTag.ROUND_ROBIN_RANDOM, zone.getPlayLogic () == PlayLogic.RANDOM ? 1 : 0);
+            }
+        }
+
+        // -----------------------------------------------------------
+        // Amplitude
+
+        final IEnvelope envelope = zone.getAmplitudeEnvelopeModulator ().getSource ();
+        if (envelope.getDelayTime () > 0)
+            XMLUtils.setDoubleAttribute (sampleElement, TALSamplerTag.START_DELAY, envelope.getDelayTime (), 4);
+
+        if (useSampleEnvelopes)
+        {
+            final double [] stages = getEnvelopeStages (zone);
+            XMLUtils.setIntegerAttribute (sampleElement, TALSamplerTag.SAMPLE_ENV_ENABLED, 1);
+            XMLUtils.setDoubleAttribute (sampleElement, TALSamplerTag.SAMPLE_ENV_ATTACK, stages[0], 4);
+            XMLUtils.setDoubleAttribute (sampleElement, TALSamplerTag.SAMPLE_ENV_HOLD, stages[1], 4);
+            XMLUtils.setDoubleAttribute (sampleElement, TALSamplerTag.SAMPLE_ENV_DECAY, stages[2], 4);
+            XMLUtils.setDoubleAttribute (sampleElement, TALSamplerTag.SAMPLE_ENV_SUSTAIN, stages[3], 4);
+            XMLUtils.setDoubleAttribute (sampleElement, TALSamplerTag.SAMPLE_ENV_RELEASE, stages[4], 4);
+        }
+
+        if (useSampleVelocity)
+            XMLUtils.setDoubleAttribute (sampleElement, TALSamplerTag.VELOCITY_TRACKING, Math.clamp (zone.getAmplitudeVelocityModulator ().getDepth (), 0.0, 1.0), 4);
+
+        // -----------------------------------------------------------
+        // Filter
+
+        final Optional<IFilter> optFilter = zone.getFilter ();
+        if (!useSampleFilters || optFilter.isEmpty ())
+            return;
+        final IFilter filter = optFilter.get ();
+        final int filterMode = TALSamplerConstants.getSampleFilterMode (filter);
+        final double cutoff = filterMode == 1 ? TALSamplerConstants.normalizeCutoff6 (filter.getCutoff ()) : MathUtils.normalizeCutoff (filter.getCutoff ());
+        // The 6dB filter has a low-pass and a high-pass, the other one of them is fully open
+        final boolean isHighPass6 = filterMode == 1 && filter.getType () == FilterType.HIGH_PASS;
+        XMLUtils.setIntegerAttribute (sampleElement, TALSamplerTag.FILTER_MODE, filterMode);
+        XMLUtils.setDoubleAttribute (sampleElement, TALSamplerTag.FILTER_CUTOFF, isHighPass6 ? 1.0 : cutoff, 6);
+        if (filterMode == 1)
+            XMLUtils.setDoubleAttribute (sampleElement, TALSamplerTag.SAMPLE_FILTER_HIGH_PASS, isHighPass6 ? cutoff : 0, 6);
+        XMLUtils.setDoubleAttribute (sampleElement, TALSamplerTag.FILTER_RESONANCE, TALSamplerConstants.modelToSampleResonance (filter.getResonance ()), 6);
+        XMLUtils.setDoubleAttribute (sampleElement, TALSamplerTag.SAMPLE_FILTER_KEY_TRACK, (Math.clamp (filter.getCutoffKeyTracking (), -1.0, 1.0) + 1.0) / 2.0, 4);
+    }
+
+
+    /**
+     * Get the stages of the amplitude envelope of a zone as the plug-in stores them. Stages which
+     * the source did not set (negative) do not change the level.
+     *
+     * @param zone The zone
+     * @return The attack, hold and decay time in seconds, the sustain level [0..1] and the release
+     *         time in seconds
+     */
+    private static double [] getEnvelopeStages (final ISampleZone zone)
+    {
+        final IEnvelope envelope = zone.getAmplitudeEnvelopeModulator ().getSource ();
+        final double sustainLevel = envelope.getSustainLevel ();
+        return new double []
+        {
+            Math.max (0, envelope.getAttackTime ()),
+            Math.max (0, envelope.getHoldTime ()),
+            TALSamplerConstants.linearToSampleTime (envelope.getDecayTime (), envelope.getDecaySlope ()),
+            sustainLevel < 0 ? 1.0 : Math.min (1.0, sustainLevel),
+            TALSamplerConstants.linearToSampleTime (envelope.getReleaseTime (), envelope.getReleaseSlope ())
+        };
+    }
+
+
+    /**
+     * Check if the zones have different amplitude envelopes.
+     *
+     * @param zones The zones
+     * @return True if at least one is different
+     */
+    private static boolean hasDifferentEnvelopes (final List<ISampleZone> zones)
+    {
+        if (zones.isEmpty ())
+            return false;
+        final double [] firstStages = getEnvelopeStages (zones.get (0));
+        for (final ISampleZone zone: zones)
+            if (!Arrays.equals (firstStages, getEnvelopeStages (zone)))
+                return true;
+        return false;
+    }
+
+
+    /**
+     * Check if the amplitude of the zones is modulated differently by the velocity.
+     *
+     * @param zones The zones
+     * @return True if at least one is different
+     */
+    private static boolean hasDifferentVelocityDepths (final List<ISampleZone> zones)
+    {
+        if (zones.isEmpty ())
+            return false;
+        final double firstDepth = zones.get (0).getAmplitudeVelocityModulator ().getDepth ();
+        for (final ISampleZone zone: zones)
+            if (Double.compare (firstDepth, zone.getAmplitudeVelocityModulator ().getDepth ()) != 0)
+                return true;
+        return false;
+    }
+
+
+    /**
+     * Check if the cutoff of a filter is modulated, which is not possible with the filters of the
+     * samples.
+     *
+     * @param zones The zones
+     * @return True if at least one is modulated
+     */
+    private static boolean hasFilterModulation (final List<ISampleZone> zones)
+    {
+        for (final ISampleZone zone: zones)
+        {
+            final Optional<IFilter> optFilter = zone.getFilter ();
+            if (optFilter.isEmpty ())
+                continue;
+            final IFilter filter = optFilter.get ();
+            if (filter.getCutoffEnvelopeModulator ().getDepth () != 0 || filter.getCutoffVelocityModulator ().getDepth () != 0 || filter.getCutoffModWheelModulator ().getDepth () != 0 || filter.getCutoffLfoModulator ().isActive ())
+                return true;
+        }
+        return false;
     }
 
 
@@ -310,7 +501,18 @@ public class TALSamplerCreator extends AbstractWavCreator<WavChunkSettingsUI>
     }
 
 
-    private static void addModulationAttributes (final Document document, final List<IGroup> groups, final Element programElement, final Optional<IFilter> optFilter)
+    /**
+     * Add the envelopes, the filter, the LFOs and the modulation matrix of the program.
+     *
+     * @param document The XML document
+     * @param groups The groups, the settings are taken from the first zone
+     * @param programElement The program element
+     * @param optFilter The filter of the program, if any
+     * @param useSampleEnvelopes True if each sample has its own amplitude envelope
+     * @param useSampleVelocity True if each sample has its own velocity tracking
+     * @param matrixEntries The number of entries of the modulation matrix
+     */
+    private static void addModulationAttributes (final Document document, final List<IGroup> groups, final Element programElement, final Optional<IFilter> optFilter, final boolean useSampleEnvelopes, final boolean useSampleVelocity, final int matrixEntries)
     {
         if (groups.isEmpty ())
             return;
@@ -327,15 +529,29 @@ public class TALSamplerCreator extends AbstractWavCreator<WavChunkSettingsUI>
         // Amplitude
 
         final IEnvelope amplitudeEnvelope = zone.getAmplitudeEnvelopeModulator ().getSource ();
-        setEnvelopeTimeAttribute (programElement, TALSamplerTag.ADSR_AMP_ATTACK, amplitudeEnvelope.getAttackTime ());
-        setEnvelopeTimeAttribute (programElement, TALSamplerTag.ADSR_AMP_HOLD, amplitudeEnvelope.getHoldTime ());
-        setDecayTimeAttribute (programElement, TALSamplerTag.ADSR_AMP_DECAY, amplitudeEnvelope.getDecayTime ());
-        setEnvelopeLevelAttribute (programElement, TALSamplerTag.ADSR_AMP_SUSTAIN, amplitudeEnvelope.getSustainLevel ());
-        setEnvelopeTimeAttribute (programElement, TALSamplerTag.ADSR_AMP_RELEASE, amplitudeEnvelope.getReleaseTime ());
+        if (useSampleEnvelopes)
+        {
+            // The envelope of the program must not change the level. The release is the longest
+            // one, otherwise it would cut off the release of the samples. The plug-in writes the
+            // same values when it imports a SFZ file
+            setEnvelopeTimeAttribute (programElement, TALSamplerTag.ADSR_AMP_ATTACK, 0);
+            setEnvelopeTimeAttribute (programElement, TALSamplerTag.ADSR_AMP_HOLD, 0);
+            setDecayTimeAttribute (programElement, TALSamplerTag.ADSR_AMP_DECAY, 0);
+            setEnvelopeLevelAttribute (programElement, TALSamplerTag.ADSR_AMP_SUSTAIN, 1);
+            setEnvelopeTimeAttribute (programElement, TALSamplerTag.ADSR_AMP_RELEASE, TALSamplerConstants.MAX_ENVELOPE_TIME);
+        }
+        else
+        {
+            setEnvelopeTimeAttribute (programElement, TALSamplerTag.ADSR_AMP_ATTACK, amplitudeEnvelope.getAttackTime ());
+            setEnvelopeTimeAttribute (programElement, TALSamplerTag.ADSR_AMP_HOLD, amplitudeEnvelope.getHoldTime ());
+            setDecayTimeAttribute (programElement, TALSamplerTag.ADSR_AMP_DECAY, amplitudeEnvelope.getDecayTime ());
+            setEnvelopeLevelAttribute (programElement, TALSamplerTag.ADSR_AMP_SUSTAIN, amplitudeEnvelope.getSustainLevel ());
+            setEnvelopeTimeAttribute (programElement, TALSamplerTag.ADSR_AMP_RELEASE, amplitudeEnvelope.getReleaseTime ());
+        }
 
         // The modulator is always written since a missing entry cannot be distinguished from a
         // depth of zero when reading the file back
-        final double ampModDepth = zone.getAmplitudeVelocityModulator ().getDepth ();
+        final double ampModDepth = useSampleVelocity ? 0 : zone.getAmplitudeVelocityModulator ().getDepth ();
         modulators.add (new TALSamplerModulator (TALSamplerModulator.SOURCE_ID_VELOCITY, TALSamplerModulator.DEST_ID_VOLUME_A, ampModDepth));
 
         // -----------------------------------------------------------
@@ -416,7 +632,7 @@ public class TALSamplerCreator extends AbstractWavCreator<WavChunkSettingsUI>
             addLfo (programElement, modulators, optFilter.get ().getCutoffLfoModulator (), 3, TALSamplerModulator.DEST_ID_CUTOFF, depth -> depth * IEnvelope.MAX_ENVELOPE_DEPTH / TALSamplerConstants.CUTOFF_RANGE);
 
         // Create modulator matrix
-        while (modulators.size () != 10)
+        while (modulators.size () < matrixEntries)
             modulators.add (new TALSamplerModulator ());
         final Element modMatrixElement = XMLUtils.addElement (document, programElement, TALSamplerTag.MOD_MATRIX);
         for (final TALSamplerModulator modulator: modulators)
@@ -576,6 +792,94 @@ public class TALSamplerCreator extends AbstractWavCreator<WavChunkSettingsUI>
 
 
     /**
+     * Distribute the samples to the 4 layers of TAL Sampler 5, which supports overlapping samples
+     * in a layer. A further layer is only required if too many samples play together, for
+     * overlapping samples with a different fine tuning (which is a setting of the layer) and to
+     * separate the samples with and without the filter of the program.
+     *
+     * @param groups The groups to distribute
+     * @param hasProgramFilter True if the filter of the program is used
+     * @return The layers
+     */
+    private List<IGroup> distributeToLayers (final List<IGroup> groups, final boolean hasProgramFilter)
+    {
+        final List<IGroup> layers = new ArrayList<> ();
+        for (final IGroup group: groups)
+            for (final ISampleZone zone: group.getSampleZones ())
+                this.findLayer (layers, zone, hasProgramFilter).addSampleZone (zone);
+        return layers;
+    }
+
+
+    /**
+     * Find the layer to which to add a sample. A new one is created if necessary and if there are
+     * less than 4.
+     *
+     * @param layers The already existing layers
+     * @param zone The sample zone to add
+     * @param hasProgramFilter True if the filter of the program is used
+     * @return The layer
+     */
+    private IGroup findLayer (final List<IGroup> layers, final ISampleZone zone, final boolean hasProgramFilter)
+    {
+        IGroup otherTuningLayer = null;
+        for (final IGroup layer: layers)
+        {
+            if (hasProgramFilter && hasFilter (layer) != zone.getFilter ().isPresent ())
+                continue;
+
+            int together = 0;
+            boolean isRoundRobin = false;
+            boolean hasOtherTuning = false;
+            for (final ISampleZone other: layer.getSampleZones ())
+                if (isOverlapping (zone, other))
+                {
+                    if (zone.getPlayLogic () != PlayLogic.ALWAYS && other.getPlayLogic () != PlayLogic.ALWAYS)
+                        isRoundRobin = true;
+                    else
+                        together++;
+                    if (Math.abs (getFineTuning (zone) - getFineTuning (other)) >= 0.01)
+                        hasOtherTuning = true;
+                }
+
+            // The steps of a round robin need to be in the same layer
+            if (isRoundRobin)
+                return layer;
+            if (together >= TALSamplerConstants.MAX_OVERLAPPING)
+                continue;
+            if (!hasOtherTuning)
+                return layer;
+            if (otherTuningLayer == null)
+                otherTuningLayer = layer;
+        }
+
+        if (layers.size () < 4)
+        {
+            final IGroup layer = new DefaultGroup ();
+            layers.add (layer);
+            return layer;
+        }
+
+        if (otherTuningLayer != null)
+            return otherTuningLayer;
+        this.notifier.logError ("IDS_TAL_TOO_MANY_OVERLAPPING_SAMPLES", zone.getName ());
+        return layers.get (0);
+    }
+
+
+    /**
+     * Get the part of the tuning which is a setting of the layer, see createSample.
+     *
+     * @param zone The sample zone
+     * @return The fine tuning in semi-tones
+     */
+    private static double getFineTuning (final ISampleZone zone)
+    {
+        return zone.getTuning () - Math.round (zone.getTuning ());
+    }
+
+
+    /**
      * Test if the samples of the given group has an overlapping key/velocity range with the given
      * sample.
      *
@@ -585,23 +889,24 @@ public class TALSamplerCreator extends AbstractWavCreator<WavChunkSettingsUI>
      */
     private static boolean hasOverlappingSample (final IGroup group, final ISampleZone sampleMetadata)
     {
-        final int keyLow = limitToDefault (sampleMetadata.getKeyLow (), 0);
-        final int keyHigh = limitToDefault (sampleMetadata.getKeyHigh (), 127);
-        final int velLow = limitToDefault (sampleMetadata.getVelocityLow (), 1);
-        final int velHigh = limitToDefault (sampleMetadata.getVelocityHigh (), 127);
-
         for (final ISampleZone otherSampleMetadata: group.getSampleZones ())
-        {
-            final int keyLow2 = limitToDefault (otherSampleMetadata.getKeyLow (), 0);
-            final int keyHigh2 = limitToDefault (otherSampleMetadata.getKeyHigh (), 127);
-            if (keyLow2 >= keyLow && keyLow2 <= keyHigh || keyHigh2 >= keyLow && keyHigh2 <= keyHigh)
-            {
-                final int velLow2 = limitToDefault (otherSampleMetadata.getVelocityLow (), 1);
-                final int velHigh2 = limitToDefault (otherSampleMetadata.getVelocityHigh (), 127);
-                if (velLow2 >= velLow && velLow2 <= velHigh || velHigh2 >= velLow && velHigh2 <= velHigh)
-                    return true;
-            }
-        }
+            if (isOverlapping (sampleMetadata, otherSampleMetadata))
+                return true;
         return false;
+    }
+
+
+    /**
+     * Test if the key and velocity ranges of 2 samples overlap.
+     *
+     * @param zone1 The first sample
+     * @param zone2 The second sample
+     * @return True if there is at least one key and velocity which plays both
+     */
+    private static boolean isOverlapping (final ISampleZone zone1, final ISampleZone zone2)
+    {
+        if (limitToDefault (zone1.getKeyLow (), 0) > limitToDefault (zone2.getKeyHigh (), 127) || limitToDefault (zone2.getKeyLow (), 0) > limitToDefault (zone1.getKeyHigh (), 127))
+            return false;
+        return limitToDefault (zone1.getVelocityLow (), 1) <= limitToDefault (zone2.getVelocityHigh (), 127) && limitToDefault (zone2.getVelocityLow (), 1) <= limitToDefault (zone1.getVelocityHigh (), 127);
     }
 }

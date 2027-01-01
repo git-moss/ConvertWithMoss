@@ -788,7 +788,11 @@ A DSS-1 disk contains up to 4 systems (A-D) with 32 programs each. Every program
 
 A DSM-1 disk contains 32 programs, which play one multi-sound each. The combinations, which layer or split up to 4 programs, are converted to additional multi-samples with a group for each program. Combinations which only play an unchanged program are ignored. The ones of the type Multi are not converted since their programs are played on different MIDI channels.
 
-The key ranges, loops, tuning, octave, interval, levels, velocity switch, pitch bend range, filter and both envelopes are converted. The times of the envelopes and the cutoff frequencies are only an approximation since they are not documented. The LFOs, auto bend, oscillator sync, noise, equalizer and delays are not converted.
+The key ranges, loops, tuning, octave, interval, levels, velocity switch, pitch bend range, filter, both envelopes, the vibrato, the filter LFO and the auto bend are converted. The modulation wheel adds vibrato like the joystick of the DSS-1. The times, rates and depths are taken from the firmware of the devices. Only the cutoff frequencies as well as the speed of the auto bend and the vibrato of the DSM-1 are an approximation. The influence of the velocity on the auto bend of the DSM-1 is converted for a velocity of 100.
+
+The waves of the DSS-1 have audible steps if they are played much lower than their original pitch. Such waves are converted to several samples, which contain the steps. This is also done for an oscillator which is synchronized to the first one. Since these are static waves, a change of the sound by bending only the synchronized oscillator gets lost. Oscillator sync is ignored if the first oscillator does not play a short looped wave.
+
+Noise, equalizer, delays, unison and the aftertouch are not converted.
 
 ## Korg KSC/KMP/KSF
 
@@ -1336,7 +1340,9 @@ TAL-Sampler is an analog modeled synthesizer with a sampler engine as the sound 
 The envelopes are converted with the time law of the plug-in: a stage with the value x lasts 7.2 x^4 seconds, from an instant stage up to 7.2 seconds, whatever the length of the samples is (measured by rendering TAL-Sampler 4.7.2 offline). The amount of the filter envelope and the amount of an entry of the modulation matrix are bipolar, the middle of their range is no modulation. Of the modulation matrix the entries velocity to volume, velocity to cutoff, envelope 3 to pitch and modulation wheel to cutoff are converted. The volumes follow the laws of the plug-in as well: the volume of a sample is a linear amplitude factor (1.0 is +2.1 dB), the main volume and the volume of a layer are 40 log(2x) dB (0.5 is 0 dB, 1.0 is +12 dB), and all three apply to every zone. Since the volume of a sample reaches only +2.1 dB, a louder zone is written with the main volume and then the volume of the layers carrying the gain above it. The plug-in has one filter, through which each layer is switched or not: only the layers which are switched through it get the filter, and a written preset switches only the layers through it whose samples have a filter - a destination which knows only one filter for the whole preset writes none if the layers differ.
 
 Choosing TAL Sampler as the destination format, creates a *talsmpl*
-file and stores all samples in a sub-folder by the same name. The samples of the source groups are distributed across the 4 layers of TAL Sampler in such a way that the key and velocity splits do not overlap. This is a workaround for the fact that TAL Sampler does not support overlapping samples. Since groups have only the name and trigger type as attributes, which are not supported in TAL Sampler anyway, this should work in most cases. If there are still overlapping samples a warning is displayed.
+file and stores all samples in a sub-folder by the same name. The samples of the source groups are distributed across the 4 layers of TAL Sampler in such a way that the key and velocity splits do not overlap. This is a workaround for the fact that TAL Sampler 4 does not support overlapping samples. Since groups have only the name and trigger type as attributes, which are not supported in TAL Sampler anyway, this should work in most cases. If there are still overlapping samples a warning is displayed.
+
+TAL Sampler 5 stores its presets with the file version 14, which is read and written as well. Each sample can have its own round robin (sequential or random), amplitude envelope, delay, velocity tracking and filter. Up to 8 overlapping samples can play together in one layer, a further layer is only used if there are more, or if overlapping samples have a different fine tuning. The envelope, velocity tracking and filter of the samples are only written if they differ between the samples, otherwise the ones of the preset are used. The times of the envelope are stored in seconds, its decay and release fall exponentially by 100 dB in this time (measured with TAL-Sampler 5.0.3). They are converted to the linear time which reaches -20 dB at the same moment, as the decay of the preset. The filters of the samples are at most 12 dB steep and cannot be modulated. If a preset uses the envelope or the filter of the preset together with the one of a sample, only the one of the sample is read. Muted samples are not converted. The time stretching, the grain settings and the equalizer are not supported.
 
 The decay is the exception to the time law of the envelopes above: it approaches the sustain level exponentially and much slower than the other stages - with the value 0.4 it falls by 6 dB after 0.35 seconds and by every further 6 dB after the same time again. It is converted to the linear decay which reaches -20 dB at the same moment, 37.1 x^3.75 seconds (0.4 is 1.2 seconds, 0.6 is 5.5 seconds), and written back with the inverse law.
 
@@ -1344,6 +1350,7 @@ The three LFOs are converted from and to the entries of the modulation matrix wh
 
 ### Destination Options
 
+* File Version: *14 (TAL Sampler 5)* uses the new features of TAL Sampler 5, *12 (TAL Sampler 4)* creates presets for the previous version. CLI: `TALSamplerFileVersion=12` or `14` (the default).
 * [Sample File Format](#sample-file-format): WAV, AIFF or FLAC.
 
 ## Teenage Engineering OP-XY

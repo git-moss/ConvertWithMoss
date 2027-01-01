@@ -30,9 +30,9 @@ public class DSS1Samples
     private static final int    DEFAULT_KEY        = 48;
 
     /**
-     * The real sample rates for the settings 32, 24, 16 and 48 kHz. They were measured with the tuned
-     * sounds of the sound library and are 1 MHz divided by 32, 42, 64 and 21. With the nominal ones all
-     * sounds are up to 43 cents too high.
+     * The real sample rates for the settings 32, 24, 16 and 48 kHz. They were measured with the
+     * tuned sounds of the sound library and are 1 MHz divided by 32, 42, 64 and 21. With the
+     * nominal ones all sounds are up to 43 cents too high.
      */
     private static final int [] SAMPLE_RATES       =
     {
@@ -73,13 +73,12 @@ public class DSS1Samples
      * @param headerSize The size of the header at the start of the first sector
      * @param start The first sample
      * @param numFrames The number of samples
-     * @param rateIndex The index of the sample rate
      * @return The converted samples
      */
-    public static ISampleData readPacked (final byte [] data, final int dataOffset, final int headerSize, final int start, final int numFrames, final int rateIndex)
+    public static short [] readPacked (final byte [] data, final int dataOffset, final int headerSize, final int start, final int numFrames)
     {
         final int samplesInFirstSector = getSamplesInFirstSector (headerSize);
-        final byte [] pcm = new byte [numFrames * 2];
+        final short [] samples = new short [numFrames];
         for (int i = 0; i < numFrames; i++)
         {
             int index = start + i;
@@ -94,11 +93,9 @@ public class DSS1Samples
 
             final int middle = data[offset + 1] & 0xFF;
             final int value = index % 2 == 0 ? (data[offset] & 0xFF) << 4 | middle >> 4 : (data[offset + 2] & 0xFF) << 4 | middle & 0x0F;
-            final int sample = value - 2048 << 4;
-            pcm[2 * i] = (byte) sample;
-            pcm[2 * i + 1] = (byte) (sample >> 8);
+            samples[i] = (short) (value - 2048 << 4);
         }
-        return new InMemorySampleData (new DefaultAudioMetadata (1, SAMPLE_RATES[rateIndex], 16, numFrames), pcm);
+        return samples;
     }
 
 
@@ -108,22 +105,45 @@ public class DSS1Samples
      * @param data The data which contains the samples
      * @param offset The offset of the first sample
      * @param numFrames The number of samples
-     * @param rateIndex The index of the sample rate
      * @return The converted samples
      */
-    public static ISampleData readUnpacked (final byte [] data, final int offset, final int numFrames, final int rateIndex)
+    public static short [] readUnpacked (final byte [] data, final int offset, final int numFrames)
     {
-        final byte [] pcm = new byte [numFrames * 2];
-        System.arraycopy (data, offset, pcm, 0, pcm.length);
-        for (int i = 1; i < pcm.length; i += 2)
-            pcm[i] ^= (byte) 0x80;
-        return new InMemorySampleData (new DefaultAudioMetadata (1, SAMPLE_RATES[rateIndex], 16, numFrames), pcm);
+        final short [] samples = new short [numFrames];
+        for (int i = 0; i < numFrames; i++)
+            samples[i] = (short) ((data[offset + 2 * i] & 0xFF | (data[offset + 2 * i + 1] & 0xFF) << 8) - 32768);
+        return samples;
     }
 
 
     /**
-     * Read a single sound, which is not part of a multi-sound. It has no key range, no tuning and no
-     * loop.
+     * Create the sample data from samples.
+     *
+     * @param samples The samples
+     * @param rateIndex The index of the sample rate
+     * @return The sample data
+     */
+    public static ISampleData createSampleData (final short [] samples, final int rateIndex)
+    {
+        return new InMemorySampleData (new DefaultAudioMetadata (1, getSampleRate (rateIndex), 16, samples.length), samples);
+    }
+
+
+    /**
+     * Get the real sample rate.
+     *
+     * @param rateIndex The index of the sample rate
+     * @return The sample rate in Hertz
+     */
+    public static int getSampleRate (final int rateIndex)
+    {
+        return SAMPLE_RATES[rateIndex];
+    }
+
+
+    /**
+     * Read a single sound, which is not part of a multi-sound. It has no key range, no tuning and
+     * no loop.
      *
      * @param data The content of the file
      * @param name The name of the sound
@@ -140,7 +160,7 @@ public class DSS1Samples
         if (numFrames == 0 || numFrames > getMaximumSize (data.length, SOUND_HEADER_SIZE))
             return Optional.empty ();
 
-        final ISampleZone zone = new DefaultSampleZone (name, readPacked (data, 0, SOUND_HEADER_SIZE, 0, numFrames, data[2] >> 3 & 3));
+        final ISampleZone zone = new DefaultSampleZone (name, createSampleData (readPacked (data, 0, SOUND_HEADER_SIZE, 0, numFrames), data[2] >> 3 & 3));
         zone.setStart (0);
         zone.setStop (numFrames);
         zone.setKeyRoot (DEFAULT_KEY);

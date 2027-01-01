@@ -1009,8 +1009,9 @@ public class WaldorfQpatCreator extends AbstractWavCreator<WaldorfQpatCreatorUI>
                 final double stopFrame = zone.getStop () <= 0 ? numSampleFrames : zone.getStop ();
                 // The stop of a zone is the frame behind its last one, the device stores the last
                 // one
-                sb.append (formatMapPosition (startFrame, numSampleFrames)).append ('\t');
-                sb.append (formatMapPosition (stopFrame - 1, numSampleFrames)).append ('\t');
+                final String [] zonePositions = getZonePositions (zone, startFrame, stopFrame, audioMetadata, targetSampleRate);
+                sb.append (zonePositions[0]).append ('\t');
+                sb.append (zonePositions[1]).append ('\t');
 
                 // Loop mode, start, stop
                 final List<ISampleLoop> loops = zone.getLoops ();
@@ -2345,6 +2346,47 @@ public class WaldorfQpatCreator extends AbstractWavCreator<WaldorfQpatCreatorUI>
     private static String formatMapDouble (final double value)
     {
         return String.format (Locale.US, "%.8f", Double.valueOf (value));
+    }
+
+
+    /**
+     * Get the start and end of a zone as the positions of the sample which is written. The
+     * conversion to the target sample rate repeats a short loop, which moves the audio behind it.
+     *
+     * @param zone The zone
+     * @param startFrame The first frame
+     * @param stopFrame The frame behind the last one
+     * @param audioMetadata The metadata of the sample before its conversion
+     * @param targetSampleRate The sample rate to which the sample is converted, -1 if it keeps its
+     *            sample rate
+     * @return The formatted start and end, see formatMapPosition
+     */
+    private static String [] getZonePositions (final ISampleZone zone, final double startFrame, final double stopFrame, final IAudioMetadata audioMetadata, final int targetSampleRate)
+    {
+        final int numberOfSamples = audioMetadata.getNumberOfSamples ();
+        final int sampleRate = audioMetadata.getSampleRate ();
+        if (targetSampleRate > 0 && sampleRate != targetSampleRate)
+        {
+            final Optional<ISampleLoop> resampledLoop = AudioSampleReducer.getResampledLoop (zone.getLoops (), numberOfSamples);
+            if (resampledLoop.isPresent ())
+            {
+                final int loopStart = resampledLoop.get ().getStart ();
+                final int loopEnd = resampledLoop.get ().getEnd ();
+                final int length = SincResampler.getLength (numberOfSamples, loopStart, loopEnd, sampleRate, targetSampleRate);
+                final int start = SincResampler.mapPosition ((int) startFrame, loopStart, loopEnd, sampleRate, targetSampleRate);
+                final int stop = Math.min (SincResampler.mapPosition ((int) stopFrame, loopStart, loopEnd, sampleRate, targetSampleRate), length);
+                return new String []
+                {
+                    formatMapPosition (start, length),
+                    formatMapPosition (stop - 1.0, length)
+                };
+            }
+        }
+        return new String []
+        {
+            formatMapPosition (startFrame, numberOfSamples),
+            formatMapPosition (stopFrame - 1, numberOfSamples)
+        };
     }
 
 

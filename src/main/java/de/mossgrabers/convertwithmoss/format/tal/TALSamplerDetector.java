@@ -10,7 +10,9 @@ import java.io.IOException;
 import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.DoubleUnaryOperator;
 
@@ -29,10 +31,13 @@ import de.mossgrabers.convertwithmoss.core.model.IFilter;
 import de.mossgrabers.convertwithmoss.core.model.IGroup;
 import de.mossgrabers.convertwithmoss.core.model.ILfo;
 import de.mossgrabers.convertwithmoss.core.model.ILfoModulator;
+import de.mossgrabers.convertwithmoss.core.model.IModulator;
 import de.mossgrabers.convertwithmoss.core.model.ISampleData;
 import de.mossgrabers.convertwithmoss.core.model.ISampleLoop;
 import de.mossgrabers.convertwithmoss.core.model.ISampleZone;
+import de.mossgrabers.convertwithmoss.core.model.enumeration.FilterType;
 import de.mossgrabers.convertwithmoss.core.model.enumeration.LoopType;
+import de.mossgrabers.convertwithmoss.core.model.enumeration.PlayLogic;
 import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultFilter;
 import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultGroup;
 import de.mossgrabers.convertwithmoss.core.model.implementation.DefaultSampleLoop;
@@ -142,6 +147,7 @@ public class TALSamplerDetector extends AbstractDetector<MetadataSettingsUI>
         // of a pack often changes by renaming the file afterwards - e.g. to prefix the synthesizer
         // the samples come from. It is only needed to tell the programs of a file apart.
         final String fileName = FileUtils.getNameWithoutType (sourceFile);
+        final double version = parseVersion (top.getAttribute (TALSamplerTag.ROOT_VERSION));
         final List<Element> programElements = XMLUtils.getChildElementsByName (programsElement, TALSamplerTag.PROGRAM, false);
         final List<IMultisampleSource> multisampleSources = new ArrayList<> ();
         for (final Element programElement: programElements)
@@ -152,6 +158,7 @@ public class TALSamplerDetector extends AbstractDetector<MetadataSettingsUI>
             // Parse all groups, each is one layer of the plug-in
             final List<IGroup> groups = new ArrayList<> (4);
             final List<Integer> groupLayers = new ArrayList<> (4);
+            final Map<ISampleZone, Element> sampleElements = new IdentityHashMap<> ();
             final File parentFolder = sourceFile.getParentFile ();
             for (int groupCounter = 0; groupCounter < 4; groupCounter++)
                 // Group is disabled?
@@ -167,7 +174,10 @@ public class TALSamplerDetector extends AbstractDetector<MetadataSettingsUI>
                             {
                                 final Optional<ISampleZone> sampleZone = this.parseSample (parentFolder, programElement, groupCounter, sampleElement);
                                 if (sampleZone.isPresent ())
+                                {
                                     group.addSampleZone (sampleZone.get ());
+                                    sampleElements.put (sampleZone.get (), sampleElement);
+                                }
                             }
                         groups.add (group);
                         groupLayers.add (Integer.valueOf (groupCounter));
@@ -175,15 +185,17 @@ public class TALSamplerDetector extends AbstractDetector<MetadataSettingsUI>
                 }
 
             final IMultisampleSource multisampleSource = this.createMultisampleSource (sourceFile, name, groups);
-            multisampleSource.setPolyphony (TALSamplerConstants.denormalizeVoices (XMLUtils.getDoubleAttribute (programElement, TALSamplerTag.PROGRAM_NUM_VOICES, 1.0)));
+            multisampleSource.setPolyphony (TALSamplerConstants.denormalizeVoices (XMLUtils.getDoubleAttribute (programElement, TALSamplerTag.PROGRAM_NUM_VOICES, 1.0), version));
             // The plug-in has one filter, but each layer is switched through it or not - a layer
             // which is not switched through it plays unfiltered
-            final Optional<IFilter> optFilter = parseModulationAttributes (programElement, multisampleSource);
+            final Optional<IFilter> optFilter = parseModulationAttributes (programElement, multisampleSource, version);
             if (optFilter.isPresent ())
                 for (int i = 0; i < groups.size (); i++)
                     if (isFilterOn (programElement, groupLayers.get (i).intValue ()))
                         for (final ISampleZone zone: groups.get (i).getSampleZones ())
                             zone.setFilter (optFilter.get ());
+
+            this.applySampleModulations (name, sampleElements);
 
             multisampleSources.add (multisampleSource);
         }
@@ -204,6 +216,12 @@ public class TALSamplerDetector extends AbstractDetector<MetadataSettingsUI>
      */
     private Optional<ISampleZone> parseSample (final File parentFolder, final Element programElement, final int groupCounter, final Element sampleElement) throws IOException
     {
+        if (XMLUtils.getIntegerAttribute (sampleElement, TALSamplerTag.MUTED, 0) == 1)
+        {
+            this.notifier.log ("IDS_TAL_MUTED_SAMPLE", sampleElement.getAttribute (TALSamplerTag.MULTISAMPLE_URL));
+            return Optional.empty ();
+        }
+
         final String filename = sampleElement.getAttribute (TALSamplerTag.MULTISAMPLE_URL);
         if (filename == null || filename.isBlank ())
         {
@@ -277,6 +295,13 @@ public class TALSamplerDetector extends AbstractDetector<MetadataSettingsUI>
 
         // The mute group is the exclusive group, 0 means that the sample is not assigned to one
         zone.setExclusiveGroup (Math.max (0, XMLUtils.getIntegerAttribute (sampleElement, TALSamplerTag.MUTE_GROUP, 0)));
+
+        final int sequencePosition = XMLUtils.getIntegerAttribute (sampleElement, TALSamplerTag.ROUND_ROBIN_POSITION, 0);
+        if (sequencePosition > 0 && XMLUtils.getIntegerAttribute (sampleElement, TALSamplerTag.ROUND_ROBIN_LENGTH, 0) > 1)
+        {
+            zone.setPlayLogic (XMLUtils.getIntegerAttribute (sampleElement, TALSamplerTag.ROUND_ROBIN_RANDOM, 0) == 1 ? PlayLogic.RANDOM : PlayLogic.ROUND_ROBIN);
+            zone.setSequencePosition (sequencePosition);
+        }
 
         // No note and velocity cross-fades
 
@@ -358,7 +383,7 @@ public class TALSamplerDetector extends AbstractDetector<MetadataSettingsUI>
     }
 
 
-    private static Optional<IFilter> parseModulationAttributes (final Element programElement, final IMultisampleSource multisampleSource)
+    private static Optional<IFilter> parseModulationAttributes (final Element programElement, final IMultisampleSource multisampleSource, final double version)
     {
         final List<TALSamplerModulator> modulators = parseModulators (programElement);
 
@@ -371,7 +396,8 @@ public class TALSamplerDetector extends AbstractDetector<MetadataSettingsUI>
         final double ampSustain = XMLUtils.getDoubleAttribute (programElement, TALSamplerTag.ADSR_AMP_SUSTAIN, 1);
         final double ampRelease = getEnvelopeTime (programElement, TALSamplerTag.ADSR_AMP_RELEASE);
 
-        double ampVelocityModAmount = 0.5;
+        // TAL Sampler 5 has a velocity tracking for each sample, the matrix entry is not required
+        double ampVelocityModAmount = version < TALSamplerConstants.VERSION_5 ? 0.5 : 0;
         for (final TALSamplerModulator modulator: modulators)
             if (modulator.isDestination (TALSamplerModulator.DEST_ID_VOLUME_A) && modulator.isSource (TALSamplerModulator.SOURCE_ID_VELOCITY))
             {
@@ -485,9 +511,90 @@ public class TALSamplerDetector extends AbstractDetector<MetadataSettingsUI>
                 }
             }
 
-        applyLfos (programElement, modulators, multisampleSource, optFilter);
+        applyLfos (programElement, modulators, multisampleSource, optFilter, version);
 
         return optFilter;
+    }
+
+
+    /**
+     * Apply the velocity tracking, the delay, the envelope and the filter which each sample has
+     * since TAL Sampler 5. They are missing in older files. Must be called after the modulations of
+     * the program were applied.
+     *
+     * @param name The name of the preset
+     * @param sampleElements The sample zones and their elements
+     */
+    private void applySampleModulations (final String name, final Map<ISampleZone, Element> sampleElements)
+    {
+        boolean hasTwoEnvelopes = false;
+        boolean hasTwoFilters = false;
+        boolean hasLowAndHighPass = false;
+
+        for (final Map.Entry<ISampleZone, Element> entry: sampleElements.entrySet ())
+        {
+            final ISampleZone zone = entry.getKey ();
+            final Element sampleElement = entry.getValue ();
+
+            // The velocity modulation of the matrix is added to the tracking of the sample
+            final double velocityTracking = XMLUtils.getDoubleAttribute (sampleElement, TALSamplerTag.VELOCITY_TRACKING, 0);
+            if (velocityTracking > 0)
+            {
+                final IModulator velocityModulator = zone.getAmplitudeVelocityModulator ();
+                velocityModulator.setDepth (Math.clamp (velocityModulator.getDepth () + velocityTracking, -1.0, 1.0));
+            }
+
+            final IEnvelope amplitudeEnvelope = zone.getAmplitudeEnvelopeModulator ().getSource ();
+            if (XMLUtils.getIntegerAttribute (sampleElement, TALSamplerTag.SAMPLE_ENV_ENABLED, 0) == 1)
+            {
+                // The times are stored in seconds. The plug-in multiplies both envelopes, which can
+                // only be converted if the one of the program does not change the level
+                final double releaseTime = TALSamplerConstants.sampleTimeToLinear (XMLUtils.getDoubleAttribute (sampleElement, TALSamplerTag.SAMPLE_ENV_RELEASE, 0));
+                if (amplitudeEnvelope.getAttackTime () > 0 || amplitudeEnvelope.getSustainLevel () < 1 || amplitudeEnvelope.getReleaseTime () < Math.min (releaseTime, TALSamplerConstants.MAX_ENVELOPE_TIME))
+                    hasTwoEnvelopes = true;
+
+                amplitudeEnvelope.setAttackTime (XMLUtils.getDoubleAttribute (sampleElement, TALSamplerTag.SAMPLE_ENV_ATTACK, 0));
+                amplitudeEnvelope.setHoldTime (XMLUtils.getDoubleAttribute (sampleElement, TALSamplerTag.SAMPLE_ENV_HOLD, 0));
+                amplitudeEnvelope.setDecayTime (TALSamplerConstants.sampleTimeToLinear (XMLUtils.getDoubleAttribute (sampleElement, TALSamplerTag.SAMPLE_ENV_DECAY, 0)));
+                amplitudeEnvelope.setSustainLevel (XMLUtils.getDoubleAttribute (sampleElement, TALSamplerTag.SAMPLE_ENV_SUSTAIN, 1));
+                amplitudeEnvelope.setReleaseTime (releaseTime);
+            }
+
+            final double startDelay = XMLUtils.getDoubleAttribute (sampleElement, TALSamplerTag.START_DELAY, 0);
+            if (startDelay > 0)
+                amplitudeEnvelope.setDelayTime (startDelay);
+
+            final int filterMode = XMLUtils.getIntegerAttribute (sampleElement, TALSamplerTag.FILTER_MODE, 0);
+            final double cutoffValue = XMLUtils.getDoubleAttribute (sampleElement, TALSamplerTag.FILTER_CUTOFF, 1.0);
+            final double cutoff = filterMode == 1 ? TALSamplerConstants.denormalizeCutoff6 (cutoffValue) : MathUtils.denormalizeCutoff (cutoffValue);
+            final double resonance = TALSamplerConstants.sampleResonanceToModel (XMLUtils.getDoubleAttribute (sampleElement, TALSamplerTag.FILTER_RESONANCE, 0));
+            final double highPass = XMLUtils.getDoubleAttribute (sampleElement, TALSamplerTag.SAMPLE_FILTER_HIGH_PASS, 0);
+            final Optional<IFilter> optFilter = TALSamplerConstants.createSampleFilter (filterMode, cutoff, TALSamplerConstants.denormalizeCutoff6 (highPass), resonance);
+            if (filterMode == 1 && highPass > 0 && optFilter.get ().getType () == FilterType.LOW_PASS)
+                hasLowAndHighPass = true;
+            if (optFilter.isPresent ())
+            {
+                final IFilter filter = optFilter.get ();
+                if (zone.getFilter ().isPresent ())
+                {
+                    // A fully open low-pass has no effect, do not lose the one of the program
+                    if (filter.getType () == FilterType.LOW_PASS && filter.getCutoff () >= MathUtils.denormalizeCutoff (1.0))
+                        continue;
+                    hasTwoFilters = true;
+                }
+
+                // The key tracking is bipolar, 0.5 is 0 %
+                filter.setCutoffKeyTracking (Math.clamp (XMLUtils.getDoubleAttribute (sampleElement, TALSamplerTag.SAMPLE_FILTER_KEY_TRACK, 0.5) * 2.0 - 1.0, -1.0, 1.0));
+                zone.setFilter (filter);
+            }
+        }
+
+        if (hasTwoEnvelopes)
+            this.notifier.log ("IDS_TAL_TWO_ENVELOPES", name);
+        if (hasTwoFilters)
+            this.notifier.log ("IDS_TAL_TWO_FILTERS", name);
+        if (hasLowAndHighPass)
+            this.notifier.log ("IDS_TAL_LOW_AND_HIGH_PASS", name);
     }
 
 
@@ -502,10 +609,10 @@ public class TALSamplerDetector extends AbstractDetector<MetadataSettingsUI>
      * @param modulators The entries of the modulation matrix
      * @param multisampleSource The multi-sample source which contains the zones
      * @param optFilter The filter if present
+     * @param version The version of the file format
      */
-    private static void applyLfos (final Element programElement, final List<TALSamplerModulator> modulators, final IMultisampleSource multisampleSource, final Optional<IFilter> optFilter)
+    private static void applyLfos (final Element programElement, final List<TALSamplerModulator> modulators, final IMultisampleSource multisampleSource, final Optional<IFilter> optFilter, final double version)
     {
-        final double version = parseVersion (programElement.getOwnerDocument ().getDocumentElement ().getAttribute (TALSamplerTag.ROOT_VERSION));
         final double mainVolume = XMLUtils.getDoubleAttribute (programElement, TALSamplerTag.VOLUME, 0.5);
 
         for (final IGroup group: multisampleSource.getGroups ())

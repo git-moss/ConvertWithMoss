@@ -21,11 +21,13 @@
   * New: Folders with sample files (e.g. WAV) can be converted as well, if they are not related to a file of one of the formats (e.g. SFZ). The option is off by default.
 * New: The setting 'Sort files into category folders' (`-cf` on the command line) stores the created files in folders which are named by their category, e.g. 'Piano'. It works with all source formats.
 * New: Added the processing option 'Alternating to forward loops' (`-Zu` on the command line). Alternating loops, e.g. of the Roland S-50 series, are converted to forward loops which sound the same by adding the backwards played part to the sample. Before, destinations which only support forward loops played such a loop only in forward direction.
+* Fixed: Samples with very short loops, e.g. single-cycle waveforms, were out of tune if their sample frequency was converted, e.g. by more than a semitone for a loop of 8 samples. Such loops are now repeated, which keeps the pitch within 1 cent.
 * Fixed: 12-bit samples (e.g. of the Roland S-50 series) which were normalized or trimmed by the processing had a wrong block size in the header of their WAV files, which other applications might not be able to read.
 * Improved: The command line returns an exit code: 0 if there was no error, 1 if at least one file could not be converted and 2 if the arguments are wrong. Before, it was 0 in nearly all cases. Please check scripts which rely on it.
 * Improved: Conversions are faster. The processing options (e.g. re-sampling, normalizing and trimming) use all cores of the processor and converting the sample frequency needs less time, e.g. for the Yamaha YSFC format. Formats which need to convert the samples (e.g. Kontakt, SoundFont 2 and the 1010music formats) do not create temporary files anymore.
 * Improved: The check if a WAV file can be used only reads its header, which is much faster if the samples are stored on a slow drive.
-* New: Added support for reading floppy disk images of the Korg DSS-1 and DSM-1 (*.img, *.dsk, *.dss, *.hfe), also if they were created with CopyQM, and the files of an upgraded DSS-1 (*.DS1, *.DMS). Each program becomes a multi-sample with the sounds of both oscillators incl. loops, tuning, velocity switch, filter and envelopes. The combinations of the DSM-1 (layers and splits of up to 4 programs) are converted as well. The times of the envelopes and the cutoff frequencies are only approximated.
+* New: Added support for reading floppy disk images of the Korg DSS-1 and DSM-1 (*.img, *.dsk, *.dss, *.hfe), also if they were created with CopyQM, and the files of an upgraded DSS-1 (*.DS1, *.DMS). Each program becomes a multi-sample with the sounds of both oscillators incl. loops, tuning, velocity switch, oscillator sync, filter, envelopes, auto bend, vibrato and filter LFO. The combinations of the DSM-1 (layers and splits of up to 4 programs) are converted as well. The times of the envelopes and the settings of the LFOs are based on the firmware of the devices. The cutoff frequencies as well as the speed of the auto bend and the vibrato of the DSM-1 are only approximated.
+* Improved: More names are recognized when detecting the category of a multi-sample: e.g. CP-70, RD-1000, Rhod, Wurli and PF (Piano), Glock, Kilimba and Vibe (Chromatic Percussion), DW-8000, Oberh and PolySix (Synth), Calliope, Shaku and Zamfir (Pipe), B-3 and BX-3 (Organ), Simmons (Drum), Tambor (Percussion), BigBand (Ensemble), Reeds and W.W. (Winds) as well as S.E. (FX).
 * 1010music bento
   * New: The kits of one-shot tracks are read as drum kits, each pad is mapped to its MIDI note (36 to 51).
   * New: Projects and patches of firmware 1.6 (version 3) can be read.
@@ -49,6 +51,12 @@
   * New: Tracks with ReaSamplOmatic5000 plug-ins can be read from projects, track templates and FX chains and written. A preset is written as a track template, libraries and performances as a project with one track for each multi-sample.
 * Sample files
   * New: MP3 samples are supported as a source, also if they are stored inside of a WAV file. The option is off by default.
+* TAL Sampler
+  * New: Added support for the presets of TAL Sampler 5 (file version 14): round robin (sequential and random), the amplitude envelope, delay, velocity tracking and filter of each sample and overlapping samples in a layer are read and written.
+  * New: The destination option 'File Version' (`TALSamplerFileVersion` on the command line) selects if the presets are written for TAL Sampler 4 (12) or TAL Sampler 5 (14, the default).
+  * Fixed: The number of voices of TAL Sampler 5 presets was wrong, e.g. 8 voices were read as 4, since it supports 24 instead of 12 voices.
+  * Fixed: Muted samples of TAL Sampler 5 presets were converted as well.
+  * Fixed: Samples were written to the same layer if the key and velocity range of one of them completely encloses the other one, e.g. a sample on all keys and one on a single key. TAL Sampler 4 does not support overlapping samples in a layer.
 * Waldorf Quantum/Iridium
   * Fixed: The source options were shared with the Korg wavestate/modwave. They are now stored separately, please set them again if you changed them.
 

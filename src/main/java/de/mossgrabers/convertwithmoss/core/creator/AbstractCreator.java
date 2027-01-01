@@ -571,13 +571,16 @@ public abstract class AbstractCreator<T extends ICoreTaskSettings> extends Abstr
         }
 
         final double sampleRateRatio = newSampleRate / (double) sampleRate;
+        // The positions behind a loop which is repeated by the conversion are moved
+        final int sourceLoopStart = resampledLoop.isPresent () ? resampledLoop.get ().getStart () : -1;
+        final int sourceLoopEnd = resampledLoop.isPresent () ? resampledLoop.get ().getEnd () : -1;
         final int start = sampleZone.getStart ();
         if (start > 0)
             sampleZone.setStart ((int) Math.round (start * sampleRateRatio));
         final int stop = sampleZone.getStop ();
         if (stop > 0)
         {
-            final int newStop = (int) Math.round (stop * sampleRateRatio);
+            final int newStop = SincResampler.mapPosition (stop, sourceLoopStart, sourceLoopEnd, sampleRate, newSampleRate);
             sampleZone.setStop (numberOfSamples < 0 ? newStop : Math.min (newStop, numberOfSamples));
         }
 
@@ -593,10 +596,10 @@ public abstract class AbstractCreator<T extends ICoreTaskSettings> extends Abstr
 
             final int loopStart = loop.getStart ();
             if (loopStart > 0)
-                loop.setStart ((int) Math.round (loopStart * sampleRateRatio));
+                loop.setStart (SincResampler.mapPosition (loopStart, sourceLoopStart, sourceLoopEnd, sampleRate, newSampleRate));
             final int loopEnd = loop.getEnd ();
             if (loopEnd > 0)
-                loop.setEnd ((int) Math.round (loopEnd * sampleRateRatio));
+                loop.setEnd (SincResampler.mapPosition (loopEnd, sourceLoopStart, sourceLoopEnd, sampleRate, newSampleRate));
         }
     }
 

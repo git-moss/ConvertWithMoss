@@ -57,7 +57,8 @@ public class DSS1Detector extends AbstractDetector<MetadataSettingsUI>
      * @param sourceFile The source file
      * @param multiSounds The multi-sounds
      * @param usedMultiSounds The keys of the multi-sounds which are used by a program
-     * @param knownPrograms The keys of all programs, the same ones are often stored in several systems
+     * @param knownPrograms The keys of all programs, the same ones are often stored in several
+     *            systems
      * @param results The created multi-samples
      */
     private record Content (File sourceFile, Map<String, DSS1MultiSound> multiSounds, Set<String> usedMultiSounds, Set<String> knownPrograms, List<IMultisampleSource> results)
@@ -257,11 +258,8 @@ public class DSS1Detector extends AbstractDetector<MetadataSettingsUI>
 
             final IGroup group = new DefaultGroup (program.getName ());
             for (final DSS1MultiSound.Sound sound: multiSound.createSounds ())
-            {
-                program.apply (sound, 0);
-                if (timbre.apply (sound.zone ()))
+                if (program.apply (sound, program.getLayers ().get (0)) && timbre.apply (sound.zone ()))
                     group.addSampleZone (sound.zone ());
-            }
             if (!group.getSampleZones ().isEmpty ())
                 groups.add (group);
         }
@@ -368,7 +366,8 @@ public class DSS1Detector extends AbstractDetector<MetadataSettingsUI>
 
 
     /**
-     * The names of the files are in upper case and the characters which are not allowed are replaced.
+     * The names of the files are in upper case and the characters which are not allowed are
+     * replaced.
      *
      * @param name The name of a multi-sound or file
      * @return The normalized name
@@ -396,10 +395,18 @@ public class DSS1Detector extends AbstractDetector<MetadataSettingsUI>
             return;
 
         final List<IGroup> groups = new ArrayList<> ();
-        for (int oscillator = 0; oscillator < program.getNumberOfOscillators (); oscillator++)
+        // The 1st oscillator controls a synchronized one even if it cannot be heard
+        final boolean isSynchronized = program.isSynchronized () && program.getOscillatorLevel (1) > 0;
+        boolean isSyncIgnored = false;
+        List<DSS1MultiSound.Sound> firstSounds = Collections.emptyList ();
+        for (final AbstractDSSProgram.Layer layer: program.getLayers ())
         {
-            final String key = multiSoundKeys[oscillator];
-            if (program.getOscillatorLevel (oscillator) == 0 || key.startsWith (NOT_ASSIGNED))
+            final boolean isFirst = layer.oscillator () == 0;
+            if (isFirst)
+                firstSounds = Collections.emptyList ();
+            final String key = multiSoundKeys[layer.multiSound ()];
+            final boolean isAudible = program.getOscillatorLevel (layer.oscillator ()) > 0;
+            if (!isAudible && !isSynchronized || key.startsWith (NOT_ASSIGNED))
                 continue;
             final DSS1MultiSound multiSound = content.multiSounds.get (key);
             if (multiSound == null)
@@ -409,18 +416,41 @@ public class DSS1Detector extends AbstractDetector<MetadataSettingsUI>
             }
             content.usedMultiSounds.add (key);
 
-            final IGroup group = new DefaultGroup (multiSound.getName ());
+            final List<DSS1MultiSound.Sound> sounds = new ArrayList<> ();
             for (final DSS1MultiSound.Sound sound: multiSound.createSounds ())
+                if (program.apply (sound, layer))
+                    sounds.add (sound);
+            if (isFirst)
+                firstSounds = sounds;
+            if (!isAudible)
+                continue;
+
+            final IGroup group = new DefaultGroup (multiSound.getName ());
+            if (!isFirst && isSynchronized && DSS1WaveCreator.canSynchronize (firstSounds, sounds))
+                DSS1WaveCreator.createSynchronized (firstSounds, sounds).forEach (group::addSampleZone);
+            else
             {
-                program.apply (sound, oscillator);
-                group.addSampleZone (sound.zone ());
+                isSyncIgnored |= !isFirst && isSynchronized;
+                addZones (group, sounds);
             }
             if (!group.getSampleZones ().isEmpty ())
                 groups.add (group);
         }
+        if (isSyncIgnored)
+            this.notifier.log ("IDS_DSS1_SYNC_IGNORED", program.getName ());
 
         if (!groups.isEmpty ())
             content.results.add (this.createMultisampleSource (content.sourceFile, program.getName (), groups));
+    }
+
+
+    private static void addZones (final IGroup group, final List<DSS1MultiSound.Sound> sounds)
+    {
+        for (final DSS1MultiSound.Sound sound: sounds)
+            if (DSS1WaveCreator.hasAudibleSteps (sound))
+                DSS1WaveCreator.createSteps (sound).forEach (group::addSampleZone);
+            else
+                group.addSampleZone (sound.zone ());
     }
 
 
@@ -436,8 +466,7 @@ public class DSS1Detector extends AbstractDetector<MetadataSettingsUI>
             {
                 final DSS1MultiSound multiSound = entry.getValue ();
                 final IGroup group = new DefaultGroup (multiSound.getName ());
-                for (final DSS1MultiSound.Sound sound: multiSound.createSounds ())
-                    group.addSampleZone (sound.zone ());
+                addZones (group, multiSound.createSounds ());
                 if (!group.getSampleZones ().isEmpty ())
                     content.results.add (this.createMultisampleSource (content.sourceFile, multiSound.getName (), Collections.singletonList (group)));
             }

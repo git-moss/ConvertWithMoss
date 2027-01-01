@@ -4,9 +4,6 @@
 
 package de.mossgrabers.convertwithmoss.format.korg.dss1;
 
-import de.mossgrabers.convertwithmoss.core.model.ISampleData;
-
-
 /**
  * Reads the samples of a multi-sound.
  *
@@ -20,8 +17,7 @@ public interface ISampleReader
      *
      * @param start The first sample
      * @param numFrames The number of samples
-     * @param rateIndex The index of the sample rate
      * @return The converted samples
      */
-    ISampleData read (int start, int numFrames, int rateIndex);
+    short [] read (int start, int numFrames);
 }
