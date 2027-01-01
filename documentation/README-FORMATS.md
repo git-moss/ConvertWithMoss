@@ -68,6 +68,7 @@ The following multi-sample formats are supported. See the chapter [Supported Pro
 * [Arturia Synclavier V](#arturia-synclavier-v)
 * [Audiomodern Soundbox format](#audiomodern-soundbox)
 * [Bitwig Multisample](#bitwig-multisample)
+* [Bitwig Preset](#bitwig-preset)
 * [Casio FZ-1/FZ-10M/FZ-20M](#casio-fz-1fz-10mfz-20m)
 * [Cockos Reaper (ReaSamplOmatic5000)](#cockos-reaper-reasamplomatic5000)
 * [CWITEC TX16Wx](#cwitec-tx16wx)
@@ -361,6 +362,20 @@ The parser supports all information from the format except the group color and s
 The format has no key-switches. When writing, each key-switch (articulation) gets its own slice of the select range (`<select>`) and the articulation is chosen with the Select parameter of the Sampler, which can be controlled directly, automated or modulated. Since the position of the Select parameter is not stored in the file, the default articulation gets the first slice and is heard with the Select parameter at its minimum; the others follow in ascending order of their key-switches. The log lists the range of each articulation. When reading, the select range is ignored.
 
 This converter supports (split) stereo uncompressed and IEEE float 32 bit formats for the WAV files.
+
+## Bitwig Preset
+
+Presets of Bitwig Studio (*.bwpreset*) which contain a *Sampler* or a *Drum Machine* device. In contrast to the Bitwig Multisample format, a preset contains the settings of the Sampler as well, e.g. its envelope and filter. The samples are stored in the preset.
+
+As a source, each Sampler in the preset becomes one multi-sample, also if it is inside of another device, e.g. an *Instrument Layer*. A Drum Machine becomes a drum kit: each pad with a Sampler becomes a group which is mapped to the note of the pad. Converted are the zones with their key and velocity ranges and crossfades, loops, tuning, gain, round robin, one-shot, the number of voices, the amplitude envelope incl. its curves, the velocity sensitivity and the filter. The pitch and the cutoff of the filter have no envelopes in the Sampler, therefore *ADSR* modulators which are assigned to these 2 parameters are converted. Not supported and logged are sliced samples, other modulators, the bell filter, the play modes except Repitch and the select ranges. Glide, effects and all other devices are ignored.
+
+The presets of the packages from the Bitwig website are encrypted and cannot be read. Only presets which were saved by yourself are supported.
+
+As the destination, a preset with one Sampler is written, also for drum kits. It requires Bitwig Studio 6.1 or newer. The Sampler has only one envelope, filter, panorama and velocity sensitivity for all samples. If they are different, the settings which fit to most of the samples are used and the difference is logged. Split stereo samples are combined to stereo samples. The Sampler has only filters with 2 and 4 poles: 1 pole becomes 2 and 3 poles become 4. Each part of the envelope can last up to 10 seconds. Key-switches are written as select ranges in the same way as for the Bitwig Multisample format.
+
+### Destination Options
+
+* Options to write/update [WAV Chunk Information](#wav-chunk-information)
 
 ## Casio FZ-1/FZ-10M/FZ-20M
 

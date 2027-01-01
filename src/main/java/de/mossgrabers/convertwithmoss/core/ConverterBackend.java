@@ -64,6 +64,8 @@ import de.mossgrabers.convertwithmoss.format.akai.s900.AkaiS900Detector;
 import de.mossgrabers.convertwithmoss.format.all.AllDetector;
 import de.mossgrabers.convertwithmoss.format.bitwig.BitwigMultisampleCreator;
 import de.mossgrabers.convertwithmoss.format.bitwig.BitwigMultisampleDetector;
+import de.mossgrabers.convertwithmoss.format.bitwig.BitwigPresetCreator;
+import de.mossgrabers.convertwithmoss.format.bitwig.BitwigPresetDetector;
 import de.mossgrabers.convertwithmoss.format.bliss.BlissCreator;
 import de.mossgrabers.convertwithmoss.format.bliss.BlissDetector;
 import de.mossgrabers.convertwithmoss.format.casio.CasioFZCreator;
@@ -262,6 +264,7 @@ public class ConverterBackend
         this.detectors.add (new SynclavierVDetector (notifier));
         this.detectors.add (new SoundboxDetector (notifier));
         this.detectors.add (new BitwigMultisampleDetector (notifier));
+        this.detectors.add (new BitwigPresetDetector (notifier));
         this.detectors.add (new BlissDetector (notifier));
         this.detectors.add (new CasioFZDetector (notifier));
         this.detectors.add (new ReaperDetector (notifier));
@@ -332,6 +335,7 @@ public class ConverterBackend
         this.creators.add (new SynclavierVCreator (notifier));
         this.creators.add (new SoundboxCreator (notifier));
         this.creators.add (new BitwigMultisampleCreator (notifier));
+        this.creators.add (new BitwigPresetCreator (notifier));
         this.creators.add (new BlissCreator (notifier));
         this.creators.add (new CasioFZCreator (notifier));
         this.creators.add (new ReaperCreator (notifier));

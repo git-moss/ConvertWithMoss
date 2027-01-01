@@ -127,7 +127,7 @@ public class BitwigMultisampleCreator extends AbstractWavCreator<WavChunkSetting
             }
         }
 
-        final Map<Integer, int []> keySwitchRanges = this.calculateKeySwitchRanges (multisampleSource);
+        final Map<Integer, int []> keySwitchRanges = calculateKeySwitchRanges (this.notifier, multisampleSource);
 
         int index = 0;
         for (final IGroup group: groups)
@@ -155,11 +155,12 @@ public class BitwigMultisampleCreator extends AbstractWavCreator<WavChunkSetting
      * slice, which is heard with the Select parameter at its minimum. The other key-switches follow
      * in ascending order.
      *
+     * @param notifier For logging
      * @param multisampleSource The multi-sample
      * @return The select range (low, high) of each key-switch, empty if there are less than 2
      *         key-switches
      */
-    private Map<Integer, int []> calculateKeySwitchRanges (final IMultisampleSource multisampleSource)
+    static Map<Integer, int []> calculateKeySwitchRanges (final INotifier notifier, final IMultisampleSource multisampleSource)
     {
         final Map<Integer, int []> keySwitchRanges = new HashMap<> ();
         final List<Integer> keySwitches = new ArrayList<> (multisampleSource.getKeySwitches ());
@@ -181,7 +182,7 @@ public class BitwigMultisampleCreator extends AbstractWavCreator<WavChunkSetting
                 low,
                 high
             });
-            this.notifier.log ("IDS_NOTIFY_KEYSWITCH_SELECT_RANGE", NoteParser.formatNoteSharps (keySwitch.intValue ()), multisampleSource.getKeySwitchName (keySwitch.intValue ()), Integer.toString (low), Integer.toString (high));
+            notifier.log ("IDS_NOTIFY_KEYSWITCH_SELECT_RANGE", NoteParser.formatNoteSharps (keySwitch.intValue ()), multisampleSource.getKeySwitchName (keySwitch.intValue ()), Integer.toString (low), Integer.toString (high));
         }
         return keySwitchRanges;
     }

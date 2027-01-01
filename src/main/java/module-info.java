@@ -47,6 +47,7 @@ module de.mossgrabers.convertwithmoss
     opens de.mossgrabers.convertwithmoss.templates;
     opens de.mossgrabers.convertwithmoss.templates.nki;
     opens de.mossgrabers.convertwithmoss.templates.adv;
+    opens de.mossgrabers.convertwithmoss.templates.bitwig;
     opens de.mossgrabers.convertwithmoss.templates.dspreset;
     opens de.mossgrabers.convertwithmoss.templates.maschine;
     opens de.mossgrabers.convertwithmoss.templates.mpc;
