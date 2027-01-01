@@ -30,9 +30,10 @@ public class ASeriesWave
     private static final int OFFSET_FINE        = 0x7F;
     private static final int OFFSET_PITCH       = 0x80;
     private static final int OFFSET_LOOP_MODE   = 0x85;
-    private static final int OFFSET_END         = 0x94;
-    private static final int OFFSET_LOOP_START  = 0x98;
-    private static final int OFFSET_LOOP_LENGTH = 0x9C;
+    private static final int OFFSET_START       = 0x8E;
+    private static final int OFFSET_LENGTH      = 0x92;
+    private static final int OFFSET_LOOP_START  = 0x96;
+    private static final int OFFSET_LOOP_LENGTH = 0x9A;
 
     private final String     name;
     private final int        sampleRate;
@@ -112,7 +113,8 @@ public class ASeriesWave
         ASeriesFile.writeUnsigned16 (data, OFFSET_PITCH, sample.getPitchWord (isRight));
         data[0x84] = 0x30;
         data[OFFSET_LOOP_MODE] = (byte) sample.getLoopMode ();
-        ASeriesFile.writeInt32 (data, OFFSET_END, sample.getEnd ());
+        ASeriesFile.writeInt32 (data, OFFSET_START, sample.getStart ());
+        ASeriesFile.writeInt32 (data, OFFSET_LENGTH, sample.getLength ());
         ASeriesFile.writeInt32 (data, OFFSET_LOOP_START, sample.getLoopStart ());
         ASeriesFile.writeInt32 (data, OFFSET_LOOP_LENGTH, sample.getLoopLength ());
 

@@ -100,7 +100,7 @@ public class ASeriesSample
     private static final int    OFFSET_WAVE_RIGHT          = 0x88;
 
     // Offsets in the parameter block
-    private static final int    P_LINKS                    = 27;
+    private static final int    P_LINKS                    = 24;
     private static final int    P_MONO                     = 40;
     private static final int    P_FLAGS                    = 41;
     private static final int    P_BEND_RANGE               = 44;
@@ -113,7 +113,7 @@ public class ASeriesSample
     private static final int    P_KEY_LOW                  = 59;
     private static final int    P_LOOP_MODE                = 61;
     private static final int    P_START                    = 64;
-    private static final int    P_END                      = 72;
+    private static final int    P_LENGTH                   = 72;
     private static final int    P_LOOP_START               = 80;
     private static final int    P_LOOP_LENGTH              = 88;
     private static final int    P_FILTER_TYPE              = 97;
@@ -147,7 +147,7 @@ public class ASeriesSample
     private static final int    P_LFO_PITCH_DEPTH          = 163;
     private static final int    P_LFO_AMPLITUDE_DEPTH      = 164;
     private static final int    P_FILTER_GAIN              = 169;
-    private static final int    P_END_2                    = 180;
+    private static final int    P_END                      = 180;
     private static final int    P_CONTROLLERS              = 188;
     private static final int    P_VELOCITY_FADE_HIGH       = 212;
     private static final int    P_VELOCITY_FADE_LOW        = 213;
@@ -344,10 +344,16 @@ public class ASeriesSample
 
     /**
      * Mark the sample as used by a program.
+     *
+     * @param programNumber The number of the program (1..128)
      */
-    public void setUsed ()
+    public void setProgramLink (final int programNumber)
     {
-        this.set (P_LINKS, 1);
+        Arrays.fill (this.data, BLOCK + P_LINKS, BLOCK + P_LINKS + 16, (byte) 0);
+        if (programNumber < 1 || programNumber > ASeriesProgram.MAX_PROGRAMS)
+            return;
+        final int bit = programNumber - 1;
+        ASeriesFile.writeInt32 (this.data, BLOCK + P_LINKS + bit / 32 * 4, 1 << bit % 32);
     }
 
 
@@ -804,7 +810,7 @@ public class ASeriesSample
     {
         if (this.getRightWaveName ().isBlank ())
             return true;
-        if (this.getPitchWord (false) != this.getPitchWord (true) || this.getStart () != this.getInt32 (P_START + 4) || this.getEnd () != this.getInt32 (P_END + 4))
+        if (this.getPitchWord (false) != this.getPitchWord (true) || this.getStart () != this.getInt32 (P_START + 4) || this.getLength () != this.getInt32 (P_LENGTH + 4))
             return false;
         final int loopMode = this.getLoopMode ();
         final boolean isLooped = loopMode == LOOP_MODE_LOOP || loopMode == LOOP_MODE_LOOP_THEN_END;
@@ -840,11 +846,13 @@ public class ASeriesSample
             for (final int offset: new int []
             {
                 P_START,
-                P_END,
+                P_LENGTH,
                 P_LOOP_START,
                 P_LOOP_LENGTH
             })
                 System.arraycopy (this.data, BLOCK + offset + 4, mono.data, BLOCK + offset, 4);
+            ASeriesFile.writeInt32 (mono.data, BLOCK + P_END, mono.getStart () + mono.getLength ());
+            ASeriesFile.writeInt32 (mono.data, BLOCK + P_LOOP_END, mono.getLoopStart () + mono.getLoopLength ());
         }
         return mono;
     }
@@ -908,13 +916,24 @@ public class ASeriesSample
 
 
     /**
+     * Get the length of the playback.
+     *
+     * @return The number of frames
+     */
+    public int getLength ()
+    {
+        return ASeriesFile.readInt32 (this.data, BLOCK + P_LENGTH);
+    }
+
+
+    /**
      * Get the end of the playback.
      *
      * @return The end frame (exclusive)
      */
     public int getEnd ()
     {
-        return ASeriesFile.readInt32 (this.data, BLOCK + P_END);
+        return this.getStart () + this.getLength ();
     }
 
 
@@ -951,16 +970,18 @@ public class ASeriesSample
      */
     public void setPositions (final int loopMode, final int start, final int end, final int loopStart, final int loopEnd)
     {
+        final int length = Math.max (0, end - start);
+        final int loopLength = Math.max (0, loopEnd - loopStart);
         this.set (P_LOOP_MODE, loopMode);
         for (int i = 0; i < 2; i++)
         {
             ASeriesFile.writeInt32 (this.data, BLOCK + P_START + 4 * i, start);
-            ASeriesFile.writeInt32 (this.data, BLOCK + P_END + 4 * i, end);
+            ASeriesFile.writeInt32 (this.data, BLOCK + P_LENGTH + 4 * i, length);
             ASeriesFile.writeInt32 (this.data, BLOCK + P_LOOP_START + 4 * i, loopStart);
-            ASeriesFile.writeInt32 (this.data, BLOCK + P_LOOP_LENGTH + 4 * i, loopEnd - loopStart);
+            ASeriesFile.writeInt32 (this.data, BLOCK + P_LOOP_LENGTH + 4 * i, loopLength);
         }
-        ASeriesFile.writeInt32 (this.data, BLOCK + P_END_2, end);
-        ASeriesFile.writeInt32 (this.data, BLOCK + P_LOOP_END, loopEnd);
+        ASeriesFile.writeInt32 (this.data, BLOCK + P_END, start + length);
+        ASeriesFile.writeInt32 (this.data, BLOCK + P_LOOP_END, loopStart + loopLength);
     }
 
 

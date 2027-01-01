@@ -196,6 +196,7 @@ public class ASeriesLibrary
     {
         final ASeriesVolume files = new ASeriesVolume ("", "");
         final ASeriesProgram program = new ASeriesProgram (ASeriesFile.toDeviceName (programName, ASeriesProgram.PROGRAM_NAME_LENGTH));
+        final int number = this.numPrograms + 1;
         for (final Zone zone: zones)
         {
             // Zones of all programs of the volume which play the same audio share the waves
@@ -210,12 +211,11 @@ public class ASeriesLibrary
             final ASeriesSample sample = zone.sample;
             sample.setName (sampleName);
             sample.setWaveNames (names[0], names.length > 1 ? names[1] : null);
-            sample.setUsed ();
+            sample.setProgramLink (number);
             files.addFile (ASeriesFile.KIND_SAMPLE, sampleName, sample::getData);
             program.getEntries ().add (new ASeriesProgram.Entry (sampleName));
         }
 
-        final int number = this.numPrograms + 1;
         final byte [] programData = program.write (number);
         files.addFile (ASeriesFile.KIND_PROGRAM, ASeriesProgram.getFileName (number), () -> programData);
         return files;
