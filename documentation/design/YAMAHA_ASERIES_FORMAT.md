@@ -43,9 +43,10 @@ the size at 1C is 0.
 | 7F | 1 | fine tune |
 | 80 | 2 | pitch word |
 | 85 | 1 | loop mode |
-| 94 | 4 | end |
-| 98 | 4 | loop start |
-| 9C | 4 | loop length |
+| 8E | 4 | start |
+| 92 | 4 | length |
+| 96 | 4 | loop start |
+| 9A | 4 | loop length |
 | 200 | | audio, 16-bit signed |
 
 A stereo sample plays two waves, by convention named with `-L` and `-R` at characters 15/16. Each wave
@@ -66,7 +67,7 @@ Sample parameter block (offsets relative to its start; L/R pairs store the value
 
 | Offset | Content |
 | ------ | ------- |
-| 27 | 1 if used by a program |
+| 24 | 4 x 4: programs 1-32, 33-64, 65-96 and 97-128 which use the sample, the lowest bit is the first one |
 | 40 | bit 1: mono |
 | 41 | bit 4: fixed pitch, bit 3: velocity cross-fade (A3000), bit 2: key cross-fade, bit 1: monophonic, bits 6/7: EQ type |
 | 42 | MIDI receive channel |
@@ -79,7 +80,7 @@ Sample parameter block (offsets relative to its start; L/R pairs store the value
 | 58, 59 | key high (128 = original key), key low (signed, negative = original key) |
 | 61 | loop mode: 0 none, 1 loop, 2 loop until key-off then to the end, 3 reverse, 4 one-shot, 5 reverse one-shot |
 | 64, 68 | start L/R |
-| 72, 76 | end L/R (exclusive) |
+| 72, 76 | length L/R |
 | 80, 84 | loop start L/R |
 | 88, 92 | loop length L/R |
 | 97, 98, 99 | filter type, cutoff, resonance or width (0-31) |
@@ -105,7 +106,7 @@ Sample parameter block (offsets relative to its start; L/R pairs store the value
 | 161 | bit 0: LFO key sync, bit 1: invert cutoff, bit 2: invert pitch |
 | 162, 163, 164 | LFO cutoff, pitch, amplitude depth |
 | 169 | filter gain (signed, -31..31) |
-| 180 | end |
+| 180 | end (exclusive) |
 | 184 | loop end (exclusive) |
 | 188 | 6 controllers, 4 bytes each: device (1 = modulation wheel), function (1 = LFO pitch depth, 2 = LFO amplitude depth, 3 = LFO cutoff depth, 4 = cutoff), type (0 0/+offset, 1 -/+offset, 2 and 3 with a curve), range (signed). The A3000 stores them at 0, which the A4000 writes as well |
 | 212, 213 | velocity cross-fade high, low (A3000: bit 3 of 41 switches on a width of 5) |
