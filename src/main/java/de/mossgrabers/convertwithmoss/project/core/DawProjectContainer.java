@@ -1,5 +1,5 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.project.core;
@@ -15,13 +15,15 @@ import com.bitwig.dawproject.DawProject;
 import com.bitwig.dawproject.MetaData;
 import com.bitwig.dawproject.Project;
 import com.bitwig.dawproject.Track;
+import com.bitwig.dawproject.device.Device;
 
 import de.mossgrabers.tools.FileUtils;
 
 
 /**
  * A container for all DAWproject components: metadata, project and embedded files. Additionally, it
- * contains the multi-samples and drum kits of the tracks, which cannot be stored in a DAWproject.
+ * contains the multi-samples and drum kits of the tracks and the settings of the devices for
+ * external hardware, which cannot be stored in a DAWproject.
  *
  * @author Jürgen Moßgraber
  */
@@ -31,7 +33,8 @@ public class DawProjectContainer implements Closeable
     private final MetaData                      metadata;
     private final Project                       project;
     private final IMediaFiles                   mediaFiles;
-    private final Map<Track, ProjectInstrument> instruments = new IdentityHashMap<> ();
+    private final Map<Track, ProjectInstrument> instruments     = new IdentityHashMap<> ();
+    private final Map<Device, HardwareDevice>   hardwareDevices = new IdentityHashMap<> ();
 
 
     /**
@@ -142,6 +145,52 @@ public class DawProjectContainer implements Closeable
     public Optional<ProjectInstrument> getInstrument (final Track track)
     {
         return Optional.ofNullable (this.instruments.get (track));
+    }
+
+
+    /**
+     * Set the settings of a device for external hardware.
+     *
+     * @param device The device
+     * @param hardwareDevice The settings
+     */
+    public void setHardwareDevice (final Device device, final HardwareDevice hardwareDevice)
+    {
+        this.hardwareDevices.put (device, hardwareDevice);
+    }
+
+
+    /**
+     * Get the settings of a device for external hardware.
+     *
+     * @param device The device
+     * @return The settings, the default ones if only the type of the device is known. Empty if it
+     *         is another device
+     */
+    public Optional<HardwareDevice> getHardwareDevice (final Device device)
+    {
+        final HardwareDevice hardwareDevice = this.hardwareDevices.get (device);
+        return hardwareDevice == null ? HardwareDevice.createDefault (device) : Optional.of (hardwareDevice);
+    }
+
+
+    /**
+     * Get the external instrument which is played by a track.
+     *
+     * @param track The track
+     * @return The settings, empty if the track has none
+     */
+    public Optional<HardwareDevice> getHardwareInstrument (final Track track)
+    {
+        if (track.channel == null || track.channel.devices == null)
+            return Optional.empty ();
+        for (final Device device: track.channel.devices)
+        {
+            final Optional<HardwareDevice> hardwareDevice = this.getHardwareDevice (device);
+            if (hardwareDevice.isPresent () && hardwareDevice.get ().isInstrument ())
+                return hardwareDevice;
+        }
+        return Optional.empty ();
     }
 
 

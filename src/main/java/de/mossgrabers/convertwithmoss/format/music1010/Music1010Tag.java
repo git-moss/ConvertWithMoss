@@ -1,5 +1,5 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.format.music1010;
@@ -150,6 +150,14 @@ public class Music1010Tag
     public static final String ATTR_ROOT_VEL              = "velroot";
     /** The MIDI input channel attribute. */
     public static final String ATTR_MIDI_INPUT_CHANNEL    = "midiinchan";
+    /** The MIDI output port of an external track: 0 (all), 1 (TRS 1), 2 (TRS 2), 3 (USB). */
+    public static final String ATTR_MIDI_OUTPUT_PORT      = "midioutport";
+    /** The MIDI output channel of an external track: 0 (none), 1 to 16. */
+    public static final String ATTR_MIDI_OUTPUT_CHANNEL   = "midioutchan";
+    /** The index of the audio input of an external track. */
+    public static final String ATTR_TRACK_INPUT           = "trkinput";
+    /** The level of the audio input of an external track in dB * 1000. */
+    public static final String ATTR_TRACK_INPUT_GAIN      = "in1gain";
     /** The level of a track in dB * 1000. */
     public static final String ATTR_TRACK_GAIN            = "trkgain";
     /** The panning of a track in the range of -1000 (left) to 1000 (right). */

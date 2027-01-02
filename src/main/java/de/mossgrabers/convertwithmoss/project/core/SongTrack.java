@@ -1,5 +1,5 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.project.core;
@@ -44,21 +44,23 @@ public class SongTrack
      * @param <T> The type of the tracks
      * @param factory Creates a new track
      * @param dawProject The project
+     * @param addHardware True to add the tracks which only have an external instrument as well
      * @param numberOfSections The number of sections
      * @param mixerTracks All tracks of the project
      * @param contents The content of the tracks for each section
      * @return The tracks
      */
-    public static <T extends SongTrack> List<T> create (final Supplier<T> factory, final DawProjectContainer dawProject, final int numberOfSections, final List<MixerTrack> mixerTracks, final Map<Track, List<TrackContent>> contents)
+    public static <T extends SongTrack> List<T> create (final Supplier<T> factory, final DawProjectContainer dawProject, final boolean addHardware, final int numberOfSections, final List<MixerTrack> mixerTracks, final Map<Track, List<TrackContent>> contents)
     {
         final List<T> tracks = new ArrayList<> ();
         for (final MixerTrack mixerTrack: mixerTracks)
         {
             final ProjectInstrument instrument = dawProject.getInstrument (mixerTrack.track ()).orElse (null);
+            final boolean hasHardware = addHardware && dawProject.getHardwareInstrument (mixerTrack.track ()).isPresent ();
             List<TrackContent> sections = contents.get (mixerTrack.track ());
             if (sections == null)
             {
-                if (instrument == null)
+                if (instrument == null && !hasHardware)
                     continue;
                 sections = Collections.nCopies (numberOfSections, new TrackContent ());
             }
@@ -81,7 +83,7 @@ public class SongTrack
                         content.notes.addAll (section.notes);
                     track.sections.add (content);
                 }
-                if (track.instrument != null || track.hasContent ())
+                if (track.instrument != null || hasHardware && !isAudio || track.hasContent ())
                     tracks.add (track);
             }
         }

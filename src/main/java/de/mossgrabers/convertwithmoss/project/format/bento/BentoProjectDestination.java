@@ -1,5 +1,5 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.project.format.bento;
@@ -36,10 +36,13 @@ import de.mossgrabers.convertwithmoss.format.music1010.Music1010Tag;
 import de.mossgrabers.convertwithmoss.project.core.AbstractProjectTask;
 import de.mossgrabers.convertwithmoss.project.core.ClipsSourceSettingsUI;
 import de.mossgrabers.convertwithmoss.project.core.DawProjectContainer;
+import de.mossgrabers.convertwithmoss.project.core.HardwareDevice;
 import de.mossgrabers.convertwithmoss.project.core.IMediaFiles;
 import de.mossgrabers.convertwithmoss.project.core.IProjectDestination;
 import de.mossgrabers.convertwithmoss.project.core.MixerTrack;
+import de.mossgrabers.convertwithmoss.project.core.ProjectInstrument;
 import de.mossgrabers.convertwithmoss.project.core.SongTrack;
+import de.mossgrabers.convertwithmoss.project.format.reaper.BuiltinDeviceCreator;
 import de.mossgrabers.convertwithmoss.project.media.LoopRenderer;
 import de.mossgrabers.convertwithmoss.project.timeline.SongSplitter;
 import de.mossgrabers.convertwithmoss.project.timeline.SongSplitter.Section;
@@ -67,6 +70,7 @@ public class BentoProjectDestination extends AbstractProjectTask<ClipsSourceSett
     /** The sidechain is off (duckbypass=1). */
     private static final String DUCKER_PARAMS     = "duckattack=1 duckhold=10 duckrelease=100 duckdepth=500 ducktrig=1 duckclkdiv=1 ducktrkin=0 duckthresh=500 duckmidinote=36 duckmidich=1 duckextin=0 duckbypass=1 duckpadtrk=0 duckpad=8";
     private static final String TRACK_PARAMS      = "selcellpos=0 selseqpos=0 seqplayenable=0 trkfx1send=0 trkfx2send=0 midiinport=0 cc1inport=0 cc1inchan=0 cc2inport=0 cc2ininchan=0 midioutport=0 midioutchan=0 padrowoffset=0 outputbus=0 " + DUCKER_PARAMS;
+    private static final String EXTERNAL_PARAMS   = "selcellpos=0 trkinput=0 in1gain=0 trkfx1send=0 trkfx2send=0 outputbus=0 selseqpos=0 seqplayenable=0 midiinport=0 midioutport=0 midioutchan=0 padrowoffset=0 " + DUCKER_PARAMS;
     private static final String RECORD_PARAMS     = "padrec=0 recactive=0 recinput=0 recgain=0 recautoplay=0 recpresetlen=0 recquant=3 recmonmode=1 recusethres=0 recthresh=-30000";
     private static final String INSTRUMENT_PARAMS = "gaindb=0 pitch=0 panpos=0 cellmode=0 samtrigtype=1 loopmodes=0 reverse=0 envattack=0 envdecay=0 envsus=1000 envrel=200 velamount=0 outputbus=0 polymode=5 chokegrp=0 dualfilcutoff=0 res=500 fx1send=0 fx2send=0 overdrive=0 multisammode=1 interpqual=0 loopfadeamt=0 lfowave=0 lforate=100 lfoamount=1000 lfokeytrig=0 lfobeatsync=0 lforatebeatsync=0 legatomode=0 celldisppos=0 padmute=0";
     /** Synchronized to 1 bar (synctype=5) and started at the next bar (quantsize=3). */
@@ -99,6 +103,8 @@ public class BentoProjectDestination extends AbstractProjectTask<ClipsSourceSett
     private static class BentoTrack extends SongTrack
     {
         final List<Slot> slots = new ArrayList<> ();
+        /** The external instrument, null if there is none. */
+        HardwareDevice   hardwareDevice;
     }
 
 
@@ -160,6 +166,7 @@ public class BentoProjectDestination extends AbstractProjectTask<ClipsSourceSett
 
         try (final IMediaFiles mediaFiles = dawProject.getMediaFiles ())
         {
+            new BuiltinDeviceCreator (this.notifier, mediaFiles).replaceHardwareInserts (dawProject);
             final SongSplitter splitter = new SongSplitter (this.notifier, project);
             final double tempo = splitter.getTempo ();
             final List<MixerTrack> mixerTracks = new ArrayList<> ();
@@ -175,7 +182,7 @@ public class BentoProjectDestination extends AbstractProjectTask<ClipsSourceSett
                 if (songPlan != null && this.settingsConfiguration.isArrangement ())
                     this.notifier.log ("IDS_BENTO_NO_ARRANGEMENT");
             }
-            splitter.logMessages (mixerTracks);
+            splitter.logMessages (mixerTracks, device -> ProjectInstrument.isReaperSampler (device) || dawProject.getHardwareDevice (device).filter (HardwareDevice::isInstrument).isPresent ());
             // The project might only contain the instruments
             if (songPlan == null && mixerTracks.stream ().anyMatch (mixerTrack -> dawProject.getInstrument (mixerTrack.track ()).isPresent ()))
                 songPlan = createSongPlan (dawProject, new Song (List.of (new Section (null, 0, BEATS_PER_BAR)), Collections.emptyMap ()), mixerTracks);
@@ -245,7 +252,10 @@ public class BentoProjectDestination extends AbstractProjectTask<ClipsSourceSett
     private static SongPlan createSongPlan (final DawProjectContainer dawProject, final Song song, final List<MixerTrack> mixerTracks)
     {
         final SongPlan songPlan = new SongPlan ();
-        songPlan.tracks.addAll (SongTrack.create (BentoTrack::new, dawProject, song.sections ().size (), mixerTracks, song.contents ()));
+        songPlan.tracks.addAll (SongTrack.create (BentoTrack::new, dawProject, true, song.sections ().size (), mixerTracks, song.contents ()));
+        for (final BentoTrack track: songPlan.tracks)
+            if (!track.isAudio && track.instrument == null)
+                track.hardwareDevice = dawProject.getHardwareInstrument (track.mixerTrack.track ()).orElse (null);
         // Remove the last tracks but first the ones which only contain an instrument
         for (final boolean onlyUnused: new boolean []
         {
@@ -387,6 +397,7 @@ public class BentoProjectDestination extends AbstractProjectTask<ClipsSourceSett
         final LoopRenderer renderer = new LoopRenderer (this.notifier, mediaFiles);
         final BentoInstrumentWriter instrumentWriter = new BentoInstrumentWriter (this.notifier, this::isCancelled, projectFolder);
         final Set<String> fileNames = new TreeSet<> (String.CASE_INSENSITIVE_ORDER);
+        int numberOfExternalTracks = 0;
         for (int i = 0; i < tracks.size (); i++)
         {
             final BentoTrack track = tracks.get (i);
@@ -403,6 +414,15 @@ public class BentoProjectDestination extends AbstractProjectTask<ClipsSourceSett
                         return false;
                     this.writeLoop (document, trackElement, track, slot, projectFolder, fileNames, renderer, tempo);
                 }
+                continue;
+            }
+
+            if (track.hardwareDevice != null)
+            {
+                writeHardwareParams (writeTrackParams (document, trackElement, BentoFormat.TRACK_EXTERNAL, track, i), track, numberOfExternalTracks);
+                numberOfExternalTracks++;
+                for (int slot = 0; slot < track.slots.size (); slot++)
+                    this.writeSequence (document, trackElement, track, track.slots.get (slot), slot, null);
                 continue;
             }
 
@@ -429,9 +449,12 @@ public class BentoProjectDestination extends AbstractProjectTask<ClipsSourceSett
             for (int slot = 0; slot < track.slots.size (); slot++)
                 this.writeSequence (document, trackElement, track, track.slots.get (slot), slot, isDrumTrack ? pads == null ? createDefaultPads () : pads : null);
         }
-        final List<String> noteTracks = tracks.stream ().filter (track -> !track.isAudio && track.instrument == null).map (track -> track.mixerTrack.name ()).toList ();
+        final List<String> noteTracks = tracks.stream ().filter (track -> !track.isAudio && track.instrument == null && track.hardwareDevice == null).map (track -> track.mixerTrack.name ()).toList ();
         if (!noteTracks.isEmpty ())
             this.notifier.logError ("IDS_BENTO_LOAD_PATCH", String.join (", ", noteTracks));
+        final List<String> hardwarePorts = tracks.stream ().filter (track -> track.hardwareDevice != null).map (track -> track.hardwareDevice.describePorts (track.mixerTrack.name ())).toList ();
+        if (!hardwarePorts.isEmpty ())
+            this.notifier.logError ("IDS_NOTIFY_HARDWARE_PORTS", String.join (", ", hardwarePorts));
 
         this.writeMaster (document, sessionElement, scenes, tracks.size (), master, tempo);
 
@@ -447,10 +470,15 @@ public class BentoProjectDestination extends AbstractProjectTask<ClipsSourceSett
     }
 
 
-    private static void writeTrackParams (final Document document, final Element trackElement, final String type, final BentoTrack track, final int position)
+    private static Element writeTrackParams (final Document document, final Element trackElement, final String type, final BentoTrack track, final int position)
     {
         trackElement.setAttribute (Music1010Tag.ATTR_TYPE, type);
-        final Element params = addParams (document, trackElement, BentoFormat.TRACK_MULTI_SAMPLE.equals (type) ? TRACK_PARAMS : TRACK_PARAMS + " " + RECORD_PARAMS);
+        final Element params = addParams (document, trackElement, switch (type)
+        {
+            case BentoFormat.TRACK_EXTERNAL -> EXTERNAL_PARAMS;
+            case BentoFormat.TRACK_MULTI_SAMPLE -> TRACK_PARAMS;
+            default -> TRACK_PARAMS + " " + RECORD_PARAMS;
+        });
         final MixerTrack mixerTrack = track.mixerTrack;
         XMLUtils.setIntegerAttribute (params, Music1010Tag.ATTR_POSITION, position);
         params.setAttribute (Music1010Tag.ATTR_CELLNAME, mixerTrack.name ());
@@ -459,6 +487,23 @@ public class BentoProjectDestination extends AbstractProjectTask<ClipsSourceSett
         XMLUtils.setIntegerAttribute (params, Music1010Tag.ATTR_TRACK_PANNING, (int) Math.round (mixerTrack.panorama () * 1000.0));
         XMLUtils.setIntegerAttribute (params, Music1010Tag.ATTR_TRACK_MUTE, mixerTrack.isMuted () ? 1 : 0);
         XMLUtils.setIntegerAttribute (params, Music1010Tag.ATTR_TRACK_SOLO, mixerTrack.isSoloed () ? 1 : 0);
+        return params;
+    }
+
+
+    private static void writeHardwareParams (final Element params, final BentoTrack track, final int externalTrackIndex)
+    {
+        final HardwareDevice device = track.hardwareDevice;
+        // If the channel of the notes is used, it is normally the same one for all of them. No
+        // notes
+        // are sent without a channel
+        final int noteChannel = track.sections.stream ().flatMap (content -> content.notes.stream ()).mapToInt (NoteEvent::channel).findFirst ().orElse (0) + 1;
+        XMLUtils.setIntegerAttribute (params, Music1010Tag.ATTR_MIDI_OUTPUT_PORT, BentoFormat.findMidiOutput (device.midiOutput ()));
+        final boolean useNoteChannel = device.midiChannel () == 0 && !BentoFormat.NO_MIDI_OUTPUT.equals (device.midiOutput ());
+        XMLUtils.setIntegerAttribute (params, Music1010Tag.ATTR_MIDI_OUTPUT_CHANNEL, useNoteChannel ? noteChannel : device.midiChannel ());
+        XMLUtils.setIntegerAttribute (params, Music1010Tag.ATTR_TRACK_INPUT, BentoFormat.findAudioInput (device.audioInput (), externalTrackIndex));
+        final double gain = Math.clamp (device.returnGain (), BentoFormat.MINIMUM_GAIN, BentoFormat.MAXIMUM_GAIN);
+        XMLUtils.setIntegerAttribute (params, Music1010Tag.ATTR_TRACK_INPUT_GAIN, (int) Math.round (gain * 1000.0));
     }
 
 

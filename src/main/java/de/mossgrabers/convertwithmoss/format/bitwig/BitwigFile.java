@@ -1,5 +1,5 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.format.bitwig;
@@ -24,6 +24,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
+import de.mossgrabers.convertwithmoss.core.INotifier;
 import de.mossgrabers.convertwithmoss.format.bitwig.BitwigObject.Field;
 import de.mossgrabers.convertwithmoss.format.bitwig.BitwigObject.ObjectString;
 import de.mossgrabers.tools.ui.Functions;
@@ -37,24 +38,32 @@ import de.mossgrabers.tools.ui.Functions;
  */
 public class BitwigFile
 {
-    private static final String       MAGIC             = "BtWg";
-    private static final String       METADATA_ID       = "meta";
-    private static final int          HEADER_LENGTH     = 42;
-    private static final int          FORMAT_LENGTH     = 12;
-    /** The second part of the format of files which contain no encryption. */
-    private static final String       FORMAT_PLAIN      = "0002";
-    private static final int          METADATA_PADDING  = 5000;
-    private static final int          METADATA_ENTRY    = 1;
-    private static final int          METADATA_START    = 4;
-    private static final String       ERROR_BROKEN_FILE = "IDS_BITWIG_BROKEN_FILE";
+    /** The name of the metadata with the version of Bitwig Studio. */
+    public static final String        APPLICATION_VERSION = "application_version_name";
 
-    private static final int          CLASS_NULL        = 0;
-    private static final int          CLASS_REFERENCE   = 1;
-    private static final int          CLASS_END_OF_LIST = 3;
-    private static final int          UTF16_FLAG        = 0x80000000;
+    private static final String       MAGIC               = "BtWg";
+    private static final String       METADATA_ID         = "meta";
+    /** The magic text, the format and the offset of the body are identical in all versions. */
+    private static final int          HEADER_START        = 24;
+    private static final int          FORMAT_LENGTH       = 12;
+    /** The first part of the format of written files. */
+    private static final String       FORMAT_VERSION      = "0003";
+    /** The second part of the format of files which contain no encryption. */
+    private static final String       FORMAT_PLAIN        = "0002";
+    /** The complete header of a file without metadata and ZIP archive. */
+    private static final String       BLOCK_HEADER        = "BtWg0003000200000000002b000000000000000001\n";
+    private static final int          METADATA_PADDING    = 5000;
+    private static final int          METADATA_ENTRY      = 1;
+    private static final int          METADATA_START      = 4;
+    private static final String       ERROR_BROKEN_FILE   = "IDS_BITWIG_BROKEN_FILE";
+
+    private static final int          CLASS_NULL          = 0;
+    private static final int          CLASS_REFERENCE     = 1;
+    private static final int          CLASS_END_OF_LIST   = 3;
+    private static final int          UTF16_FLAG          = 0x80000000;
 
     private final String              format;
-    private final Map<String, Object> metadata          = new LinkedHashMap<> ();
+    private final Map<String, Object> metadata            = new LinkedHashMap<> ();
     private final BitwigObject        rootObject;
 
 
@@ -62,15 +71,17 @@ public class BitwigFile
      * Constructor. Reads only the objects but not the samples.
      *
      * @param file The file to read
+     * @param notifier Where to log the version
+     * @param versionMessageID The ID of the message for the version
      * @throws IOException Could not read the file
      */
-    public BitwigFile (final File file) throws IOException
+    public BitwigFile (final File file, final INotifier notifier, final String versionMessageID) throws IOException
     {
         try (final InputStream in = new FileInputStream (file))
         {
-            final byte [] headerData = in.readNBytes (HEADER_LENGTH);
+            final byte [] headerData = in.readNBytes (HEADER_START);
             final String header = new String (headerData, StandardCharsets.US_ASCII);
-            if (headerData.length < HEADER_LENGTH || !header.startsWith (MAGIC))
+            if (headerData.length < HEADER_START || !header.startsWith (MAGIC))
                 throw new IOException (Functions.getMessage ("IDS_BITWIG_NOT_A_BITWIG_FILE"));
 
             int position = MAGIC.length ();
@@ -78,14 +89,20 @@ public class BitwigFile
             if (!FORMAT_PLAIN.equals (this.format.substring (4, 8)))
                 throw new IOException (Functions.getMessage ("IDS_BITWIG_ENCRYPTED"));
             position += FORMAT_LENGTH;
-            final long bodyOffset = parseOffset (header.substring (position, position + 8));
-            final long zipOffset = parseOffset (header.substring (position + 8, position + 24));
+            final long bodyOffset = parseOffset (header.substring (position));
+            final int headerLength = getHeaderLength (this.format);
+            final String headerEnd = new String (in.readNBytes (headerLength - HEADER_START), StandardCharsets.US_ASCII);
+            final long zipOffset = parseZipOffset (headerEnd);
             final long endOffset = zipOffset == 0 ? file.length () : zipOffset;
-            if (bodyOffset < HEADER_LENGTH || bodyOffset > endOffset || endOffset > Integer.MAX_VALUE)
+            if (bodyOffset < headerLength || bodyOffset > endOffset || endOffset > Integer.MAX_VALUE)
                 throw new IOException (Functions.getMessage (ERROR_BROKEN_FILE));
 
-            final byte [] metadataContent = in.readNBytes ((int) bodyOffset - HEADER_LENGTH);
+            final byte [] metadataContent = in.readNBytes ((int) bodyOffset - headerLength);
             this.readMetadata (new ObjectReader (metadataContent));
+
+            // The content of a file from a newer version might not be readable
+            final String version = this.metadata.get (APPLICATION_VERSION) instanceof final String text && !text.isBlank () ? text : "?";
+            notifier.log (versionMessageID, version, this.format.substring (FORMAT_LENGTH - 4));
 
             final byte [] body = in.readNBytes ((int) (endOffset - bodyOffset));
             final ObjectReader reader = new ObjectReader (body);
@@ -109,11 +126,13 @@ public class BitwigFile
      */
     public BitwigFile (final byte [] content) throws IOException
     {
-        final String header = new String (content, 0, HEADER_LENGTH, StandardCharsets.US_ASCII);
+        final String header = new String (content, 0, HEADER_START, StandardCharsets.US_ASCII);
         this.format = header.substring (MAGIC.length (), MAGIC.length () + FORMAT_LENGTH);
-        final int bodyPosition = MAGIC.length () + FORMAT_LENGTH;
-        final int bodyOffset = (int) parseOffset (header.substring (bodyPosition, bodyPosition + 8));
-        this.readMetadata (new ObjectReader (content, HEADER_LENGTH, bodyOffset - HEADER_LENGTH));
+        final int bodyOffset = (int) parseOffset (header.substring (MAGIC.length () + FORMAT_LENGTH));
+        final int headerLength = getHeaderLength (this.format);
+        // Files which are stored inside of the metadata contain no metadata
+        if (bodyOffset - headerLength > 1)
+            this.readMetadata (new ObjectReader (content, headerLength, bodyOffset - headerLength));
         this.rootObject = new ObjectReader (content, bodyOffset, content.length - bodyOffset).readObject ();
     }
 
@@ -157,15 +176,34 @@ public class BitwigFile
         bodyWriter.writeObject (this.rootObject);
         final byte [] body = bodyWriter.toByteArray ();
 
-        final int bodyOffset = HEADER_LENGTH + metadataContent.length;
+        final String version = FORMAT_VERSION + this.format.substring (FORMAT_VERSION.length ());
+        final int bodyOffset = getHeaderLength (version) + metadataContent.length;
         final long zipOffset = hasArchive ? bodyOffset + (long) body.length : 0;
-        final String header = MAGIC + this.format + String.format (Locale.US, "%08x%016x00", Integer.valueOf (bodyOffset), Long.valueOf (zipOffset));
+        final String header = MAGIC + version + String.format (Locale.US, "%08x%016x00", Integer.valueOf (bodyOffset), Long.valueOf (zipOffset));
 
         final BufferedOutputStream bufferedOut = new BufferedOutputStream (out);
         bufferedOut.write (header.getBytes (StandardCharsets.US_ASCII));
         bufferedOut.write (metadataContent);
         bufferedOut.write (body);
         bufferedOut.flush ();
+    }
+
+
+    /**
+     * Format an object as a file without any metadata. Such files are used inside of the metadata.
+     *
+     * @param object The object
+     * @return The content of the file
+     * @throws IOException Could not write the object
+     */
+    public static byte [] toBlock (final BitwigObject object) throws IOException
+    {
+        final ByteArrayOutputStream out = new ByteArrayOutputStream ();
+        out.write (BLOCK_HEADER.getBytes (StandardCharsets.US_ASCII));
+        final ObjectWriter writer = new ObjectWriter ();
+        writer.writeObject (object);
+        out.write (writer.toByteArray ());
+        return out.toByteArray ();
     }
 
 
@@ -179,6 +217,44 @@ public class BitwigFile
             final String key = reader.readString ();
             this.metadata.put (key, reader.readValue (reader.in.readUnsignedByte ()));
         }
+    }
+
+
+    /**
+     * Get the length of the header, which depends on the version of the container.
+     *
+     * @param format The format
+     * @return The length in bytes
+     * @throws IOException The version is unknown
+     */
+    private static int getHeaderLength (final String format) throws IOException
+    {
+        final String version = format.substring (0, 4);
+        return switch (version)
+        {
+            // Up to Bitwig 2.5
+            case "0001" -> 40;
+            // Only used by Bitwig 2.5 and the beta versions of 3.0
+            case "0002" -> 60;
+            case FORMAT_VERSION -> 42;
+            default -> throw new IOException (Functions.getMessage ("IDS_BITWIG_UNKNOWN_VERSION", version));
+        };
+    }
+
+
+    /**
+     * Get the offset of the ZIP archive.
+     *
+     * @param headerEnd The part of the header after the offset of the body
+     * @return The offset, 0 if there is no archive
+     * @throws IOException The offset is not valid
+     */
+    private static long parseZipOffset (final String headerEnd) throws IOException
+    {
+        // The offset has 16 digits. The newest version has 2 more digits after it, the one before
+        // has 20 digits in front of it
+        final int start = headerEnd.length () > 18 ? headerEnd.length () - 16 : 0;
+        return parseOffset (headerEnd.substring (start, start + 16));
     }
 
 

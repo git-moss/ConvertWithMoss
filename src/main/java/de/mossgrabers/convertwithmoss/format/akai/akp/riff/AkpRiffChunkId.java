@@ -1,5 +1,5 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.format.akai.akp.riff;
@@ -19,6 +19,7 @@ public enum AkpRiffChunkId implements RiffChunkId
 {
     APRG_ID("Akai Program", "APRG"),
     Z48_ID("Z4/Z8 Program", "z48 "),
+    MPC_ID("MPC4000 Pads", "mpc "),
     PRG_ID("Program", "prg "),
     MODS_ID("Modulations", "mods"),
     OUT_ID("Output", "out "),

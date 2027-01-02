@@ -1,5 +1,5 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.project.format.reaper;
@@ -99,6 +99,7 @@ import de.mossgrabers.convertwithmoss.format.reaper.model.VstChunk;
 import de.mossgrabers.convertwithmoss.project.core.AbstractProjectTask;
 import de.mossgrabers.convertwithmoss.project.core.ClipsSourceSettingsUI;
 import de.mossgrabers.convertwithmoss.project.core.DawProjectContainer;
+import de.mossgrabers.convertwithmoss.project.core.HardwareDevice;
 import de.mossgrabers.convertwithmoss.project.core.IMediaFiles;
 import de.mossgrabers.convertwithmoss.project.core.IProjectDestination;
 import de.mossgrabers.convertwithmoss.project.core.ProjectInstrument;
@@ -271,6 +272,9 @@ public class ReaperProjectDestination extends AbstractProjectTask<ClipsSourceSet
             this.notifier.logError ("IDS_NOTIFY_GROUP_NOT_CONVERTED", getTrackLabel (group, parameters));
         if (parameters.hasMasterClips)
             this.notifier.logError ("IDS_NOTIFY_MASTER_CLIPS_NOT_CONVERTED");
+
+        if (!parameters.hardwarePorts.isEmpty ())
+            this.notifier.logError ("IDS_NOTIFY_HARDWARE_PORTS", String.join (", ", parameters.hardwarePorts));
 
         // Clips without content and length, e.g. Cubase exports such clips
         for (final Map.Entry<Track, Set<Clip>> entry: parameters.emptyClips.entrySet ())
@@ -774,7 +778,7 @@ public class ReaperProjectDestination extends AbstractProjectTask<ClipsSourceSet
 
         for (final Device device: devices)
             if (device instanceof BuiltinDevice)
-                this.convertBuiltinDevice (device, trackName, fxChunk, isTrackActive);
+                this.convertBuiltinDevice (device, trackName, fxChunk, isTrackActive, parameters);
             else if (device.state == null)
                 this.notifier.logError ("IDS_NOTIFY_PLUGIN_WITHOUT_STATE", trackName, String.valueOf (device.deviceName));
             else if (this.convertDevice (device, trackName, fxChunk, mediaFiles, isTrackActive) && (device instanceof Vst2Plugin || device instanceof Vst3Plugin))
@@ -803,15 +807,17 @@ public class ReaperProjectDestination extends AbstractProjectTask<ClipsSourceSet
 
     /**
      * Converts a built-in device to the matching plug-in of Reaper. Only the equalizer, compressor,
-     * noise gate and limiter are supported, all others are logged.
+     * noise gate, limiter and the devices for external hardware are supported, all others are
+     * logged.
      *
      * @param device The device to convert
      * @param trackName The name of the track
      * @param fxChunk The FX chunk where to add the device information
      * @param isTrackActive Is the track active?
+     * @param parameters The parameters
      * @throws IOException Could not create the VST chunk
      */
-    private void convertBuiltinDevice (final Device device, final String trackName, final Chunk fxChunk, final boolean isTrackActive) throws IOException
+    private void convertBuiltinDevice (final Device device, final String trackName, final Chunk fxChunk, final boolean isTrackActive, final Parameters parameters) throws IOException
     {
         if (device instanceof final Equalizer equalizer)
         {
@@ -822,6 +828,17 @@ public class ReaperProjectDestination extends AbstractProjectTask<ClipsSourceSet
                 this.notifier.logError ("IDS_NOTIFY_EQ_BANDS_NOT_CONVERTED", trackName, Integer.toString (converter.getNumUnsupportedBands ()));
             addBypassNode (device, fxChunk, isTrackActive);
             addCockosPlugin (device, fxChunk, "ReaEQ", ReaEqConverter.VST_ID, converter.createState (), true, 2);
+            return;
+        }
+
+        final Optional<HardwareDevice> hardwareDevice = parameters.dawProject.getHardwareDevice (device);
+        if (hardwareDevice.isPresent ())
+        {
+            addBypassNode (device, fxChunk, isTrackActive);
+            addCockosPlugin (device, fxChunk, ReaInsertConverter.PLUGIN_NAME, ReaInsertConverter.VST_ID, ReaInsertConverter.createState (hardwareDevice.get ()), true, 2);
+            parameters.hardwarePorts.add (hardwareDevice.get ().describePorts (trackName));
+            if (hardwareDevice.get ().mix () < 1)
+                this.notifier.logError ("IDS_NOTIFY_DEVICE_SETTINGS_NOT_CONVERTED", trackName, String.valueOf (device.deviceName), "Mix");
             return;
         }
 
@@ -3626,6 +3643,8 @@ public class ReaperProjectDestination extends AbstractProjectTask<ClipsSourceSet
         private boolean                               hasMasterClips   = false;
         /** The clips without content and length in the order of the tracks. */
         private final Map<Track, Set<Clip>>           emptyClips       = new LinkedHashMap<> ();
+        /** The original ports of the devices for external hardware. */
+        private final List<String>                    hardwarePorts    = new ArrayList<> ();
         /** The created MIDI items of the tracks. */
         private final Map<Chunk, List<ItemRange>>     midiItems        = new HashMap<> ();
     }

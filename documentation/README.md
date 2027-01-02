@@ -18,7 +18,7 @@ date: \today
 
 This tool converts multisamples in a [specific source format to a different destination format](README-FORMATS.md#). Furthermore, it can create multisample files from plain sample files like AIFF and WAV.
 
-It also converts DAW projects between Cockos Reaper, the 1010music Bento and blackbox, the Akai MPC 3 and the open DAWproject format, see the chapter [Converting projects](#converting-projects).
+It also converts DAW projects between Cockos Reaper, Bitwig Studio, the 1010music Bento and blackbox, the Akai MPC 3 and the open DAWproject format, see the chapter [Converting projects](#converting-projects).
 
 Additionally, the conversion process reads and writes metadata (name, category, creator, description and keywords) as well as envelopes and filter settings, if supported by the format. If the source format does not support metadata a guessing algorithm is applied based on the samples names.
 
@@ -293,7 +293,7 @@ Additionally, there are several parameters for processing the samples as well. T
 
 ## Projects
 
-Add `-t project` to convert DAW projects. The source and destination formats are `bento`, `blackbox`, `dawproject`, `mpc` and `reaper`. The source can be a folder, which is searched including its sub-folders, or one or more project files:
+Add `-t project` to convert DAW projects. The source and destination formats are `bento`, `bitwig`, `blackbox`, `dawproject`, `mpc` and `reaper`. The source can be a folder, which is searched including its sub-folders, or one or more project files:
 
 ```./ConvertWithMoss -s bento -d reaper -t project D:\Bento\Projects C:\ConversionOutput```
 
@@ -303,7 +303,7 @@ The following settings can be applied with the -p attribute:
 
 * `ReaperDoNotCompressAudioFiles` (source): Set to 1 to not add the audio files to the DAWproject file.
 * `DawProjectReplaceArrangement` (destination): Set to 1 to create the arrangement from the clips of the Clip Launcher.
-* `DawProjectUseBuiltinDevices` (destination): Set to 1 to convert ReaEQ, ReaComp, ReaGate and ReaLimit to built-in devices.
+* `DawProjectUseBuiltinDevices` / `BitwigUseBuiltinDevices` (destination): Set to 1 to convert ReaEQ, ReaComp, ReaGate and ReaLimit to built-in devices.
 * `ReaperClipsSource`, `BentoClipsSource`, `BlackboxClipsSource` (destination): Set to `arrangement` (the default) or `scenes` to select from what the project is created.
 
 The options `-a`, `-f` and `-P` can be used for projects as well. All options for the samples (`-l`, `-ad`, `-cf`, `-cp`, `-cl` and the processing parameters which start with a 'Z') are reported as an error.

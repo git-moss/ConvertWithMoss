@@ -1,5 +1,5 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.project.format.bento;
@@ -46,6 +46,7 @@ import com.bitwig.dawproject.Track;
 import com.bitwig.dawproject.Transport;
 import com.bitwig.dawproject.Unit;
 import com.bitwig.dawproject.Utility;
+import com.bitwig.dawproject.device.BuiltinDevice;
 import com.bitwig.dawproject.timeline.Audio;
 import com.bitwig.dawproject.timeline.Clip;
 import com.bitwig.dawproject.timeline.ClipSlot;
@@ -71,6 +72,7 @@ import de.mossgrabers.convertwithmoss.format.music1010.Music1010Tag;
 import de.mossgrabers.convertwithmoss.format.music1010.bento.BentoInstrumentReader;
 import de.mossgrabers.convertwithmoss.project.core.AbstractProjectTask;
 import de.mossgrabers.convertwithmoss.project.core.DawProjectContainer;
+import de.mossgrabers.convertwithmoss.project.core.HardwareDevice;
 import de.mossgrabers.convertwithmoss.project.core.IMediaFiles;
 import de.mossgrabers.convertwithmoss.project.core.IProjectSource;
 import de.mossgrabers.convertwithmoss.project.core.InfoSettingsUI;
@@ -90,6 +92,7 @@ import de.mossgrabers.tools.ui.Functions;
  */
 public class BentoProjectSource extends AbstractProjectTask<InfoSettingsUI> implements IProjectSource<InfoSettingsUI>
 {
+    private static final String FORMAT_NAME           = "1010music bento";
     private static final String ERR_BAD_METADATA_FILE = "IDS_NOTIFY_ERR_BAD_METADATA_FILE";
     private static final double MAXIMUM_VOLUME        = Math.pow (10, BentoFormat.MAXIMUM_GAIN / 20.0);
     private static final int    UNITS_PER_BEAT        = 48;
@@ -156,7 +159,7 @@ public class BentoProjectSource extends AbstractProjectTask<InfoSettingsUI> impl
      */
     public BentoProjectSource (final INotifier notifier)
     {
-        super ("1010music bento", "Bento", notifier, new InfoSettingsUI ("1010music bento", "IDS_SELECT_BENTO_PROJECT_FILE"), ".xml");
+        super (FORMAT_NAME, "Bento", notifier, new InfoSettingsUI (FORMAT_NAME, "IDS_SELECT_BENTO_PROJECT_FILE"), ".xml");
     }
 
 
@@ -254,6 +257,8 @@ public class BentoProjectSource extends AbstractProjectTask<InfoSettingsUI> impl
             return null;
         }
 
+        this.notifier.log ("IDS_NOTIFY_PROJECT_FILE_VERSION", FORMAT_NAME, Integer.toString (version));
+
         Element masterElement = null;
         final List<Element> trackElements = new ArrayList<> ();
         for (final Element trackElement: XMLUtils.getChildElementsByName (sessionElement, Music1010Tag.TRACK))
@@ -304,6 +309,21 @@ public class BentoProjectSource extends AbstractProjectTask<InfoSettingsUI> impl
     }
 
 
+    private static void addHardwareDevice (final DawProjectContainer dawProject, final Element trackElement, final Track track)
+    {
+        final Element params = getParams (trackElement);
+        final String audioInput = BentoFormat.getAudioInput (XMLUtils.getIntegerAttribute (params, Music1010Tag.ATTR_TRACK_INPUT, 0));
+        // No notes are sent if the channel is 0
+        final int midiChannel = Math.clamp (XMLUtils.getIntegerAttribute (params, Music1010Tag.ATTR_MIDI_OUTPUT_CHANNEL, 0), 0, 16);
+        final String midiOutput = midiChannel == 0 ? BentoFormat.NO_MIDI_OUTPUT : BentoFormat.getMidiOutput (XMLUtils.getIntegerAttribute (params, Music1010Tag.ATTR_MIDI_OUTPUT_PORT, 0));
+        final double gain = XMLUtils.getIntegerAttribute (params, Music1010Tag.ATTR_TRACK_INPUT_GAIN, 0) / 1000.0;
+        final HardwareDevice hardwareDevice = new HardwareDevice (true, midiOutput, midiChannel, "", audioInput, 0, gain, 1);
+        final BuiltinDevice device = hardwareDevice.createDevice ();
+        track.channel.devices = new ArrayList<> (List.of (device));
+        dawProject.setHardwareDevice (device, hardwareDevice);
+    }
+
+
     /**
      * Read the multi-samples and drum kits of the tracks.
      *
@@ -331,6 +351,11 @@ public class BentoProjectSource extends AbstractProjectTask<InfoSettingsUI> impl
             final TrackInfo trackInfo = tracks.get (Integer.valueOf (getPosition (trackElement)));
             if (BentoFormat.TRACK_LOOP.equals (trackInfo.type) || this.isCancelled ())
                 continue;
+            if (BentoFormat.TRACK_EXTERNAL.equals (trackInfo.type))
+            {
+                addHardwareDevice (dawProject, trackElement, trackInfo.track);
+                continue;
+            }
             if (!BentoInstrumentReader.isSupported (trackElement))
             {
                 lostInstruments.add (trackInfo.track.name);

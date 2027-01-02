@@ -1,5 +1,5 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.format.bitwig;
@@ -69,14 +69,7 @@ public class BitwigPresetCreator extends AbstractWavCreator<WavChunkSettingsUI>
         final File presetFile = this.createUniqueFilename (destinationFolder, SafeFileNames.create (multisampleSource.getName ()), "bwpreset");
         this.notifier.log ("IDS_NOTIFY_STORING", presetFile.getAbsolutePath ());
 
-        // The Sampler has no panorama for each sample. Keep the release samples which are removed
-        // by
-        // the combination, the writer reports them
-        final List<IGroup> releaseGroups = multisampleSource.getNonEmptyGroups (false);
-        releaseGroups.removeAll (multisampleSource.getNonEmptyGroups (true));
-        final List<IGroup> groups = new ArrayList<> (this.combineSplitStereo (multisampleSource));
-        groups.addAll (releaseGroups);
-        multisampleSource.setGroups (groups);
+        this.combineStereoSamples (multisampleSource);
 
         // The checksums of the samples are stored in front of the samples. Therefore, write the
         // samples first
@@ -108,6 +101,23 @@ public class BitwigPresetCreator extends AbstractWavCreator<WavChunkSettingsUI>
         }
 
         this.progress.notifyDone ();
+    }
+
+
+    /**
+     * Combine the left and right samples, since the Sampler has no panorama for each sample.
+     *
+     * @param multisampleSource The multi-sample
+     * @throws IOException Could not read the samples
+     */
+    protected void combineStereoSamples (final IMultisampleSource multisampleSource) throws IOException
+    {
+        // Keep the release samples which are removed by the combination, the writer reports them
+        final List<IGroup> releaseGroups = multisampleSource.getNonEmptyGroups (false);
+        releaseGroups.removeAll (multisampleSource.getNonEmptyGroups (true));
+        final List<IGroup> groups = new ArrayList<> (this.combineSplitStereo (multisampleSource));
+        groups.addAll (releaseGroups);
+        multisampleSource.setGroups (groups);
     }
 
 

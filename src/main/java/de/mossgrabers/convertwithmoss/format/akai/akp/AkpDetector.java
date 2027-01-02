@@ -1,5 +1,5 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.format.akai.akp;
@@ -30,6 +30,7 @@ import de.mossgrabers.convertwithmoss.file.wav.SampleChunk;
 import de.mossgrabers.convertwithmoss.format.akai.akp.riff.AkmPart;
 import de.mossgrabers.convertwithmoss.format.akai.akp.riff.AkmZ48Chunk;
 import de.mossgrabers.convertwithmoss.format.akai.akp.riff.AkmZ48Part;
+import de.mossgrabers.convertwithmoss.format.akai.akp.riff.AkpZ48Program;
 import de.mossgrabers.convertwithmoss.format.wav.WavFileSampleData;
 import de.mossgrabers.tools.FileUtils;
 
@@ -103,7 +104,16 @@ public class AkpDetector extends AbstractDetector<MetadataSettingsUI>
         {
             final AkpFile akpFile = new AkpFile (file);
             if (logVersion)
-                this.notifier.log ("IDS_AKP_VERSION", akpFile.isS5000Series () ? "S5000/S6000" : "Z4/Z8");
+                this.notifier.log ("IDS_AKP_VERSION", getModelName (akpFile));
+
+            if (!akpFile.isS5000Series ())
+            {
+                final Optional<AkpZ48Program> z48Program = akpFile.getZ48Program ();
+                if (z48Program.isEmpty ())
+                    this.notifier.log ("IDS_AKP_Z48_NOT_READABLE", file.getName ());
+                else if (z48Program.get ().hasTripleFilter ())
+                    this.notifier.log ("IDS_AKP_TRIPLE_FILTER", file.getName ());
+            }
 
             final IGroup group = akpFile.createGroup (this.settingsConfiguration);
             final String name = FileUtils.getNameWithoutType (file);
@@ -166,6 +176,20 @@ public class AkpDetector extends AbstractDetector<MetadataSettingsUI>
             this.notifier.logError ("IDS_NOTIFY_ERR_LOAD_FILE", ex);
             return Collections.emptyList ();
         }
+    }
+
+
+    /**
+     * Get the name of the sampler model which wrote an AKP file.
+     *
+     * @param akpFile The AKP file
+     * @return The name of the model(s)
+     */
+    private static String getModelName (final AkpFile akpFile)
+    {
+        if (akpFile.isMPC4000 ())
+            return "MPC4000";
+        return akpFile.isS5000Series () ? "S5000/S6000" : "Z4/Z8";
     }
 
 

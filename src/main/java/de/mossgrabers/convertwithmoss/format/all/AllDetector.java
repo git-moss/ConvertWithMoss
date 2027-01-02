@@ -1,5 +1,5 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.format.all;
@@ -578,11 +578,7 @@ public class AllDetector extends AbstractDetector<AllDetectorUI>
         final boolean isPlainIso = identification.isoFormat == IsoFormat.ISO_9660;
         if (identification.detectors.isEmpty () && !isPlainIso)
         {
-            // It is only an error if the user explicitly selected the file
-            if (this.folderDepth == 0)
-                this.notifier.logError ("IDS_ALL_NOT_IDENTIFIED", sourceFile.getName ());
-            else
-                this.notifier.log ("IDS_ALL_NOT_IDENTIFIED", sourceFile.getName ());
+            this.notifier.logError ("IDS_ALL_NOT_IDENTIFIED", sourceFile.getName ());
             return false;
         }
 

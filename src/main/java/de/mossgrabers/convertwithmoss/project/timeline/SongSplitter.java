@@ -1,5 +1,5 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.project.timeline;
@@ -12,12 +12,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Predicate;
 
 import com.bitwig.dawproject.Channel;
 import com.bitwig.dawproject.Project;
 import com.bitwig.dawproject.Scene;
 import com.bitwig.dawproject.TimeSignatureParameter;
 import com.bitwig.dawproject.Track;
+import com.bitwig.dawproject.device.Device;
 import com.bitwig.dawproject.timeline.Clip;
 import com.bitwig.dawproject.timeline.ClipSlot;
 import com.bitwig.dawproject.timeline.Lanes;
@@ -27,7 +29,6 @@ import com.bitwig.dawproject.timeline.Timeline;
 
 import de.mossgrabers.convertwithmoss.core.INotifier;
 import de.mossgrabers.convertwithmoss.project.core.MixerTrack;
-import de.mossgrabers.convertwithmoss.project.core.ProjectInstrument;
 
 
 /**
@@ -104,15 +105,16 @@ public class SongSplitter
      * Log everything which could not be converted, incl. the devices and sends.
      *
      * @param mixerTracks The tracks
+     * @param isConverted Checks if a device is converted
      */
-    public void logMessages (final List<MixerTrack> mixerTracks)
+    public void logMessages (final List<MixerTrack> mixerTracks, final Predicate<Device> isConverted)
     {
         for (final MixerTrack mixerTrack: mixerTracks)
         {
             final Channel channel = mixerTrack.channel ();
             if (channel == null)
                 continue;
-            if (channel.devices != null && !channel.devices.stream ().allMatch (ProjectInstrument::isReaperSampler))
+            if (channel.devices != null && !channel.devices.stream ().allMatch (isConverted))
                 this.messages.computeIfAbsent ("IDS_BENTO_DEVICES_NOT_CONVERTED", _ -> new LinkedHashSet<> ()).add (mixerTrack.name ());
             // Bitwig creates a send to each effect track, which is turned down if not used
             if (channel.sends != null && channel.sends.stream ().anyMatch (send -> send.volume == null || send.volume.value == null || send.volume.value.doubleValue () > 0))

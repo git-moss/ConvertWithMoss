@@ -1,5 +1,5 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.format.reaper;
@@ -131,7 +131,7 @@ public class ReaperDetector extends AbstractDetector<MetadataSettingsUI>
             instruments.add (instrument);
         }
         if (instruments.isEmpty ())
-            this.notifier.log ("IDS_REAPER_NO_SAMPLER", sourceFile.getName ());
+            this.notifier.logError ("IDS_REAPER_NO_SAMPLER", sourceFile.getName ());
         return instruments;
     }
 

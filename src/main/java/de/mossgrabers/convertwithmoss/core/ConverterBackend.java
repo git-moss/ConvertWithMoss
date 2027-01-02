@@ -1,5 +1,5 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.core;
@@ -56,6 +56,8 @@ import de.mossgrabers.convertwithmoss.format.akai.mpc.MPCKeygroupCreator;
 import de.mossgrabers.convertwithmoss.format.akai.mpc.MPCModernDetector;
 import de.mossgrabers.convertwithmoss.format.akai.mpc1000.AkaiMPC1000Detector;
 import de.mossgrabers.convertwithmoss.format.akai.mpc2000.AkaiMPC2000Detector;
+import de.mossgrabers.convertwithmoss.format.akai.mpc5000.AkaiMPC5000Creator;
+import de.mossgrabers.convertwithmoss.format.akai.mpc5000.AkaiMPC5000Detector;
 import de.mossgrabers.convertwithmoss.format.akai.mpc60.AkaiMPC60Detector;
 import de.mossgrabers.convertwithmoss.format.akai.s1000.AkaiS1000Creator;
 import de.mossgrabers.convertwithmoss.format.akai.s1000.AkaiS1000Detector;
@@ -257,6 +259,7 @@ public class ConverterBackend
         this.detectors.add (new AkaiMPC60Detector (notifier));
         this.detectors.add (new AkaiMPC1000Detector (notifier));
         this.detectors.add (new AkaiMPC2000Detector (notifier));
+        this.detectors.add (new AkaiMPC5000Detector (notifier));
         this.detectors.add (new MPCModernDetector (notifier));
         this.detectors.add (new AkaiS700Detector (notifier));
         this.detectors.add (new AkaiS900Detector (notifier));
@@ -332,6 +335,7 @@ public class ConverterBackend
         this.creators.add (new AkaiS1000Creator (notifier));
         this.creators.add (new AkpCreator (notifier));
         this.creators.add (new MPCKeygroupCreator (notifier));
+        this.creators.add (new AkaiMPC5000Creator (notifier));
         this.creators.add (new SynclavierVCreator (notifier));
         this.creators.add (new SoundboxCreator (notifier));
         this.creators.add (new BitwigMultisampleCreator (notifier));
@@ -1048,7 +1052,7 @@ public class ConverterBackend
                 final LoopUnroller.Result result = LoopUnroller.unroll (sampleZones, this.processedSampleData);
                 this.notifier.log ("IDS_PROCESSING_UNROLL_LOOPS", Integer.toString (result.converted ()));
                 if (result.skipped () > 0)
-                    this.notifier.log ("IDS_NOTIFY_LOOPS_NOT_UNROLLED", multisampleSource.getName (), Integer.toString (result.skipped ()));
+                    this.notifier.logError ("IDS_NOTIFY_LOOPS_NOT_UNROLLED", multisampleSource.getName (), Integer.toString (result.skipped ()));
                 // Zones which had the same audio but different loops need different names now
                 if (result.converted () > 0)
                     ensureUniqueSampleFileNames (multisampleSource);

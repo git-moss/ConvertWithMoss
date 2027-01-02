@@ -1,12 +1,14 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.project.core;
 
+import java.util.Arrays;
 import java.util.List;
 
 import com.bitwig.dawproject.Channel;
+import com.bitwig.dawproject.ContentType;
 import com.bitwig.dawproject.Lane;
 import com.bitwig.dawproject.MixerRole;
 import com.bitwig.dawproject.RealParameter;
@@ -54,10 +56,11 @@ public record MixerTrack (Track track, Channel channel, String name, double volu
 
             final Channel channel = track.channel;
             final boolean isGroup = !track.tracks.isEmpty ();
-            if (channel != null && channel.role == MixerRole.MASTER)
+            // Bitwig exports groups with the role master as well
+            if (channel != null && channel.role == MixerRole.MASTER && !isGroup)
             {
                 // The track inside of a group which represents the group is handled with the group
-                if (groupVolume == 1 && !isGroupMuted && !isGroup)
+                if (groupVolume == 1 && !isGroupMuted && !isEmptyGroup (track))
                     master = channel;
                 continue;
             }
@@ -73,6 +76,18 @@ public record MixerTrack (Track track, Channel channel, String name, double volu
                 collect (track.tracks, volume, isMuted, tracks);
         }
         return master;
+    }
+
+
+    /**
+     * Check if a track without child tracks is a group.
+     *
+     * @param track The track
+     * @return True if it can only contain tracks
+     */
+    private static boolean isEmptyGroup (final Track track)
+    {
+        return track.contentType != null && Arrays.asList (track.contentType).contains (ContentType.TRACKS);
     }
 
 

@@ -1,4 +1,4 @@
-# Akai S5000/S6000/Z4/Z8 Program Format (.akp)
+# Akai S5000/S6000/Z4/Z8/MPC4000 Program Format (.akp)
 
 Based on *"Akai S5000 / S6000 Sampler AKP file specification"* by Seb Francis (worked out on an
 S6000 with OS 1.11). Additions to the original specification are marked with *(obs.)*.
@@ -35,10 +35,13 @@ Chunk sizes in brackets. `out`, `mods` and `env` are version 1 in all files.
 
 ### Detecting the model
 
-* **Z4/Z8**: a `z48 ` chunk precedes the `prg ` chunk. It contains the Z-native program as
-  nested chunks (`prg ` 10, `midi` 6, `mods` 193, `tune` 17, `pich` 10, `kgrp` 490 per
-  keygroup; not decoded). The S5000/S6000 chunks of generation 3 follow for compatibility. The
-  Z8 also loads files without the `z48 ` chunk (one factory file has none).
+* **Z4/Z8/MPC4000**: a `z48 ` chunk precedes the `prg ` chunk. It contains the native program, see
+  [z48 - Z4/Z8/MPC4000 program](#z48---z4z8mpc4000-program). The S5000/S6000 chunks of generation 3
+  follow for compatibility. The Z8 also loads files without the `z48 ` chunk (one factory file has
+  none).
+* **MPC4000**: drum programs contain a `mpc ` chunk after the `z48 ` chunk. Keygroup programs cannot
+  be distinguished from the ones of the Z4/Z8. The operating system of the MPC4000 calls itself
+  "Z48 Operating System".
 * **S5000/S6000**: no `z48 ` chunk. The generation indicates the OS age.
 
 ## File layout
@@ -244,10 +247,10 @@ filter envelope.
 | 0x04   | Release       | 0 - 100                | 15      |
 | 0x05   | –             |                        | 0       |
 | 0x06   | –             |                        | 0       |
-| 0x07   | Sustain       | 0 - 100                | 100     |
+| 0x07   | Sustain       | 0 - 100, see [scales](#envelope-and-modulation-scales) | 100 |
 | 0x08   | –             |                        | 0       |
 | 0x09   | –             |                        | 0       |
-| 0x0A   | Velo->Attack  | -100 - 100             | 0       |
+| 0x0A   | Velo->Attack  | -100 - 100, *(obs.)* positive = shorter at high velocities | 0 |
 | 0x0B   | –             |                        | 0       |
 | 0x0C   | Keyscale      | -100 - 100             | 0       |
 | 0x0D   | –             |                        | 0       |
@@ -310,12 +313,56 @@ filter envelope.
 | 0x01   | Filter Mode    | see [Filter mode](#filter-mode)   | 0       |
 | 0x02   | Cutoff Freq    | 0 - 100                           | 100     |
 | 0x03   | Resonance      | 0 - 12                            | 0       |
-| 0x04   | Keyboard Track | -36 - 36                          | 0       |
+| 0x04   | Keyboard Track | -36 - 36, 12 = octave for octave *(?)* | 0  |
 | 0x05   | Mod Input 1    | -100 - 100                        | 0       |
 | 0x06   | Mod Input 2    | -100 - 100                        | 0       |
 | 0x07   | Mod Input 3    | -100 - 100                        | 0       |
 | 0x08   | Headroom       | 0 = 0 dB, 1 = 6 dB, ... 5 = 30 dB | 0       |
 | 0x09   | –              | *(obs.)* Gen. 1: 0, Gen. 2/3: 5   | 0 / 5   |
+
+#### Filter scales
+
+*(obs.)* Measured with a Z4 which played a S5000/S6000 program with white noise (2-POLE LP). It is not
+known if a S5000/S6000 behaves identically. The resonance 0 is nearly the one of 2 1-pole filters,
+therefore the frequency of the setting is the one at -6 dB.
+
+| Cutoff | 0  | 10 | 20 | 30  | 40  | 50  | 60  | 70   | 80   | 90   | 100  |
+|--------|----|----|----|-----|-----|-----|-----|------|------|------|------|
+| Hz     | 22 | 39 | 69 | 119 | 212 | 393 | 727 | 1358 | 2628 | 5762 | open |
+
+* Resonance: the peak of 4 is 0 dB, of 8 7.3 dB and of 12 17.9 dB.
+* All modulations move the cutoff in steps of its setting.
+* Filter envelope: a depth of 100 moves the cutoff by 50 steps, 50 by 24 steps.
+* Velocity (Mod Input with 50): -32 steps at velocity 1, -16 at 32, 0 at 64, +16 at 96 and +32 at 127.
+  So, 1.5 is one step.
+* Keyboard Track 12: 0 steps at the keys 60 and 72, 2 steps at key 84 (about 10%). This contradicts
+  the range of the parameter, which looks like semitones for each octave. Probably only the Z4
+  converts it like this, since it copies the value to its own modulation depth of up to 100.
+* Zone level: -50 is -20.7 dB, -20 is -8.2 dB, 20 is 6.0 dB which is the maximum of the Z4.
+
+#### Envelope and modulation scales
+
+*(obs.)* Measured with a Z4 as well, with a sine wave. The attack of the amplitude is linear, its decay
+and release fall with a constant number of dB per second. The filter envelope moves the cutoff
+linearly in steps of its setting, the times are for the full range. Empty values are not measured.
+
+| Setting                         | 20    | 30    | 40   | 50   | 60   | 70   | 80   | 90   | 100  |
+|---------------------------------|-------|-------|------|------|------|------|------|------|------|
+| Amp attack (s)                  | 0.012 | 0.023 | 0.19 | 0.28 | 0.58 | 1.66 | 5.46 | 15.5 | 43.7 |
+| Amp decay, release, -60 dB (s)  | 0.039 | 0.21  | 0.45 | 1.36 | 4.63 | 12.8 | 38.4 | 38.4 | 38.4 |
+| Filter attack, decay (s)        |       |       | 0.56 |      | 1.75 | 3.1  | 5.3  |      |      |
+| Amp sustain (dB)                | -32.9 |       | -24.8 |     | -16.9 |     | -8.3 |      | 0    |
+
+* All levels of the amplitude use about 0.41 dB for each step (2.42 steps for 1 dB): zone level,
+  sustain and modulation amounts.
+* Velocity Sensitivity 50: -20.0 dB at velocity 1, -10.1 dB at 32, 0 dB at 64, +7.7 dB at 96 and 127.
+  The level is limited there, otherwise it would be +20 dB at 127.
+* LFO depth 100 with an amount of 50: +/-1100 cents (pitch), about +/-20 dB (Amp Mod, limited at
+  +7.7 dB) and about +/-20 steps (cutoff, at 10 Hz).
+* LFO rate: 50 is 7.7 Hz, 75 is 10.0 Hz, which is the maximum of the Z4.
+* Aux envelope with Pitch Mod 50: 1180 cents.
+* Velo->Attack 50 with the attack 60: about 0.65 s at velocity 1, 0.24 s at 64, less than 10 ms at 127.
+  So, it only shortens the attack, the full time is used at the lowest velocity.
 
 #### Filter mode
 
@@ -347,7 +394,7 @@ filter envelope.
 | 0x27        | Pan/Balance        | -50 - 50 = L50 - R50                 | 0       |
 | 0x28        | Playback           | see [Playback](#playback)            | 4 / 6   |
 | 0x29        | Output             | see [Output](#output)                | 0       |
-| 0x2A        | Zone Level         | -100 - 100                           | 0       |
+| 0x2A        | Zone Level         | -100 - 100, see [Zone level](#zone-level) | 0  |
 | 0x2B        | Keyboard Track     | 0 = OFF, 1 = ON                      | 1       |
 | 0x2C - 0x2D | Velocity->Start    | -9999 - 9999 (16 bit, little-endian) | 0       |
 | 0x2E        | – (Gen. 3)         | *(obs.)* 0                           | 0       |
@@ -357,6 +404,12 @@ Unused zones have a sample name length of 0. Generation 1 writes them with 0 apa
 version, Playback = 4 and Keyboard Track = 1. Generation 3 writes version 3, Playback = 6,
 Keyboard Track = 1 and High Velocity = 0, but leaves memory garbage in the unused bytes
 (e.g. 0x02 - 0x21). Readers must only rely on the name length.
+
+#### Zone level
+
+*(obs.)* The Z8 converts its own zone level, which is stored in dB, with the factor 2.42: e.g.
+-8.2 dB = -20, -15.7 dB = -38, +4.0 dB = 10. So, one step is about 0.41 dB and -100 - 100 is about
+-41 - +41 dB.
 
 #### Playback
 
@@ -383,6 +436,161 @@ Readers treat it as AS SAMPLE in all versions.
 | 0      | MULTI                            |
 | 1 - 8  | stereo pairs 1/2, 3/4, ... 15/16 |
 | 9 - 24 | mono outputs 1 - 16              |
+
+### z48 - Z4/Z8/MPC4000 program
+
+*(obs.)* Worked out by comparing the `z48 ` chunk of 30 programs with the S5000/S6000 chunks of the
+same file. The names and ranges are taken from the *"Z4/Z8/MPC4000 MIDI System Exclusive Protocol
+Specification"* 1.50, the conversion of the amplitude envelope from the operating system 1.51 of the
+MPC4000. Multi-byte values are signed
+16 bit, little-endian. Entries marked with *(?)* are assumptions. Sub-chunks with an odd size are
+padded with one byte. Byte 0 of each sub-chunk is the version of its structure.
+
+| Sub-chunk | Size     | Content                                 |
+|-----------|----------|-----------------------------------------|
+| `prg `    | 9 - 11   | Program                                 |
+| `midi`    | 6        | Byte 1: polyphony *(?)*, others unknown |
+| `mods`    | 129, 193 | Modulation sources and destinations     |
+| `tune`    | 17       | Tuning, 0 in all files                  |
+| `pich`    | 10       | Byte 1, 2: pitch-bend up and down       |
+| `kgrp`    | 490      | One for each keygroup, up to 128        |
+
+The S5000/S6000 chunks of the same file do not contain all settings:
+
+* Only the first 99 keygroups are present and the level of the keygroups is missing.
+* Filter types which the S5000/S6000 does not have are replaced by 2-POLE LP, e.g. OFF, 4-POLE LP+
+  and TRIPLE.
+* There is only one modulation matrix and only 2 LFOs for the whole program.
+* The modulation amounts are multiplied with 1.5 and can overflow: 100 becomes -106.
+
+#### prg - Program
+
+| Offset      | Parameter                                  |
+|-------------|--------------------------------------------|
+| 0x01        | MIDI program number                        |
+| 0x02        | Number of keygroups, 128 for drum programs |
+| 0x03        | Type: 0 = keygroup, 1 = drum               |
+| 0x07 - 0x08 | Level in 0.1 dB                            |
+
+#### mods - Modulation matrix
+
+Version 1 contains 64 sources followed by 64 destinations. Version 2 has 64 additional unknown
+values in between. Slot *n* uses the depth *n* (-100 - 100) in `kmod` of each keygroup.
+
+| Value | Source      | Value | Source        | Value | Source     |
+|-------|-------------|-------|---------------|-------|------------|
+| 0     | none        | 5     | VELOCITY      | 10    | LFO2       |
+| 1     | MODWHEEL    | 6     | BIPOLAR VEL.  | 11    | AMP ENV    |
+| 2     | BEND UP     | 7     | OFF VELOCITY  | 12    | FILT ENV   |
+| 3     | BEND DOWN   | 8     | KEYBOARD      | 13    | AUX ENV    |
+| 4     | AFT'TOUCH   | 9     | LFO1          | 14    | MIDI CTRL  |
+
+15 - 22 are the Q-LINKS 1 - 8. 23 - 36 are a second set of sources with the same names: MODWHEEL,
+BEND UP, BEND DOWN, Q-LINK 1 - 8, LFO1, LFO2 and MIDI CTRL. They probably match the sources dMODWHEEL
+etc. of the S5000/S6000 *(?)*.
+
+| Value   | Destination                                | Value   | Destination                              |
+|---------|--------------------------------------------|---------|------------------------------------------|
+| 0       | none                                       | 15      | RESONANCE                                |
+| 1       | AMPLITUDE                                  | 16 - 21 | TF CUTOFF 1, TF RES 1 ... TF RES 3       |
+| 2       | PAN                                        | 22 - 24 | AMP ENV attack, decay, release           |
+| 3       | PITCH                                      | 25 - 27 | FILT ENV R1, R2, R4                      |
+| 4 - 8   | LFO1 rate, depth, delay, phase, offset     | 28 - 30 | AUX ENV R1, R2, R4                       |
+| 9 - 13  | LFO2 rate, depth, delay, phase, offset     | 31      | ZONE SELECT / CROSSFADE                  |
+| 14      | CUTOFF                                     | 32 - 51 | ZONE 1 - 4 level, pan, pitch, start, filter |
+
+Matching amounts of the S5000/S6000:
+
+| Modulation                                  | S5000/S6000                       |
+|---------------------------------------------|-----------------------------------|
+| BIPOLAR VELOCITY to AMPLITUDE               | Velocity Sensitivity = 1.5 x      |
+| BIPOLAR VELOCITY to CUTOFF, LFO1 to PITCH   | 1.5 x                             |
+| MODWHEEL to LFO1 depth                      | LFO 1 Modwheel, identical         |
+| FILT ENV to CUTOFF                          | Filt Env Depth, identical         |
+| KEYBOARD to CUTOFF                          | Keyboard Track, identical         |
+| VELOCITY to AMP ENV attack                  | Velo->Attack, **inverted sign**   |
+| KEYBOARD to AMP ENV decay                   | Keyscale, identical               |
+
+BIPOLAR VELOCITY lowers the destination below the middle velocity and raises it above it, therefore
+the stored cutoff is the one at the middle velocity (64). The range of the source is -1 - 1. A depth
+of 1 moves the cutoff by one step, see [Filter scales](#filter-scales).
+
+#### kgrp - Keygroup
+
+Contains `kloc` (19 bytes), `kmod` (65), 2 x `lfo ` (15), 3 x `env ` (12, amplitude, filter,
+auxiliary), 4 x `filt` (4) and 4 x `zone` (49).
+
+| Chunk  | Offset      | Parameter                                                                |
+|--------|-------------|--------------------------------------------------------------------------|
+| `kloc` | 0x02 - 0x03 | Tuning in cents                                                          |
+|        | 0x06, 0x07  | Low key, high key                                                        |
+|        | 0x08        | Mute group: 0 = OFF, 1 - 64                                              |
+|        | 0x09        | Effects: 0 = OFF, 1 = A, 2 = B, 3 = C, 4 = D, 5 = AB, 6 = CD, 7 = MULTI  |
+|        | 0x0A - 0x0B | Effects send level in 0.1 dB                                             |
+|        | 0x0C - 0x0D | Level in 0.1 dB, -600 - 60                                               |
+|        | 0x11        | Polyphony, 1 - 64                                                        |
+|        | 0x12        | Zone crossfade: 0 = OFF, 1 = velocity, 2 = real time                     |
+| `kmod` | 0x01 - 0x40 | Depths of the modulation slots, -100 - 100                               |
+| `lfo ` | 0x01        | Rate, see below                                                          |
+|        | 0x02, 0x03  | Delay, depth, identical with the S5000/S6000                             |
+|        | 0x04        | 0 = triangle, 1 = sine, 2 = square, 3 = saw, 4 = saw down, 5 = random, 6 - 8 = user 1 - 3 |
+|        | 0x0C, 0x0D  | Retrigger, MIDI sync                                                     |
+| `env ` | 0x01 - 0x03 | Amplitude and filter: attack, decay, release. Auxiliary: rate 1 - 3      |
+|        | 0x04        | Auxiliary: rate 4                                                        |
+|        | 0x05 - 0x08 | Level 1 - 4, level 2 is the sustain of the amplitude and filter envelope |
+| `filt` | 0x01        | Filter type, see below. The chunks 2 - 4 are the 3 filters of TRIPLE     |
+|        | 0x02, 0x03  | Cutoff (0 - 100), resonance (0 - 64)                                     |
+| `zone` | 0x01 - 0x20 | Sample name, ASCII, padded with 0x00, empty = unused zone                |
+|        | 0x21, 0x22  | Low velocity, high velocity                                              |
+|        | 0x23, 0x24  | Filter offset, pan (-50 - 50)                                            |
+|        | 0x25        | 0 = AS SAMPLE, 1 = ONE SHOT, 2 = NO LOOP, 3 = LOOP                       |
+|        | 0x26 - 0x27 | Tuning in cents                                                          |
+|        | 0x28 - 0x29 | Velocity->Start                                                          |
+|        | 0x2D - 0x2E | Level in 0.1 dB                                                          |
+|        | 0x30        | Pitch: 0 = CONST, 1 = TRACK                                              |
+
+| Value | Filter type | Value | Filter type | Value | Filter type | Value | Filter type |
+|-------|-------------|-------|-------------|-------|-------------|-------|-------------|
+| 0     | OFF         | 9     | 4-POLE BP+  | 18    | LO<>HI      | 27    | PEAK 2      |
+| 1     | 2-POLE LP   | 10    | 6-POLE BP   | 19    | LO<>BAND    | 28    | PEAK 3      |
+| 2     | 2-POLE LP+  | 11    | 1-POLE HP   | 20    | BAND<>HI    | 29    | WIDE PEAK   |
+| 3     | 4-POLE LP   | 12    | 1-POLE HP+  | 21    | NOTCH 1     | 30    | BI-PEAK     |
+| 4     | 4-POLE LP+  | 13    | 2-POLE HP   | 22    | NOTCH 2     | 31    | PHASER 1    |
+| 5     | 6-POLE LP   | 14    | 2-POLE HP+  | 23    | NOTCH 3     | 32    | PHASER 2    |
+| 6     | 2-POLE BP   | 15    | 4-POLE HP   | 24    | WIDE NOTCH  | 33    | BI-PHASE    |
+| 7     | 2-POLE BP+  | 16    | 4-POLE HP+  | 25    | BI-NOTCH    | 34    | VOWELISER   |
+| 8     | 4-POLE BP   | 17    | 6-POLE HP   | 26    | PEAK 1      | 35    | TRIPLE      |
+
+The 3 filters of TRIPLE have their own types: 0 = OFF, 1 = 2-POLE LP, 2 = 1-POLE BP, 3 = 1-POLE HP,
+4 = 2-POLE HP, 5 = NOTCH 1, 6 = EQ, 7 = EQ+.
+
+The play mode of the zones has other values than in the SysEx specification (*Set Zone Playback*),
+which uses the ones of the S5000/S6000.
+
+The rate of the LFOs is converted to the S5000/S6000 as follows:
+
+| z48         | 0 | 6  | 10 | 20 | 37 | 44 | 49 | 51 | 54 | 56, 58 | 100 |
+|-------------|---|----|----|----|----|----|----|----|----|--------|-----|
+| S5000/S6000 | 6 | 15 | 19 | 26 | 35 | 38 | 40 | 41 | 42 | 43     | 57  |
+
+The amplitude envelope has its own scales. The values of the filter and auxiliary envelopes are
+identical. The operating system contains a table with 101 values for each scale, here are some of
+them:
+
+| S5000/S6000        | 0 | 10 | 20 | 30 | 40 | 50 | 60 | 70 | 80  | 90  | 100 |
+|--------------------|---|----|----|----|----|----|----|----|-----|-----|-----|
+| z48 attack         | 0 | 3  | 4  | 5  | 8  | 16 | 29 | 48 | 69  | 89  | 100 |
+| z48 decay, release | 0 | 3  | 5  | 13 | 27 | 47 | 69 | 88 | 100 | 100 | 100 |
+| z48 sustain        | 0 | 16 | 26 | 32 | 42 | 51 | 58 | 67 | 75  | 87  | 100 |
+
+Some files which were created from a S5000/S6000 program contain the values of the S5000/S6000 in
+the `z48 ` chunk as well. There is no known way to detect them, therefore readers should use the
+amplitude envelope of the S5000/S6000 chunks if the keygroup is present there.
+
+### mpc - MPC4000 pads
+
+*(obs.)* Only present in drum programs of the MPC4000. Contains one sub-chunk `pada` (98 bytes):
+the version (1), the number of pads (96) and the MIDI note of each pad (banks A - F).
 
 ## AKM - Multi (.akm)
 

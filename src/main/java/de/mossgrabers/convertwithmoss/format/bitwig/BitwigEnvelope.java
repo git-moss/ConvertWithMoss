@@ -1,5 +1,5 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.format.bitwig;
@@ -101,7 +101,8 @@ final class BitwigEnvelope
         final double sustain = sustainLevel < 0 ? 1 : Math.sqrt (Math.min (1, sustainLevel));
         sampler.setDouble ("AMP_SUSTAIN_LEVEL", sustain);
 
-        sampler.setDouble ("AMP_ATTACK_SHAPE", findBestValue (BitwigEnvelope::getAttackLevel, x -> getSlopeCurve (x, envelope.getAttackSlope ())));
+        // The shape has no effect without an attack, keep the default
+        sampler.setDouble ("AMP_ATTACK_SHAPE", envelope.getAttackTime () > 0 ? findBestValue (BitwigEnvelope::getAttackLevel, x -> getSlopeCurve (x, envelope.getAttackSlope ())) : 0);
         sampler.setDouble ("AMP_DECAY_SHAPE", sustain < 1 - TOLERANCE ? findBestValue ((x, shape) -> getFallPart (x, shape, sustain), x -> getSlopeCurve (x, envelope.getDecaySlope ())) : 0);
         sampler.setDouble ("AMP_RELEASE_SHAPE", findBestValue ((x, shape) -> getFallPart (x, shape, 0), x -> getSlopeCurve (x, envelope.getReleaseSlope ())));
     }

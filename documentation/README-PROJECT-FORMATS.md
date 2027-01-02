@@ -5,6 +5,7 @@ The following DAW project formats are supported, all of them can be read and wri
 * [1010music bento project](#1010music-bento-project)
 * [1010music blackbox preset](#1010music-blackbox-preset)
 * [Akai MPC 3 project](#akai-mpc-3-project)
+* [Bitwig Studio project](#bitwig-studio-project)
 * [Cockos Reaper](#cockos-reaper)
 * [DAWproject](#dawproject)
 
@@ -25,6 +26,7 @@ Select the file *project.xml* in the folder of the project, which is located in 
 * If a multi-sample track is set to *Mono*, only one of the notes which start at the same time can be heard: the one which was added last. The others are removed and each note is shortened to the start of the next one.
 * The notes of all sequences are converted. The pads of one-shot tracks use MIDI channel 10 and start with note 36 (C1) at the lower left pad.
 * The loops of loop tracks are converted to audio clips, including volume, panorama and pitch. All loops of a loop group are played at the same time, additional tracks are created for them. If the beat count of a loop is set to *Auto* and the project was saved with an old firmware version, the number of beats is estimated from its length and the tempo of the project.
+* External tracks are converted to ReaInsert (Reaper) and HW Instrument (Bitwig) including the MIDI channel and input gain. The ports cannot be converted, they are listed in the log.
 * Each scene becomes a scene of the Clip Launcher. Additionally, an arrangement is created in which the scenes are played one after the other with their play count and a marker for each scene. Sequences and loops which are not used in a scene are added as additional scenes.
 * The sound of wavetable, granular and slicer tracks, the sends, effects, the swing setting and reversed loops are not converted. To convert the multi-samples and kits of a project to other sampler formats, press the button *Multi-Samples* and use the format [1010music bento](README-FORMATS.md#1010music-bento).
 
@@ -41,10 +43,11 @@ The option *Create Bento Scenes from* selects if the scenes are created from the
 * Multi-samples and drum kits (from Akai MPC 3, Bento, blackbox and Reaper projects) are written including their samples, which are stored in the folder of the project. The Bento only has one setting for the level, panorama, tuning, filter and envelope of a multi-sample. If they are different for the samples, the most common level, panorama and tuning and the filter and envelope of the first sample are used.
 * Drum kits are written to the 16 pads of a one-shot track. The notes from 36 to 51 use their normal pad. All others are moved to free pads, first the ones which are played. The log lists the moved notes and the ones for which no pad is left. Only the sample with the highest velocity is used for a pad.
 * Tracks which only contain a multi-sample or drum kit but no notes are added if less than 8 tracks are used.
+* Tracks with the Bitwig device *HW Instrument* or the Reaper plug-in *ReaInsert* with a MIDI device or channel are converted to External tracks including the MIDI channel and input gain. The ports cannot be converted: the MIDI port is set to *All* and the inputs *In 1* to *In 3* are used in turn, since an input cannot be switched off. Select the correct ones on the Bento, the log lists the original names. Such tracks are also added if they contain no notes and less than 8 tracks are used.
 * The audio of a track is combined into 1 loop (WAV, 24 bit) for each scene. This includes the volume and fades of the clips. The loops have a fixed beat count, which means that they follow the tempo of the Bento.
 * The volume and mute state of groups is applied to their tracks.
 * The Bento supports 8 tracks. A track with notes and audio needs 2 of them.
-* Tempo and time signature changes, automation, devices and sends are not converted. The tempo is rounded to full BPM.
+* Tempo and time signature changes, automation, other devices and sends are not converted. The tempo is rounded to full BPM.
 
 ## 1010music blackbox preset
 
@@ -101,10 +104,45 @@ The created projects require MPC 3.10 or newer.
 * The arrangement is written as one sequence with up to 999 bars. The first 6 markers are converted to its locators.
 * Each scene is written as a row of the clip matrix. The start and the loop of the clips are kept.
 * The clip matrix requires the MPC Pro Pack. If it is not activated (or the MPC was not restarted after the activation), the message 'The project contains an unsupported number of clip rows' is shown and the rows are removed. The arrangement is not affected. Do not save the project in this state, otherwise the clip matrix is lost.
-* Multi-samples (from Bento, blackbox, Akai MPC 3 and Reaper projects) are written as keygroup tracks and drum kits as drum tracks including their samples. If a track has no sound, a drum track is created if all of its notes are on MIDI channel 10, otherwise a keygroup track. Load a program for each of them on the MPC.
+* Multi-samples (from Bento, Bitwig, blackbox, Akai MPC 3 and Reaper projects) are written as keygroup tracks and drum kits as drum tracks including their samples. If a track has no sound, a drum track is created if all of its notes are on MIDI channel 10, otherwise a keygroup track. Load a program for each of them on the MPC.
 * The audio of a track is written to WAV files (24 bit), which include the volume and fades of the clips. Repeated parts share one file. If the audio needs to be stretched to the tempo of the project, *Warp* is enabled for it. A track with notes and audio needs 2 tracks.
 * The volume and mute state of groups is applied to their tracks. The maximum volume of a track is +6dB.
 * Tempo changes, automation, devices and sends are not converted.
+
+## Bitwig Studio project
+
+Reads and writes the projects (*.bwproject) of Bitwig Studio. A project is a folder which contains the project file and its audio files in the sub-folder *samples*. Always copy the complete folder.
+
+### Bitwig project as the source
+
+Tested with projects of Bitwig Studio 1.1 and 3.2 to 6.2.
+
+If all projects of a folder are converted, the backups in the sub-folders *auto-backups* are ignored. To convert a backup, select its project file or the folder *auto-backups*.
+
+* The tempo and time signature including their automation, the markers, the metadata and the name, color, volume, panorama, mute and solo state, output and sends of all tracks, groups and effect tracks are converted.
+* The clips of the arranger and the launcher are converted, including loops, fades, warp markers and the expressions of notes and audio events.
+* The automation of the mixer, the sends and of MIDI (controllers, pitch bend and channel pressure) is converted. Automation clips are resolved. The ones of the launcher are only converted if there is a clip with notes or audio in the same slot which has the same start and loop. Curves are converted to 10 lines, which is also how Bitwig plays them. The automation of plug-in parameters, of the on/off state of devices and of *EQ+*, *Compressor*, *Gate* and *Peak Limiter* is converted as well, other automation of Bitwig devices is not.
+* VST 2, VST 3 and CLAP plug-ins are converted with their state if they are directly on the track, but not if they are inside of another device (e.g. a layer).
+* The first Sampler or Drum Machine of a track is converted if the destination format supports multi-samples and drum kits, see [Bitwig Preset](README-FORMATS.md) for what is supported.
+* *EQ+*, *Compressor*, *Gate* and *Peak Limiter* are converted to the equalizer, compressor, noise gate and limiter of the DAWproject format, which become ReaEQ, ReaComp, ReaGate and ReaLimit in Reaper. Only settings which are available in the DAWproject format are converted, e.g. not the release bias of the Peak Limiter. The settings of all other Bitwig devices are not converted.
+* *HW Instrument* and *HW FX* are converted to ReaInsert in Reaper, *HW Instrument* additionally to External tracks of the Bento. The MIDI channel and gains are converted but not the latency, MIDI clock and MPE settings as well as devices inside of them. The ports cannot be converted since they have other names in each application, the log lists them. HW CV devices are not converted.
+* Audio events which are played backwards, muted notes and the chance and repeats of notes are not converted.
+* Pre- and post-fader sends are converted. The setting *Auto* is replaced with the one of the effect track.
+
+### Bitwig project as the destination
+
+The created projects require Bitwig Studio 6.1 or newer.
+
+* Option *Convert ReaEQ, ReaComp, ReaGate and ReaLimit to built-in devices*: Replaces these plug-ins with EQ+, Compressor, Gate and Peak Limiter, see the same option of the DAWproject destination. If the option is off, they are written as VST 2 plug-ins with all of their settings.
+
+* Clips inside of clips are resolved, since a clip of Bitwig can only contain notes or parts of audio files.
+* A track with notes and audio becomes a hybrid track. If notes and audio are played at the same time, the audio is stored on an additional track with the same name. Clips of a group are stored on an additional track in the group.
+* The automation in arranger clips is stored on the track. The one in launcher clips becomes automation clips, except of switches (e.g. mute) and in clips of groups. Bitwig keeps the last value of an automation clip if a scene without automation is started afterwards.
+* Multi-samples are written as a Sampler and drum kits as a Drum Machine with one Sampler for each pad, including the choke groups. A kit is written as one Sampler if it contains samples with a large key range. The samples are stored in the folder of the project.
+* The maximum volume of a track is +6dB and of a send 0dB. There are only sends to effect tracks.
+* VST 2, VST 3 and CLAP plug-ins are written with their state and automation.
+* The equalizers, compressors, noise gates and limiters of a DAWproject are written as *EQ+*, *Compressor*, *Gate* and *Peak Limiter* including their automation. The sound is similar but not identical if they come from another DAW. An equalizer with more than 8 bands needs several EQ+. Equalizers without an active band are skipped. Settings which are not available or out of range (e.g. a band-pass filter or the ratio of a gate) are listed in the log. Other devices are not converted.
+* The plug-in *ReaInsert* of Reaper and External tracks of the Bento are written as *HW Instrument* or, if ReaInsert has neither a MIDI device nor a channel, as *HW FX*. Select the ports in Bitwig, the log lists the original ones.
 
 ## Cockos Reaper
 
@@ -135,6 +173,7 @@ The sounds of the tracks are converted from and to the plug-in *ReaSamplOmatic50
 * Markers are converted but regions are not.
 * The volume of the master track is limited to 0dB.
 * Pre-FX sends are converted to pre-fader sends.
+* *ReaInsert* is only converted from and to Bitwig and Bento projects. The ports and the delay are not converted. If Reaper is the destination, the automatic latency adjustment is enabled.
 * MIDI data can only be stored in items: If a MIDI envelope on a track of a DAWproject changes where there is no MIDI item, an additional item with the name 'MIDI Envelopes' is created.
 * Curved envelopes are converted to several linear segments which follow the curve. Inactive envelopes are not converted, except the tempo envelope.
 * Automation items are converted to normal automation points, including all repetitions. Automation items which use the built-in LFO are not converted.
@@ -156,6 +195,7 @@ This open format is supported by several DAWs, e.g. Bitwig Studio, Studio One an
 * Bitwig ignores the setting that the pitch of an audio clip changes with the play rate.
 * Bitwig limits the level of sends to 0dB, louder sends of a Reaper project are reduced. Since its sends have no panorama, the panorama automation of sends is ignored as well.
 * Built-in devices are not converted, except the equalizer, compressor, noise gate and limiter: from DAWproject to Reaper they are converted to ReaEQ, ReaComp, ReaGate and ReaLimit without their automation. The sound is similar but not identical. Steep low and high pass filters of Bitwig are converted to several bands. Equalizers without an active band are skipped.
+* The settings of external instruments and effects (*HW Instrument* and *HW FX* in Bitwig) are not part of a DAWproject. Only the devices are converted.
 * VST 2, VST 3 and CLAP plug-ins are supported but not AU plug-ins.
 * Disabled envelopes of plug-ins are not converted. The automation of VST parameters supports normalized real-valued parameters with linear or hold points. Some DAWs may not correctly import the tempo automation. The automation of VST 3 plug-ins relies on Reaper resolving the parameter IDs when the plug-in is available; verify the automation after opening the project, especially if a plug-in or parameter is missing.
 * The mute automation of the master track as well as the sends and clips of the master track are not converted.

@@ -1,5 +1,5 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.project.format.blackbox;
@@ -39,6 +39,7 @@ import de.mossgrabers.convertwithmoss.project.core.DawProjectContainer;
 import de.mossgrabers.convertwithmoss.project.core.IMediaFiles;
 import de.mossgrabers.convertwithmoss.project.core.IProjectDestination;
 import de.mossgrabers.convertwithmoss.project.core.MixerTrack;
+import de.mossgrabers.convertwithmoss.project.core.ProjectInstrument;
 import de.mossgrabers.convertwithmoss.project.core.SongTrack;
 import de.mossgrabers.convertwithmoss.project.core.ZoneTools;
 import de.mossgrabers.convertwithmoss.project.format.bento.BentoFormat;
@@ -261,7 +262,7 @@ public class BlackboxProjectDestination extends AbstractProjectTask<ClipsSourceS
                 if (songPlan != null && this.settingsConfiguration.isArrangement ())
                     this.notifier.log ("IDS_BENTO_NO_ARRANGEMENT");
             }
-            splitter.logMessages (mixerTracks);
+            splitter.logMessages (mixerTracks, ProjectInstrument::isReaperSampler);
             // The project might only contain the instruments
             if (songPlan == null && mixerTracks.stream ().anyMatch (mixerTrack -> dawProject.getInstrument (mixerTrack.track ()).isPresent ()))
                 songPlan = createSongPlan (dawProject, new Song (List.of (new Section (null, 0, BEATS_PER_BAR)), Collections.emptyMap ()), mixerTracks);
@@ -338,7 +339,7 @@ public class BlackboxProjectDestination extends AbstractProjectTask<ClipsSourceS
     private static SongPlan createSongPlan (final DawProjectContainer dawProject, final Song song, final List<MixerTrack> mixerTracks)
     {
         final SongPlan songPlan = new SongPlan ();
-        songPlan.tracks = SongTrack.create (PadTrack::new, dawProject, song.sections ().size (), mixerTracks, song.contents ());
+        songPlan.tracks = SongTrack.create (PadTrack::new, dawProject, false, song.sections ().size (), mixerTracks, song.contents ());
         for (int i = 0; i < song.sections ().size (); i++)
         {
             final Section section = song.sections ().get (i);

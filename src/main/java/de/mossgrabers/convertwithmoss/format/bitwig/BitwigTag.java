@@ -1,5 +1,5 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.format.bitwig;
@@ -79,6 +79,10 @@ public class BitwigTag
     public static final int    VALUE_DOUBLE               = 0x136;
     /** The value of an enumeration. */
     public static final int    VALUE_ENUM                 = 0x273;
+    /** An integer value. */
+    public static final int    VALUE_INTEGER              = 0x330;
+    /** A switch. */
+    public static final int    VALUE_BOOLEAN              = 0x12F;
     /** The number of voices. */
     public static final int    POLY_VOICES                = 0x28FF;
     /** The targets of a modulation. */
@@ -97,6 +101,14 @@ public class BitwigTag
     public static final int    DRUM_PAD_LIST              = 0x8E0;
     /** The MIDI note of a pad. */
     public static final int    DRUM_PAD_NOTE              = 0x8E5;
+    /** The pad which is at the bottom left. */
+    public static final int    DRUM_FIRST_NOTE            = 0x8EE;
+    /** The chokes, which stop a pad if another one is played. */
+    public static final int    DRUM_CHOKE_LIST            = 0x1812;
+    /** The MIDI note of the pad which stops the other one. */
+    public static final int    CHOKE_SOURCE               = 0x1814;
+    /** The MIDI note of the pad which is stopped. */
+    public static final int    CHOKE_TARGET               = 0x1815;
     /** The device chain of a pad. */
     public static final int    DRUM_PAD_CHAIN             = 0x349;
     /** The devices of a chain. */
@@ -193,6 +205,8 @@ public class BitwigTag
     public static final int    AUDIO_NAME                 = 0x129F;
     /** The file which contains the audio, which can be a multi-sample file. */
     public static final int    AUDIO_FILE                 = 0x129E;
+    /** The path of the audio file in the file which contains it, might be empty. */
+    public static final int    AUDIO_PATH                 = 0xFB8;
     /** The sample rate. */
     public static final int    AUDIO_SAMPLE_RATE          = 0x94;
     /** The length in seconds. */
@@ -205,6 +219,10 @@ public class BitwigTag
     public static final int    FILE_PATH                  = 0xD3A;
     /** The location from which the file was loaded. */
     public static final int    FILE_LOCATION              = 0xD3B;
+    /** The object which contains more locations of a file. */
+    public static final int    FILE_OTHER_LOCATIONS       = 0x15;
+    /** The locations of a file. */
+    public static final int    LOCATION_LIST              = 0xC5B;
     /** The object which contains the checksum of a file. */
     public static final int    FILE_CHECKSUM              = 0x513;
     /** The size of a file in bytes. */
@@ -225,6 +243,10 @@ public class BitwigTag
     public static final String PARAM_SAMPLE_PLAYER        = "SAMPLE_PLAYER";
     /** The voices. */
     public static final String PARAM_POLY                 = "POLY";
+    /** The number of voices before Bitwig 3. */
+    public static final String PARAM_VOICE_LIMIT          = "VOICE_LIMIT";
+    /** Monophonic playback before Bitwig 3. */
+    public static final String PARAM_MONO                 = "MONO";
     /** The gain in front of the filter. */
     public static final String PARAM_GAIN                 = "GAIN";
     /** The output level. */

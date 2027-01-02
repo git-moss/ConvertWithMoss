@@ -1,5 +1,5 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.project.core;
@@ -23,6 +23,8 @@ import de.mossgrabers.convertwithmoss.core.utils.UniqueName;
 import de.mossgrabers.convertwithmoss.project.core.ProjectSettings.ExistingProjects;
 import de.mossgrabers.convertwithmoss.project.format.bento.BentoProjectDestination;
 import de.mossgrabers.convertwithmoss.project.format.bento.BentoProjectSource;
+import de.mossgrabers.convertwithmoss.project.format.bitwig.BitwigProjectDestination;
+import de.mossgrabers.convertwithmoss.project.format.bitwig.BitwigProjectSource;
 import de.mossgrabers.convertwithmoss.project.format.blackbox.BlackboxProjectDestination;
 import de.mossgrabers.convertwithmoss.project.format.blackbox.BlackboxProjectSource;
 import de.mossgrabers.convertwithmoss.project.format.dawproject.DawProjectDestination;
@@ -83,8 +85,8 @@ public class ProjectBackend
     public ProjectBackend (final INotifier notifier)
     {
         this.notifier = notifier;
-        this.sources = List.of (new BentoProjectSource (notifier), new BlackboxProjectSource (notifier), new MPCProjectSource (notifier), new ReaperProjectSource (notifier), new DawProjectSource (notifier));
-        this.destinations = List.of (new BentoProjectDestination (notifier), new BlackboxProjectDestination (notifier), new MPCProjectDestination (notifier), new ReaperProjectDestination (notifier), new DawProjectDestination (notifier));
+        this.sources = List.of (new BentoProjectSource (notifier), new BitwigProjectSource (notifier), new BlackboxProjectSource (notifier), new MPCProjectSource (notifier), new ReaperProjectSource (notifier), new DawProjectSource (notifier));
+        this.destinations = List.of (new BentoProjectDestination (notifier), new BitwigProjectDestination (notifier), new BlackboxProjectDestination (notifier), new MPCProjectDestination (notifier), new ReaperProjectDestination (notifier), new DawProjectDestination (notifier));
     }
 
 
@@ -355,7 +357,7 @@ public class ProjectBackend
             if (child.isDirectory ())
             {
                 // Do not convert the results of a previous conversion
-                if (!toPath (child).equals (toPath (settings.outputFolder ())))
+                if (!settings.source ().isIgnoredFolder (child) && !toPath (child).equals (toPath (settings.outputFolder ())))
                     collectFiles (settings, child, files);
             }
             else if (settings.source ().isProjectFile (child))

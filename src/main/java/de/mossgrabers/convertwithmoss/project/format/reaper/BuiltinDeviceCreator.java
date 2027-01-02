@@ -1,5 +1,5 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.project.format.reaper;
@@ -20,22 +20,26 @@ import com.bitwig.dawproject.device.Device;
 import com.bitwig.dawproject.device.Vst2Plugin;
 
 import de.mossgrabers.convertwithmoss.core.INotifier;
+import de.mossgrabers.convertwithmoss.project.core.DawProjectContainer;
+import de.mossgrabers.convertwithmoss.project.core.HardwareDevice;
 import de.mossgrabers.convertwithmoss.project.core.IMediaFiles;
 import de.mossgrabers.convertwithmoss.project.format.reaper.model.VstChunkHandler;
 
 
 /**
  * Replaces the plug-ins ReaEQ, ReaComp, ReaGate and ReaLimit in a DAWproject with the matching
- * built-in devices.
+ * built-in devices. ReaInsert is replaced with a device for external hardware.
  *
  * @author Jürgen Moßgraber
  */
 public class BuiltinDeviceCreator
 {
-    private final INotifier   notifier;
-    private final IMediaFiles mediaFiles;
-    private final Set<String> obsoleteStates = new HashSet<> ();
-    private int               trackCounter   = 0;
+    private final INotifier     notifier;
+    private final IMediaFiles   mediaFiles;
+    private final Set<String>   obsoleteStates = new HashSet<> ();
+    private int                 trackCounter   = 0;
+    /** Only set if ReaInsert is replaced, otherwise all others. */
+    private DawProjectContainer hardwareContainer;
 
 
     /**
@@ -61,6 +65,19 @@ public class BuiltinDeviceCreator
     {
         this.replacePlugins (project.structure);
         return this.obsoleteStates;
+    }
+
+
+    /**
+     * Replace only ReaInsert, which cannot be used outside of Reaper.
+     *
+     * @param dawProject The project to modify, gets the settings of the devices
+     */
+    public void replaceHardwareInserts (final DawProjectContainer dawProject)
+    {
+        this.hardwareContainer = dawProject;
+        this.replacePlugins (dawProject.getProject ().structure);
+        this.hardwareContainer = null;
     }
 
 
@@ -105,12 +122,18 @@ public class BuiltinDeviceCreator
         {
             return null;
         }
-        if (vstID != ReaEqConverter.VST_ID && vstID != ReaDynamicsConverter.REACOMP_ID && vstID != ReaDynamicsConverter.REAGATE_ID && vstID != ReaDynamicsConverter.REALIMIT_ID)
+        final boolean isHardwareInsert = this.hardwareContainer != null;
+        if (isHardwareInsert)
+        {
+            if (vstID != ReaInsertConverter.VST_ID)
+                return null;
+        }
+        else if (vstID != ReaEqConverter.VST_ID && vstID != ReaDynamicsConverter.REACOMP_ID && vstID != ReaDynamicsConverter.REAGATE_ID && vstID != ReaDynamicsConverter.REALIMIT_ID)
             return null;
 
         final String pluginName = String.valueOf (plugin.deviceName);
         // The automation uses the parameters of the plug-in
-        if (plugin.automatedParameters != null && !plugin.automatedParameters.isEmpty ())
+        if (!isHardwareInsert && plugin.automatedParameters != null && !plugin.automatedParameters.isEmpty ())
         {
             this.notifier.logError ("IDS_NOTIFY_AUTOMATED_PLUGIN_NOT_CONVERTED", trackName, pluginName);
             return null;
@@ -121,7 +144,7 @@ public class BuiltinDeviceCreator
         if (plugin.state != null && plugin.state.path != null)
             try (final InputStream in = this.mediaFiles.stream (plugin.state.path))
             {
-                device = createDevice (vstID, new VstChunkHandler (true, null).readState (in), unsupportedSettings);
+                device = this.createDevice (vstID, new VstChunkHandler (true, null).readState (in), unsupportedSettings);
             }
             catch (final IOException | RuntimeException _)
             {
@@ -135,16 +158,17 @@ public class BuiltinDeviceCreator
         if (!unsupportedSettings.isEmpty ())
             this.notifier.logError ("IDS_NOTIFY_PLUGIN_SETTINGS_NOT_CONVERTED", trackName, pluginName, String.join (", ", unsupportedSettings));
 
-        copyAttributes (plugin, device);
+        copyAttributes (plugin, device, isHardwareInsert);
         this.obsoleteStates.add (plugin.state.path);
         return device;
     }
 
 
-    private static BuiltinDevice createDevice (final int vstID, final byte [] state, final List<String> unsupportedSettings)
+    private BuiltinDevice createDevice (final int vstID, final byte [] state, final List<String> unsupportedSettings)
     {
         return switch (vstID)
         {
+            case ReaInsertConverter.VST_ID -> this.createHardwareDevice (state);
             case ReaEqConverter.VST_ID -> ReaEqConverter.createEqualizer (state, unsupportedSettings);
             case ReaDynamicsConverter.REACOMP_ID -> ReaDynamicsConverter.createCompressor (state, unsupportedSettings);
             case ReaDynamicsConverter.REAGATE_ID -> ReaDynamicsConverter.createGate (state, unsupportedSettings);
@@ -153,13 +177,27 @@ public class BuiltinDeviceCreator
     }
 
 
-    private static void copyAttributes (final Device source, final Device destination)
+    private BuiltinDevice createHardwareDevice (final byte [] state)
+    {
+        final HardwareDevice hardwareDevice = ReaInsertConverter.createDevice (state);
+        if (hardwareDevice == null)
+            return null;
+        final BuiltinDevice device = hardwareDevice.createDevice ();
+        this.hardwareContainer.setHardwareDevice (device, hardwareDevice);
+        return device;
+    }
+
+
+    private static void copyAttributes (final Device source, final Device destination, final boolean isHardwareInsert)
     {
         destination.name = source.name;
         destination.color = source.color;
         destination.comment = source.comment;
-        destination.deviceName = source.deviceName;
-        destination.deviceRole = source.deviceRole;
+        if (!isHardwareInsert)
+        {
+            destination.deviceName = source.deviceName;
+            destination.deviceRole = source.deviceRole;
+        }
         destination.loaded = source.loaded;
         // Must be the same object since it might be automated
         destination.enabled = source.enabled;

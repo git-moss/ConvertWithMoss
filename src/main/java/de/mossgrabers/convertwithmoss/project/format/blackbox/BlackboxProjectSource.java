@@ -1,5 +1,5 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.project.format.blackbox;
@@ -253,6 +253,9 @@ public class BlackboxProjectSource extends AbstractProjectTask<InfoSettingsUI> i
             return null;
         }
 
+        final String version = sessionElement.getAttribute (Music1010Tag.ATTR_VERSION);
+        this.notifier.log ("IDS_NOTIFY_PROJECT_FILE_VERSION", FORMAT_NAME, version.isBlank () ? "?" : version);
+
         final Map<Integer, Element> pads = new TreeMap<> ();
         final Map<Integer, Element> sequenceElements = new TreeMap<> ();
         final Map<Integer, Element> sectionElements = new TreeMap<> ();
@@ -293,8 +296,8 @@ public class BlackboxProjectSource extends AbstractProjectTask<InfoSettingsUI> i
         try (final IMediaFiles mediaFiles = new ReaperMediaFiles (); final DawProjectContainer dawProject = new DawProjectContainer (this.getProjectName (sourceFile), mediaFiles))
         {
             final Project project = dawProject.getProject ();
-            project.application.name = "1010music blackbox (converted with " + Functions.getMessage ("TITLE") + ")";
-            project.application.version = sessionElement.getAttribute (Music1010Tag.ATTR_VERSION);
+            project.application.name = FORMAT_NAME + " (converted with " + Functions.getMessage ("TITLE") + ")";
+            project.application.version = version;
             dawProject.getMetadata ().title = dawProject.getName ();
 
             final double tempo = convertTransport (project, songParams);

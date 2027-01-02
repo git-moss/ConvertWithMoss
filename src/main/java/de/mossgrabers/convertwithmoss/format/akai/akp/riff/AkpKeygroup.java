@@ -1,5 +1,5 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.format.akai.akp.riff;
@@ -16,7 +16,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 
-import de.mossgrabers.convertwithmoss.core.algorithm.MathUtils;
 import de.mossgrabers.convertwithmoss.core.model.IEnvelope;
 import de.mossgrabers.convertwithmoss.core.model.IEnvelopeModulator;
 import de.mossgrabers.convertwithmoss.core.model.IFilter;
@@ -100,14 +99,16 @@ public class AkpKeygroup extends AbstractSpecificRIFFChunk
     }
 
     // The modulation depths of the maximum LFO depth and modulation amount as well as the range of
-    // the LFO rate are not documented, the following values are assumptions
+    // the LFO rate are not documented, the following values are measured or assumptions
 
-    /** The pitch modulation of the maximum LFO depth and amount in cents (1 octave). */
-    private static final double       LFO_PITCH_FULL_DEPTH_CENTS  = 1200;
+    /** The pitch modulation of the maximum LFO depth and amount in cents, measured on a Z4. */
+    private static final double       LFO_PITCH_FULL_DEPTH_CENTS  = 2200;
     /** The cutoff modulation of the maximum LFO depth and amount in cents (4 octaves). */
     private static final double       LFO_CUTOFF_FULL_DEPTH_CENTS = 4800;
-    /** The amplitude modulation of the maximum LFO depth and amount in dB. */
-    private static final double       LFO_AMPLITUDE_FULL_DEPTH_DB = 12;
+    /** The amplitude modulation of the maximum LFO depth and amount in dB, measured on a Z4. */
+    private static final double       LFO_AMPLITUDE_FULL_DEPTH_DB = 100 / AkpEnvelopeScale.LEVEL_STEPS_PER_DB;
+    /** The pitch modulation of the maximum amount of an envelope in cents, measured on a Z4. */
+    private static final double       ENVELOPE_PITCH_FULL_DEPTH   = 2400;
     /** The modulator depth of the maximum LFO depth and amount of the pitch. */
     private static final double       PITCH_LFO_FULL_DEPTH        = LFO_PITCH_FULL_DEPTH_CENTS / IEnvelope.MAX_ENVELOPE_DEPTH;
     /** The modulator depth of the maximum LFO depth and amount of the filter cutoff. */
@@ -311,6 +312,47 @@ public class AkpKeygroup extends AbstractSpecificRIFFChunk
      */
     public List<ISampleZone> createSampleZones (final AkpModulations modsChunk, final AkpTuning tuningChunk, final AkpOutput outChunk, final AkpLfo lfo1Chunk, final AkpLfo lfo2Chunk)
     {
+        // The velocity modulates the cutoff in both directions, the velocity 64 is neutral
+        final Slot [] filterSlots =
+        {
+            Slot.FILTER_MOD_1,
+            Slot.FILTER_MOD_2,
+            Slot.FILTER_MOD_3
+        };
+        int velocityAmount = 0;
+        for (int i = 0; i < filterSlots.length; i++)
+            if (modsChunk.getSource (filterSlots[i]) == AkpModulations.SOURCE_VELOCITY)
+                velocityAmount += this.filter.getModInput (i);
+
+        // +12 is the default and this tracks the filter octave for octave
+        final double filterKeyTracking = Math.clamp (this.filter.getKeyboardTrack () / 12.0, -1, 1);
+
+        final Integer filterMode = Integer.valueOf (this.filter.getMode ());
+        return this.createSampleZones (modsChunk, tuningChunk, outChunk, lfo1Chunk, lfo2Chunk, FILTER_TYPES.get (filterMode), FILTER_POLES.getOrDefault (filterMode, Integer.valueOf (2)).intValue (), velocityAmount * AkpFilterScale.MODULATION_STEPS, 0, 0, filterKeyTracking);
+    }
+
+
+    /**
+     * Create the sample zones with a given filter type. This is also used for the key-groups of the
+     * Z4/Z8/MPC4000, which have more filter types than the S5000/S6000.
+     *
+     * @param modsChunk The modulations chunk
+     * @param tuningChunk The tuning chunk
+     * @param outChunk The output chunk
+     * @param lfo1Chunk The chunk of LFO 1
+     * @param lfo2Chunk The chunk of LFO 2
+     * @param filterType The type of the filter, null if there is no filter
+     * @param filterPoles The number of poles of the filter
+     * @param bipolarVelocitySteps The steps by which the cutoff is lowered at the lowest and raised
+     *            at the highest velocity
+     * @param velocitySteps The steps by which the cutoff is additionally raised at the highest
+     *            velocity
+     * @param modWheelSteps The steps by which the modulation wheel raises the cutoff
+     * @param filterKeyTracking The key tracking of the cutoff in the range of [-1..1]
+     * @return 1-4 sample zones depending on the number of active key-group zones
+     */
+    List<ISampleZone> createSampleZones (final AkpModulations modsChunk, final AkpTuning tuningChunk, final AkpOutput outChunk, final AkpLfo lfo1Chunk, final AkpLfo lfo2Chunk, final FilterType filterType, final int filterPoles, final double bipolarVelocitySteps, final double velocitySteps, final double modWheelSteps, final double filterKeyTracking)
+    {
         final List<ISampleZone> sampleZones = new ArrayList<> ();
 
         final int lowNote = this.location.getLowNote ();
@@ -319,8 +361,8 @@ public class AkpKeygroup extends AbstractSpecificRIFFChunk
         final double globalTuning = tuningChunk.getSemitoneTune () + tuningChunk.getFineTune () / 100.0;
         final double keygroupTuning = globalTuning + this.location.getSemitoneTune () + this.location.getFineTune () / 100.0;
 
-        final IEnvelope amplitudeEnvelope = createEnvelope (this.ampEnvelope);
-        final IEnvelope filterEnvelopeSource = createEnvelope (this.filterEnvelope);
+        final IEnvelope amplitudeEnvelope = createEnvelope (this.ampEnvelope, true);
+        final IEnvelope filterEnvelopeSource = createEnvelope (this.filterEnvelope, false);
 
         // The auxiliary envelope has 4 rates and 4 levels: rate 1 moves from 0 to level 1, rate 2
         // to level 2 and rate 3 to level 3 which is held while the note is pressed. After the
@@ -328,13 +370,17 @@ public class AkpKeygroup extends AbstractSpecificRIFFChunk
         // and the times of rate 2 and 3 are combined
         final IEnvelope auxiliaryEnvelope = new DefaultEnvelope ();
         auxiliaryEnvelope.setStartLevel (0);
-        auxiliaryEnvelope.setAttackTime (AkaiEnvelopeTime.toSecondsS5000 (this.auxEnvelope.getRate (0)));
-        auxiliaryEnvelope.setHoldLevel (this.auxEnvelope.getLevel (0) / 100.0);
+        final double auxLevel1 = this.auxEnvelope.getLevel (0) / 100.0;
+        final double auxLevel2 = this.auxEnvelope.getLevel (1) / 100.0;
+        final double auxLevel3 = this.auxEnvelope.getLevel (2) / 100.0;
+        final double auxLevel4 = this.auxEnvelope.getLevel (3) / 100.0;
+        auxiliaryEnvelope.setAttackTime (AkpEnvelopeScale.getFilterTime (this.auxEnvelope.getRate (0), 0, auxLevel1));
+        auxiliaryEnvelope.setHoldLevel (auxLevel1);
         auxiliaryEnvelope.setHoldTime (0);
-        auxiliaryEnvelope.setDecayTime (AkaiEnvelopeTime.toSecondsS5000 (this.auxEnvelope.getRate (1)) + AkaiEnvelopeTime.toSecondsS5000 (this.auxEnvelope.getRate (2)));
-        auxiliaryEnvelope.setSustainLevel (this.auxEnvelope.getLevel (2) / 100.0);
-        auxiliaryEnvelope.setReleaseTime (AkaiEnvelopeTime.toSecondsS5000 (this.auxEnvelope.getRate (3)));
-        auxiliaryEnvelope.setEndLevel (this.auxEnvelope.getLevel (3) / 100.0);
+        auxiliaryEnvelope.setDecayTime (AkpEnvelopeScale.getFilterTime (this.auxEnvelope.getRate (1), auxLevel1, auxLevel2) + AkpEnvelopeScale.getFilterTime (this.auxEnvelope.getRate (2), auxLevel2, auxLevel3));
+        auxiliaryEnvelope.setSustainLevel (auxLevel3);
+        auxiliaryEnvelope.setReleaseTime (AkpEnvelopeScale.getFilterTime (this.auxEnvelope.getRate (3), auxLevel3, auxLevel4));
+        auxiliaryEnvelope.setEndLevel (auxLevel4);
         setTimeTracking (auxiliaryEnvelope, this.auxEnvelope.getVelocityToRate1 (), this.auxEnvelope.getKeyboardToRate2And4 ());
 
         // The modulation sources which can be represented by the model
@@ -398,24 +444,18 @@ public class AkpKeygroup extends AbstractSpecificRIFFChunk
         // filter envelope to it as well (e.g. 40 and 40) while the S5000/S6000 leaves it at 0.
         // Therefore, it is ignored. One with another envelope is only used if the filter envelope
         // has no depth since there is only one cutoff envelope
-        int cutoffEnvelopeDepth = this.filterEnvelope.getDepth ();
+        double cutoffEnvelopeSteps = this.filterEnvelope.getDepth () * AkpFilterScale.ENVELOPE_STEPS;
         IEnvelope cutoffEnvelope = filterEnvelopeSource;
-        if (cutoffEnvelopeDepth == 0)
+        if (cutoffEnvelopeSteps == 0)
         {
             final Optional<Modulation> cutoffEnvelopeModulation = findModulation (cutoffModulations, Set.of (Integer.valueOf (AkpModulations.SOURCE_AMP_ENV), Integer.valueOf (AkpModulations.SOURCE_AUX_ENV)));
             if (cutoffEnvelopeModulation.isPresent ())
             {
                 final Modulation modulation = cutoffEnvelopeModulation.get ();
-                cutoffEnvelopeDepth = modulation.amount ();
+                cutoffEnvelopeSteps = modulation.amount () * AkpFilterScale.MODULATION_STEPS * AkpFilterScale.ENVELOPE_STEPS;
                 cutoffEnvelope = envelopes.get (Integer.valueOf (modulation.source ()));
             }
         }
-
-        final int filterMode = this.filter.getMode ();
-        final FilterType filterType = FILTER_TYPES.get (Integer.valueOf (filterMode));
-        final Integer filterPoles = FILTER_POLES.get (Integer.valueOf (filterMode));
-        // +12 is the default and this tracks the filter octave for octave
-        final double filterKeyTracking = Math.clamp (this.filter.getKeyboardTrack () / 12.0, -1, 1);
 
         for (final AkpZone zone: this.zones)
         {
@@ -435,21 +475,23 @@ public class AkpKeygroup extends AbstractSpecificRIFFChunk
 
             // The filter value of the zone is an offset to the cutoff of the key-group
             final int zoneCutoff = Math.clamp (this.filter.getCutoff () + (long) zone.getFilter (), 0, 100);
-            // A fully opened low-pass without resonance, key-tracking, a closing envelope and an
+            // A fully opened low-pass without resonance, key-tracking, a closing modulation and an
             // LFO has no audible effect, therefore no filter is created in that case
-            final boolean isOpenLowPass = filterType == FilterType.LOW_PASS && zoneCutoff >= 100 && this.filter.getResonance () == 0 && this.filter.getKeyboardTrack () == 0 && cutoffEnvelopeDepth >= 0 && cutoffLfoModulation.isEmpty ();
+            final boolean isOpenLowPass = filterType == FilterType.LOW_PASS && zoneCutoff >= 100 && this.filter.getResonance () == 0 && filterKeyTracking == 0 && cutoffEnvelopeSteps >= 0 && bipolarVelocitySteps == 0 && velocitySteps >= 0 && modWheelSteps >= 0 && cutoffLfoModulation.isEmpty ();
             if (filterType != null && !isOpenLowPass)
             {
-                final double cutoff = MathUtils.denormalizeFrequency (zoneCutoff / 100.0, IFilter.MAX_FREQUENCY);
-                // Exponential resonance conversion to normalized 0..1 range and damped by
-                // factor 4
-                final double res = Math.pow (Math.clamp (this.filter.getResonance () / 12.0, 0, 1.0), 1.0 / 3.0) / 4.0;
-                final IFilter sampleFilter = new DefaultFilter (filterType, filterPoles.intValue (), cutoff, res);
+                // The cutoff of the model is the one at the lowest velocity
+                final double lowCutoff = zoneCutoff - bipolarVelocitySteps;
+                final double highCutoff = zoneCutoff + bipolarVelocitySteps + velocitySteps;
+                final double cutoffVelocityDepth = Math.clamp (AkpFilterScale.getCents (lowCutoff, highCutoff) / IFilter.MAX_VELOCITY_CUTOFF_DEPTH, -1, 1);
+                final IFilter sampleFilter = new DefaultFilter (filterType, filterPoles, AkpFilterScale.toFrequency (lowCutoff), AkpFilterScale.toResonance (this.filter.getResonance ()));
                 sampleZone.setFilter (sampleFilter);
 
                 sampleFilter.setCutoffKeyTracking (filterKeyTracking);
+                sampleFilter.getCutoffVelocityModulator ().setDepth (cutoffVelocityDepth);
+                sampleFilter.getCutoffModWheelModulator ().setDepth (toCutoffModulationDepth (zoneCutoff, modWheelSteps));
                 final IEnvelopeModulator cutoffEnvelopeModulator = sampleFilter.getCutoffEnvelopeModulator ();
-                cutoffEnvelopeModulator.setDepth (Math.clamp (cutoffEnvelopeDepth / 100.0, -1, 1));
+                cutoffEnvelopeModulator.setDepth (toCutoffModulationDepth (zoneCutoff, cutoffEnvelopeSteps));
                 cutoffEnvelopeModulator.setSource (cutoffEnvelope);
 
                 if (cutoffLfoModulation.isPresent ())
@@ -472,13 +514,13 @@ public class AkpKeygroup extends AbstractSpecificRIFFChunk
                 sampleZone.getLoops ().add (loop);
             }
 
-            // -100..100 -> since this is an offset assume -6..+6dB
-            sampleZone.setGain (zone.getLevel () / 100.0 * 6.0);
+            // -100..100 is about -41..+41dB
+            sampleZone.setGain (zone.getLevel () / AkpEnvelopeScale.LEVEL_STEPS_PER_DB);
 
             final IEnvelopeModulator amplitudeEnvelopeModulator = sampleZone.getAmplitudeEnvelopeModulator ();
             amplitudeEnvelopeModulator.setDepth (1);
             amplitudeEnvelopeModulator.setSource (amplitudeEnvelope);
-            sampleZone.getAmplitudeVelocityModulator ().setDepth (outChunk.getVelocitySensitivity () / 100.0);
+            sampleZone.getAmplitudeVelocityModulator ().setDepth (AkpEnvelopeScale.toVelocityDepth (outChunk.getVelocitySensitivity ()));
             if (amplitudeLfoModulation.isPresent ())
                 setLfoModulation (sampleZone.getAmplitudeLfoModulator (), amplitudeLfoModulation.get (), lfos, lfoChunks, lfoModWheelDepths, AMPLITUDE_LFO_FULL_DEPTH);
 
@@ -486,7 +528,7 @@ public class AkpKeygroup extends AbstractSpecificRIFFChunk
             {
                 final Modulation modulation = pitchEnvelopeModulation.get ();
                 final IEnvelopeModulator pitchModulator = sampleZone.getPitchEnvelopeModulator ();
-                pitchModulator.setDepth (modulation.amount () / 100.0);
+                pitchModulator.setDepth (Math.clamp (modulation.amount () / 100.0 * ENVELOPE_PITCH_FULL_DEPTH / IEnvelope.MAX_ENVELOPE_DEPTH, -1, 1));
                 pitchModulator.setSource (envelopes.get (Integer.valueOf (modulation.source ())));
             }
             if (pitchLfoModulation.isPresent ())
@@ -520,7 +562,7 @@ public class AkpKeygroup extends AbstractSpecificRIFFChunk
     public static void setProgramParameters (final List<ISampleZone> sampleZones, final AkpModulations modsChunk, final AkpTuning tuningChunk, final AkpOutput outChunk, final AkpLfo lfo1Chunk, final AkpLfo lfo2Chunk)
     {
         final ISampleZone zone = sampleZones.get (0);
-        outChunk.setVelocitySensitivity (toAmount (zone.getAmplitudeVelocityModulator ().getDepth ()));
+        outChunk.setVelocitySensitivity (AkpEnvelopeScale.fromVelocityDepth (zone.getAmplitudeVelocityModulator ().getDepth ()));
         tuningChunk.setPitchbendUp (Math.clamp (Math.round (Math.abs (zone.getBendUp ()) / 100.0), 0, 24));
         tuningChunk.setPitchbendDown (Math.clamp (Math.round (Math.abs (zone.getBendDown ()) / 100.0), 0, 24));
 
@@ -598,11 +640,11 @@ public class AkpKeygroup extends AbstractSpecificRIFFChunk
         final IEnvelopeModulator pitchEnvelopeModulator = firstZone.getPitchEnvelopeModulator ();
         if (pitchEnvelopeModulator.getDepth () != 0)
         {
-            this.location.setPitchMod2 (toAmount (pitchEnvelopeModulator.getDepth ()));
+            this.location.setPitchMod2 (toAmount (pitchEnvelopeModulator.getDepth () * IEnvelope.MAX_ENVELOPE_DEPTH / ENVELOPE_PITCH_FULL_DEPTH));
             setAuxEnvelope (this.auxEnvelope, pitchEnvelopeModulator.getSource ());
         }
 
-        setEnvelope (this.ampEnvelope, firstZone.getAmplitudeEnvelopeModulator ().getSource ());
+        setEnvelope (this.ampEnvelope, firstZone.getAmplitudeEnvelopeModulator ().getSource (), true);
 
         final Optional<IFilter> optionalFilter = firstZone.getFilter ();
         final int keygroupCutoff;
@@ -612,15 +654,15 @@ public class AkpKeygroup extends AbstractSpecificRIFFChunk
             this.filter.setMode (getFilterMode (sampleFilter));
             keygroupCutoff = getCutoff (sampleFilter);
             this.filter.setCutoff (keygroupCutoff);
-            // Inverse of the exponential conversion of createSampleZones
-            final double resonance = Math.clamp (sampleFilter.getResonance () * 4.0, 0, 1);
-            this.filter.setResonance (Math.clamp (Math.round (12.0 * resonance * resonance * resonance), 0, 12));
+            // Filter Mod 1 uses the velocity
+            this.filter.setModInput (0, Math.clamp (Math.round (getVelocitySteps (sampleFilter) / AkpFilterScale.MODULATION_STEPS), -100, 100));
+            this.filter.setResonance (AkpFilterScale.fromResonance (sampleFilter.getResonance ()));
             this.filter.setKeyboardTrack (Math.clamp (Math.round (sampleFilter.getCutoffKeyTracking () * 12.0), -36, 36));
 
             // The depth of the filter envelope is stored in the filter envelope itself
             final IEnvelopeModulator cutoffEnvelopeModulator = sampleFilter.getCutoffEnvelopeModulator ();
-            setEnvelope (this.filterEnvelope, cutoffEnvelopeModulator.getSource ());
-            this.filterEnvelope.setDepth (toAmount (cutoffEnvelopeModulator.getDepth ()));
+            setEnvelope (this.filterEnvelope, cutoffEnvelopeModulator.getSource (), false);
+            this.filterEnvelope.setDepth (AkpFilterScale.getEnvelopeDepth (keygroupCutoff, cutoffEnvelopeModulator.getDepth () * IEnvelope.MAX_ENVELOPE_DEPTH));
 
             // Filter Mod 2 uses LFO 2
             final ILfoModulator cutoffLfoModulator = sampleFilter.getCutoffLfoModulator ();
@@ -692,8 +734,8 @@ public class AkpKeygroup extends AbstractSpecificRIFFChunk
         zone.setFineTune (Math.clamp (Math.round ((tuning - semitones) * 100.0), -50, 50));
 
         zone.setPanning (Math.clamp (Math.round (sampleZone.getPanning () * 50.0), -50, 50));
-        // The level is an offset, -100..100 is assumed to be -6..+6dB
-        zone.setLevel (Math.clamp (Math.round (sampleZone.getGain () / 6.0 * 100.0), -100, 100));
+        // -100..100 is about -41..+41dB
+        zone.setLevel (Math.clamp (Math.round (sampleZone.getGain () * AkpEnvelopeScale.LEVEL_STEPS_PER_DB), -100, 100));
         zone.setKeyboardTrack (sampleZone.getKeyTracking () > 0);
 
         // The filter value of the zone is an offset to the cutoff of the key-group
@@ -718,18 +760,24 @@ public class AkpKeygroup extends AbstractSpecificRIFFChunk
      *
      * @param envelopeChunk The envelope chunk to fill
      * @param envelope The envelope
+     * @param isAmpEnvelope True if it is the amplitude envelope, which has other scales
      */
-    private static void setEnvelope (final AkpEnvelope envelopeChunk, final IEnvelope envelope)
+    private static void setEnvelope (final AkpEnvelope envelopeChunk, final IEnvelope envelope, final boolean isAmpEnvelope)
     {
-        if (envelope.getAttackTime () >= 0)
-            envelopeChunk.setAttack (AkaiEnvelopeTime.fromSecondsS5000 (envelope.getAttackTime ()));
-        if (envelope.getDecayTime () >= 0)
-            envelopeChunk.setDecay (AkaiEnvelopeTime.fromSecondsS5000 (envelope.getDecayTime ()));
+        final double attackTime = envelope.getAttackTime ();
+        final double decayTime = envelope.getDecayTime ();
+        final double releaseTime = envelope.getReleaseTime ();
+        final double sustain = envelope.getSustainLevel () >= 0 ? envelope.getSustainLevel () : 1;
+        if (attackTime >= 0)
+            envelopeChunk.setAttack (isAmpEnvelope ? AkpEnvelopeScale.getAmpAttack (attackTime) : AkpEnvelopeScale.getFilterRate (attackTime, 0, 1));
+        // The decay has no effect with a full sustain
+        if (decayTime >= 0 && sustain < 1)
+            envelopeChunk.setDecay (isAmpEnvelope ? AkpEnvelopeScale.getAmpDecay (decayTime, envelope.getDecaySlope (), sustain) : AkpEnvelopeScale.getFilterRate (decayTime, 1, sustain));
         if (envelope.getSustainLevel () >= 0)
-            envelopeChunk.setSustain (toLevel (envelope.getSustainLevel ()));
-        if (envelope.getReleaseTime () >= 0)
-            envelopeChunk.setRelease (AkaiEnvelopeTime.fromSecondsS5000 (envelope.getReleaseTime ()));
-        envelopeChunk.setVelocityToAttack (toAmount (-envelope.getTimeVelocityTracking ()));
+            envelopeChunk.setSustain (isAmpEnvelope ? AkpEnvelopeScale.getAmpSustain (sustain) : toLevel (sustain));
+        if (releaseTime >= 0)
+            envelopeChunk.setRelease (isAmpEnvelope ? AkpEnvelopeScale.getAmpDecay (releaseTime, envelope.getReleaseSlope (), 0) : AkpEnvelopeScale.getFilterRate (releaseTime, getFilterReleaseLevel (sustain), 0));
+        envelopeChunk.setVelocityToAttack (toAmount (envelope.getTimeVelocityTracking ()));
         envelopeChunk.setKeyscale (toAmount (-envelope.getTimeKeyTracking ()));
     }
 
@@ -738,38 +786,29 @@ public class AkpKeygroup extends AbstractSpecificRIFFChunk
      * Set the parameters of the auxiliary envelope chunk from an envelope. The inverse of
      * createSampleZones: rate 1 is the attack to the hold level, rate 2 the decay to the sustain
      * level, rate 3 is not needed and therefore the fastest one, rate 4 is the release to the end
-     * level. A decay which is longer than the longest stage is split onto rate 2 and 3.
+     * level.
      *
      * @param envelopeChunk The auxiliary envelope chunk to fill
      * @param envelope The envelope
      */
     private static void setAuxEnvelope (final AkpAuxEnvelope envelopeChunk, final IEnvelope envelope)
     {
-        if (envelope.getAttackTime () >= 0)
-            envelopeChunk.setRate (0, AkaiEnvelopeTime.fromSecondsS5000 (envelope.getAttackTime ()));
         final int holdLevel = envelope.getHoldLevel () >= 0 ? toLevel (envelope.getHoldLevel ()) : 100;
+        if (envelope.getAttackTime () >= 0)
+            envelopeChunk.setRate (0, AkpEnvelopeScale.getFilterRate (envelope.getAttackTime (), 0, holdLevel / 100.0));
         envelopeChunk.setLevel (0, holdLevel);
         final int sustain = envelope.getSustainLevel () >= 0 ? toLevel (envelope.getSustainLevel ()) : 100;
         final double decay = envelope.getDecayTime ();
-        if (decay > AkaiEnvelopeTime.toSecondsS5000 (100))
-        {
-            final int rate = AkaiEnvelopeTime.fromSecondsS5000 (decay / 2.0);
-            envelopeChunk.setRate (1, rate);
-            envelopeChunk.setLevel (1, (holdLevel + sustain) / 2);
-            envelopeChunk.setRate (2, rate);
-        }
-        else
-        {
-            if (decay >= 0)
-                envelopeChunk.setRate (1, AkaiEnvelopeTime.fromSecondsS5000 (decay));
-            envelopeChunk.setLevel (1, sustain);
-            envelopeChunk.setRate (2, 0);
-        }
+        if (decay >= 0)
+            envelopeChunk.setRate (1, AkpEnvelopeScale.getFilterRate (decay, holdLevel / 100.0, sustain / 100.0));
+        envelopeChunk.setLevel (1, sustain);
+        envelopeChunk.setRate (2, 0);
         envelopeChunk.setLevel (2, sustain);
+        final int endLevel = envelope.getEndLevel () >= 0 ? toLevel (envelope.getEndLevel ()) : 0;
         if (envelope.getReleaseTime () >= 0)
-            envelopeChunk.setRate (3, AkaiEnvelopeTime.fromSecondsS5000 (envelope.getReleaseTime ()));
-        envelopeChunk.setLevel (3, envelope.getEndLevel () >= 0 ? toLevel (envelope.getEndLevel ()) : 0);
-        envelopeChunk.setVelocityToRate1 (toAmount (-envelope.getTimeVelocityTracking ()));
+            envelopeChunk.setRate (3, AkpEnvelopeScale.getFilterRate (envelope.getReleaseTime (), sustain / 100.0, endLevel / 100.0));
+        envelopeChunk.setLevel (3, endLevel);
+        envelopeChunk.setVelocityToRate1 (toAmount (envelope.getTimeVelocityTracking ()));
         envelopeChunk.setKeyboardToRate2And4 (toAmount (-envelope.getTimeKeyTracking ()));
     }
 
@@ -853,14 +892,53 @@ public class AkpKeygroup extends AbstractSpecificRIFFChunk
 
 
     /**
-     * Get the cutoff of a filter.
+     * Convert a modulation of the cutoff to the depth of a modulator.
+     *
+     * @param cutoff The cutoff in the range of [0..100]
+     * @param steps The steps by which the cutoff is moved
+     * @return The depth in the range of [-1..1]
+     */
+    private static double toCutoffModulationDepth (final int cutoff, final double steps)
+    {
+        return Math.clamp (AkpFilterScale.getModulationCents (cutoff, steps) / IEnvelope.MAX_ENVELOPE_DEPTH, -1, 1);
+    }
+
+
+    /**
+     * Get the cutoff setting of a filter at the highest velocity.
+     *
+     * @param sampleFilter The filter
+     * @return The cutoff in the range of [0..100], not rounded
+     */
+    private static double getHighVelocityCutoff (final IFilter sampleFilter)
+    {
+        final double cents = sampleFilter.getCutoffVelocityModulator ().getDepth () * IFilter.MAX_VELOCITY_CUTOFF_DEPTH;
+        return AkpFilterScale.fromFrequency (sampleFilter.getCutoff () * Math.pow (2, cents / 1200.0));
+    }
+
+
+    /**
+     * Get the steps by which the velocity moves the cutoff in both directions.
+     *
+     * @param sampleFilter The filter
+     * @return The steps, negative if the cutoff is lowered towards higher velocities
+     */
+    private static double getVelocitySteps (final IFilter sampleFilter)
+    {
+        return (getHighVelocityCutoff (sampleFilter) - AkpFilterScale.fromFrequency (sampleFilter.getCutoff ())) / 2.0;
+    }
+
+
+    /**
+     * Get the cutoff of a filter at the middle velocity. The cutoff of the model is the one at the
+     * lowest velocity.
      *
      * @param sampleFilter The filter
      * @return The cutoff in the range of [0..100]
      */
     private static int getCutoff (final IFilter sampleFilter)
     {
-        return Math.clamp (Math.round (MathUtils.normalizeFrequency (sampleFilter.getCutoff (), IFilter.MAX_FREQUENCY) * 100.0), 0, 100);
+        return Math.clamp (Math.round (AkpFilterScale.fromFrequency (sampleFilter.getCutoff ()) + getVelocitySteps (sampleFilter)), 0, AkpFilterScale.MAX_CUTOFF);
     }
 
 
@@ -1074,17 +1152,38 @@ public class AkpKeygroup extends AbstractSpecificRIFFChunk
      * Create an envelope from the amplitude or filter envelope chunk.
      *
      * @param envelopeChunk The envelope chunk
+     * @param isAmpEnvelope True if it is the amplitude envelope, which has other scales
      * @return The envelope
      */
-    private static IEnvelope createEnvelope (final AkpEnvelope envelopeChunk)
+    private static IEnvelope createEnvelope (final AkpEnvelope envelopeChunk, final boolean isAmpEnvelope)
     {
         final IEnvelope envelope = new DefaultEnvelope ();
-        envelope.setAttackTime (AkaiEnvelopeTime.toSecondsS5000 (envelopeChunk.getAttack ()));
-        envelope.setDecayTime (AkaiEnvelopeTime.toSecondsS5000 (envelopeChunk.getDecay ()));
-        envelope.setSustainLevel (envelopeChunk.getSustain () / 100.0);
-        envelope.setReleaseTime (AkaiEnvelopeTime.toSecondsS5000 (envelopeChunk.getRelease ()));
+        if (isAmpEnvelope)
+            AkpEnvelopeScale.fillAmpEnvelope (envelope, envelopeChunk.getAttack (), envelopeChunk.getDecay (), envelopeChunk.getSustain (), envelopeChunk.getRelease ());
+        else
+        {
+            final double sustain = envelopeChunk.getSustain () / 100.0;
+            envelope.setAttackTime (AkpEnvelopeScale.getFilterTime (envelopeChunk.getAttack (), 0, 1));
+            envelope.setDecayTime (AkpEnvelopeScale.getFilterTime (envelopeChunk.getDecay (), 1, sustain));
+            envelope.setSustainLevel (sustain);
+            envelope.setReleaseTime (AkpEnvelopeScale.getFilterTime (envelopeChunk.getRelease (), getFilterReleaseLevel (sustain), 0));
+        }
         setTimeTracking (envelope, envelopeChunk.getVelocityToAttack (), envelopeChunk.getKeyscale ());
         return envelope;
+    }
+
+
+    /**
+     * Get the level from which the filter envelope is released. This is the sustain or the full
+     * level if there is no sustain, in this case the release only matters for notes which end
+     * before.
+     *
+     * @param sustain The sustain level in the range of [0..1]
+     * @return The level
+     */
+    private static double getFilterReleaseLevel (final double sustain)
+    {
+        return sustain < 0.005 ? 1 : sustain;
     }
 
 
@@ -1122,8 +1221,10 @@ public class AkpKeygroup extends AbstractSpecificRIFFChunk
     /**
      * Set the velocity and key tracking of the times of an envelope. The S5000/S6000 only scales
      * some of the stages (e.g. Velo->Attack only the attack) while the model scales all times,
-     * which is the closest match. The direction is the same as on the S1000/S3000: positive values
-     * lengthen the times towards higher velocities and keys, the model uses the opposite direction.
+     * which is the closest match. Positive velocity values shorten the times towards higher
+     * velocities, like in the model: the Z8 converts a modulation of the attack by the velocity of
+     * -13 to +13. Positive key values lengthen the times towards higher keys, the model uses the
+     * opposite direction.
      *
      * @param envelope The envelope to update
      * @param velocityAmount The velocity to time modulation in the range of [-100..100]
@@ -1131,7 +1232,7 @@ public class AkpKeygroup extends AbstractSpecificRIFFChunk
      */
     private static void setTimeTracking (final IEnvelope envelope, final int velocityAmount, final int keyAmount)
     {
-        envelope.setTimeVelocityTracking (Math.clamp (-velocityAmount / 100.0, -1, 1));
+        envelope.setTimeVelocityTracking (Math.clamp (velocityAmount / 100.0, -1, 1));
         envelope.setTimeKeyTracking (Math.clamp (-keyAmount / 100.0, -1, 1));
     }
 

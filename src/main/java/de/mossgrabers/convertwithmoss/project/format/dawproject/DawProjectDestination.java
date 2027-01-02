@@ -1,5 +1,5 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.project.format.dawproject;
@@ -38,6 +38,7 @@ import de.mossgrabers.convertwithmoss.project.core.AbstractProjectTask;
 import de.mossgrabers.convertwithmoss.project.core.DawProjectContainer;
 import de.mossgrabers.convertwithmoss.project.core.IMediaFiles;
 import de.mossgrabers.convertwithmoss.project.core.IProjectDestination;
+import de.mossgrabers.convertwithmoss.project.core.MixerTrack;
 import de.mossgrabers.convertwithmoss.project.format.reaper.BuiltinDeviceCreator;
 import de.mossgrabers.convertwithmoss.project.timeline.TempoMap;
 import de.mossgrabers.convertwithmoss.project.timeline.TimeUtils;
@@ -107,6 +108,12 @@ public class DawProjectDestination extends AbstractProjectTask<DawProjectDestina
         try (final IMediaFiles mediaFiles = dawProject.getMediaFiles ())
         {
             final Set<String> obsoleteFiles = this.settingsConfiguration.useBuiltinDevices () ? new BuiltinDeviceCreator (this.notifier, mediaFiles).replacePlugins (dawProject.getProject ()) : Collections.emptySet ();
+
+            final List<MixerTrack> mixerTracks = new ArrayList<> ();
+            MixerTrack.collect (dawProject.getProject ().structure, 1, false, mixerTracks);
+            final List<String> hardwareTracks = mixerTracks.stream ().filter (mixerTrack -> mixerTrack.track ().channel != null && mixerTrack.track ().channel.devices != null && mixerTrack.track ().channel.devices.stream ().anyMatch (device -> dawProject.getHardwareDevice (device).isPresent ())).map (MixerTrack::name).toList ();
+            if (!hardwareTracks.isEmpty ())
+                this.notifier.logError ("IDS_NOTIFY_HARDWARE_SETTINGS_NOT_STORED", String.join (", ", hardwareTracks));
 
             final String metadataXML = toXML (dawProject.getMetadata ());
             final String projectXML = toXML (dawProject.getProject ());

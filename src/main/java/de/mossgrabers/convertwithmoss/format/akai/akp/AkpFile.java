@@ -1,5 +1,5 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.format.akai.akp;
@@ -39,6 +39,7 @@ import de.mossgrabers.convertwithmoss.format.akai.akp.riff.AkpOutput;
 import de.mossgrabers.convertwithmoss.format.akai.akp.riff.AkpProgram;
 import de.mossgrabers.convertwithmoss.format.akai.akp.riff.AkpRiffChunkId;
 import de.mossgrabers.convertwithmoss.format.akai.akp.riff.AkpTuning;
+import de.mossgrabers.convertwithmoss.format.akai.akp.riff.AkpZ48Program;
 
 
 /**
@@ -69,9 +70,11 @@ public class AkpFile extends AbstractRIFFFile
     private final AkpLfo             lfo2Chunk       = new AkpLfo (false);
     private final List<AkpKeygroup>  keygroups       = new ArrayList<> ();
     private Optional<RawRIFFChunk>   z48Chunk        = Optional.empty ();
+    private Optional<AkpZ48Program>  z48Program      = Optional.empty ();
     private final List<RawRIFFChunk> otherChunks     = new ArrayList<> ();
     private int                      lfoCounter      = 0;
     private boolean                  isS5000Series   = true;
+    private boolean                  isMPC4000       = false;
     private boolean                  hasEmptyTopSize = false;
     private Optional<AkpGeneration>  writeGeneration = Optional.empty ();
 
@@ -173,7 +176,33 @@ public class AkpFile extends AbstractRIFFFile
 
 
     /**
-     * Create a group with all samples zones from the read AKP file.
+     * Check if the AKP file is a drum program of a MPC4000, which contains an additional 'mpc '
+     * chunk. The key-group programs of the MPC4000 cannot be distinguished from the ones of the
+     * Z4/Z8.
+     *
+     * @return True if it is a drum program of a MPC4000
+     */
+    public boolean isMPC4000 ()
+    {
+        return this.isMPC4000;
+    }
+
+
+    /**
+     * Get the program in the format of the Z4/Z8/MPC4000.
+     *
+     * @return The program, empty if the file was written by a S5000/S6000 or if it could not be
+     *         parsed
+     */
+    public Optional<AkpZ48Program> getZ48Program ()
+    {
+        return this.z48Program;
+    }
+
+
+    /**
+     * Create a group with all samples zones from the read AKP file. The Z4/Z8/MPC4000 program is
+     * used if present since the S5000/S6000 chunks do not contain all of its settings.
      *
      * @param metadataSettings The metadata settings for detection
      * @return The multi-sample source
@@ -181,9 +210,13 @@ public class AkpFile extends AbstractRIFFFile
     public IGroup createGroup (final IMetadataConfig metadataSettings)
     {
         final IGroup group = new DefaultGroup ();
-        for (final AkpKeygroup keygroup: this.keygroups)
-            for (final ISampleZone sampleZone: keygroup.createSampleZones (this.modsChunk, this.tuningChunk, this.outputChunk, this.lfo1Chunk, this.lfo2Chunk))
+        if (this.z48Program.isPresent ())
+            for (final ISampleZone sampleZone: this.z48Program.get ().createSampleZones (this.tuningChunk, this.keygroups))
                 group.addSampleZone (sampleZone);
+        else
+            for (final AkpKeygroup keygroup: this.keygroups)
+                for (final ISampleZone sampleZone: keygroup.createSampleZones (this.modsChunk, this.tuningChunk, this.outputChunk, this.lfo1Chunk, this.lfo2Chunk))
+                    group.addSampleZone (sampleZone);
         fixPanning (group);
         return group;
     }
@@ -296,13 +329,25 @@ public class AkpFile extends AbstractRIFFFile
 
         if (id == AkpRiffChunkId.Z48_ID.getFourCC ())
         {
-            // Only present in files written by a Z4/Z8. It contains the program in the Z4/Z8
-            // format which is not decoded since the S5000/S6000 chunks follow as well. It is kept
-            // for writing.
+            // Only present in files written by a Z4/Z8/MPC4000. It contains the program in their
+            // own format. The chunk is kept for writing. If it cannot be parsed, the S5000/S6000
+            // chunks are used which follow as well
             this.isS5000Series = false;
             this.z48Chunk = Optional.of (chunk);
+            try
+            {
+                this.z48Program = Optional.of (new AkpZ48Program (chunk));
+            }
+            catch (final ParseException _)
+            {
+                this.z48Program = Optional.empty ();
+            }
             return;
         }
+
+        // The assignment of the pads is not needed but the chunk is kept for writing as well
+        if (id == AkpRiffChunkId.MPC_ID.getFourCC ())
+            this.isMPC4000 = true;
 
         if (id == AkpRiffChunkId.PRG_ID.getFourCC ())
         {

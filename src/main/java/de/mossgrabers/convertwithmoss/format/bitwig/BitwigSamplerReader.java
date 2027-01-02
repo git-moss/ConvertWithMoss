@@ -1,5 +1,5 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.format.bitwig;
@@ -7,9 +7,11 @@ package de.mossgrabers.convertwithmoss.format.bitwig;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeSet;
 
 import de.mossgrabers.convertwithmoss.core.INotifier;
@@ -39,6 +41,7 @@ public class BitwigSamplerReader
     private static final int    PAD_MIXER      = 0x825;
     private static final int    MIXER_VOLUME   = 0x821;
     private static final int    MIXER_PANORAMA = 0x822;
+    private static final int    MIXER_MUTE     = 0x823;
     private static final double TOLERANCE      = 0.0001;
 
     private final INotifier     notifier;
@@ -129,6 +132,11 @@ public class BitwigSamplerReader
             final BitwigObject chain = pad.getObject (BitwigTag.DRUM_PAD_CHAIN);
             if (note < 0 || note > 127 || chain == null)
                 continue;
+            if (isMuted (pad))
+            {
+                this.notifier.logError ("IDS_BITWIG_MUTED_PAD", Integer.toString (note));
+                continue;
+            }
             for (final BitwigObject device: chain.getObjects (BitwigTag.CHAIN_DEVICES))
                 if (device != null && isSampler (device))
                 {
@@ -137,7 +145,69 @@ public class BitwigSamplerReader
                         groups.add (group);
                 }
         }
+        this.readChokes (pads, groups);
         return groups;
+    }
+
+
+    /**
+     * Set the exclusive groups of all pads which stop each other.
+     *
+     * @param pads The object with the pads
+     * @param groups The groups, each one contains the zones of a pad
+     */
+    private void readChokes (final BitwigObject pads, final List<IGroup> groups)
+    {
+        // The exclusive group by the note of the pad
+        final Map<Integer, Integer> exclusiveGroups = new HashMap<> ();
+        final Set<List<Integer>> chokes = new HashSet<> ();
+        int nextGroup = 1;
+        for (final BitwigObject choke: pads.getObjects (BitwigTag.DRUM_CHOKE_LIST))
+        {
+            final Integer source = Integer.valueOf (choke.getInteger (BitwigTag.CHOKE_SOURCE, -1));
+            final Integer target = Integer.valueOf (choke.getInteger (BitwigTag.CHOKE_TARGET, -1));
+            // Ignore pads without a sound
+            if (source.equals (target) || !hasPad (groups, source) || !hasPad (groups, target))
+                continue;
+            chokes.add (List.of (source, target));
+            final Integer sourceGroup = exclusiveGroups.get (source);
+            final Integer targetGroup = exclusiveGroups.get (target);
+            if (sourceGroup == null && targetGroup == null)
+            {
+                exclusiveGroups.put (source, Integer.valueOf (nextGroup));
+                exclusiveGroups.put (target, Integer.valueOf (nextGroup));
+                nextGroup++;
+            }
+            else if (sourceGroup == null)
+                exclusiveGroups.put (source, targetGroup);
+            else
+            {
+                exclusiveGroups.put (target, sourceGroup);
+                if (targetGroup != null)
+                    exclusiveGroups.replaceAll ((_, group) -> group.equals (targetGroup) ? sourceGroup : group);
+            }
+        }
+        if (chokes.isEmpty ())
+            return;
+
+        for (final IGroup group: groups)
+            for (final ISampleZone zone: group.getSampleZones ())
+                zone.setExclusiveGroup (exclusiveGroups.getOrDefault (Integer.valueOf (zone.getKeyLow ()), Integer.valueOf (0)).intValue ());
+
+        // All members of an exclusive group stop each other
+        for (final Map.Entry<Integer, Integer> source: exclusiveGroups.entrySet ())
+            for (final Map.Entry<Integer, Integer> target: exclusiveGroups.entrySet ())
+                if (!source.getKey ().equals (target.getKey ()) && source.getValue ().equals (target.getValue ()) && !chokes.contains (List.of (source.getKey (), target.getKey ())))
+                {
+                    this.notifier.logError ("IDS_BITWIG_CHOKES_IN_BOTH_DIRECTIONS");
+                    return;
+                }
+    }
+
+
+    private static boolean hasPad (final List<IGroup> groups, final Integer note)
+    {
+        return groups.stream ().anyMatch (group -> group.getSampleZones ().getFirst ().getKeyLow () == note.intValue ());
     }
 
 
@@ -173,6 +243,14 @@ public class BitwigSamplerReader
         else if (!padGroup.getSampleZones ().isEmpty ())
             padGroup.setName (padGroup.getSampleZones ().getFirst ().getName ());
         return padGroup;
+    }
+
+
+    private static boolean isMuted (final BitwigObject pad)
+    {
+        final BitwigObject mixer = pad.getObject (PAD_MIXER);
+        final BitwigObject parameter = mixer == null ? null : mixer.getObject (MIXER_MUTE);
+        return parameter != null && parameter.getBoolean (BitwigTag.VALUE_BOOLEAN, false);
     }
 
 
@@ -234,8 +312,17 @@ public class BitwigSamplerReader
      */
     public static int getPolyphony (final BitwigObject sampler)
     {
-        final BitwigObject poly = new BitwigParameters (sampler, BitwigTag.DEVICE_CONTENTS).get (BitwigTag.PARAM_POLY);
-        return poly == null ? 0 : Math.max (0, poly.getInteger (BitwigTag.POLY_VOICES, 0));
+        final BitwigParameters parameters = new BitwigParameters (sampler, BitwigTag.DEVICE_CONTENTS);
+        final BitwigObject poly = parameters.get (BitwigTag.PARAM_POLY);
+        if (poly != null)
+            return Math.max (0, poly.getInteger (BitwigTag.POLY_VOICES, 0));
+
+        // Before Bitwig 3
+        final BitwigObject mono = parameters.get (BitwigTag.PARAM_MONO);
+        if (mono != null && mono.getBoolean (BitwigTag.VALUE_BOOLEAN, false))
+            return 1;
+        final BitwigObject voiceLimit = parameters.get (BitwigTag.PARAM_VOICE_LIMIT);
+        return voiceLimit == null ? 0 : Math.max (0, voiceLimit.getInteger (BitwigTag.VALUE_INTEGER, 0));
     }
 
 
@@ -306,7 +393,7 @@ public class BitwigSamplerReader
         }
         catch (final IOException ex)
         {
-            this.notifier.logError ("IDS_BITWIG_SAMPLE_NOT_FOUND", audioFile.getString (BitwigTag.AUDIO_NAME), ex.getMessage ());
+            this.notifier.logError ("IDS_BITWIG_SAMPLE_NOT_FOUND", audioFile.getString (BitwigTag.AUDIO_NAME), ex.getMessage () == null ? ex.getClass ().getSimpleName () : ex.getMessage ().trim ());
             return Optional.empty ();
         }
 
@@ -363,7 +450,10 @@ public class BitwigSamplerReader
         final double gain = BitwigUnits.levelToGain (parameters.getDouble (BitwigTag.PARAM_GAIN, 1)) + BitwigUnits.levelToGain (parameters.getDouble (BitwigTag.PARAM_OUTPUT, 1));
         final double panorama = parameters.getDouble (BitwigTag.PARAM_PANORAMA, 0);
         final double transpose = parameters.getDouble (BitwigTag.PARAM_TRANSPOSE, 0);
-        final double velocityDepth = BitwigUnits.sensitivityToDepth (parameters.getDouble (BitwigTag.PARAM_VELOCITY_SENSITIVITY, 30));
+        final double velocitySensitivity = parameters.getDouble (BitwigTag.PARAM_VELOCITY_SENSITIVITY, BitwigUnits.FULL_SENSITIVITY);
+        if (Math.abs (velocitySensitivity) > BitwigUnits.FULL_SENSITIVITY + TOLERANCE)
+            lostSettings.add (Functions.getMessage ("IDS_BITWIG_SAMPLER_VELOCITY_SENSITIVITY"));
+        final double velocityDepth = BitwigUnits.sensitivityToDepth (velocitySensitivity);
 
         final BitwigObject player = parameters.get (BitwigTag.PARAM_SAMPLE_PLAYER);
         final boolean isOneShot = player != null && player.getInteger (BitwigTag.PLAYER_ONE_SHOT, 0) == 1;

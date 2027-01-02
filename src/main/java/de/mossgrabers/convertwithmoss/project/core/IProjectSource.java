@@ -1,5 +1,5 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.project.core;
@@ -57,6 +57,19 @@ public interface IProjectSource<T extends ICoreTaskSettings> extends ICoreTask<T
     {
         final String name = file.getName ().toLowerCase (Locale.US);
         return this.getFileEndings ().stream ().anyMatch (name::endsWith);
+    }
+
+
+    /**
+     * Check if the projects in a folder are ignored if its parent folder is searched, e.g. because
+     * they are backups.
+     *
+     * @param folder The folder to check
+     * @return True to ignore the folder, by default no folder is ignored
+     */
+    default boolean isIgnoredFolder (final File folder)
+    {
+        return false;
     }
 
 

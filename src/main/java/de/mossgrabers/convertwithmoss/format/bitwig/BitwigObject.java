@@ -1,10 +1,12 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.format.bitwig;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -203,6 +205,57 @@ public class BitwigObject
 
 
     /**
+     * Get the values of a field which contains a color.
+     *
+     * @param fieldID The ID of the field
+     * @return Red, green, blue and alpha in the range of [0..1], null if the field does not exist
+     */
+    public float [] getColor (final int fieldID)
+    {
+        return this.getValue (fieldID) instanceof final float [] color && color.length == 4 ? color : null;
+    }
+
+
+    /**
+     * Get the object from a field which references an object together with a path.
+     *
+     * @param fieldID The ID of the field
+     * @return The object, null if the field does not exist or if it is not set
+     */
+    public BitwigObject getTarget (final int fieldID)
+    {
+        return this.getValue (fieldID) instanceof ObjectString (final BitwigObject object, _) ? object : null;
+    }
+
+
+    /**
+     * Set the object of a field which references an object together with a path. The path is not
+     * modified.
+     *
+     * @param fieldID The ID of the field
+     * @param target The object
+     */
+    public void setTarget (final int fieldID, final BitwigObject target)
+    {
+        if (this.getValue (fieldID) instanceof ObjectString (_, final String path))
+            this.set (fieldID, new ObjectString (target, path));
+    }
+
+
+    /**
+     * Get the objects from a field which contains an object for each user.
+     *
+     * @param fieldID The ID of the field
+     * @return The objects, empty if the field does not exist
+     */
+    @SuppressWarnings("unchecked")
+    public Collection<BitwigObject> getUserObjects (final int fieldID)
+    {
+        return this.getValue (fieldID) instanceof final Map<?, ?> map ? ((Map<String, BitwigObject>) map).values () : Collections.emptyList ();
+    }
+
+
+    /**
      * Set the value of an existing field. New fields cannot be added, since each class always has
      * the same ones.
      *
@@ -230,6 +283,20 @@ public class BitwigObject
     public BitwigObject copy ()
     {
         return this.copy (new IdentityHashMap<> ());
+    }
+
+
+    /**
+     * Create a copy of this object with a different class, which needs to have the same fields.
+     *
+     * @param newClassID The ID of the class
+     * @return The copy
+     */
+    public BitwigObject copyAs (final int newClassID)
+    {
+        final BitwigObject result = new BitwigObject (newClassID);
+        result.fields.addAll (this.copy ().fields);
+        return result;
     }
 
 

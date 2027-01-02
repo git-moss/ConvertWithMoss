@@ -62,6 +62,7 @@ The following multi-sample formats are supported. See the chapter [Supported Pro
 * [Akai MPC60](#akai-mpc60) - read only
 * [Akai MPC500/MPC1000/MPC2500](#akai-mpc500mpc1000mpc2500) - read only
 * [Akai MPC2000/MPC2000XL/MPC3000](#akai-mpc2000mpc2000xlmpc3000) - read only
+* [Akai MPC5000](#akai-mpc5000)
 * [Akai S612/S700/X7000 QuickDisk image](#akai-s612s700x7000-quickdisk-image) - read only
 * [Akai S900/S950 image](#akai-s900s950-series-disk-image) - read only
 * [Akai S1000/S3000 image](#akai-s1000s3000-series-disk-image)
@@ -207,11 +208,11 @@ Sampler has no key-switches. When writing, each key-switch (articulation) gets i
 
 ## Akai AKP/AKM (S5000/S6000/Z4/Z8/MPC4000)
 
-This format uses a chunk based binary format with the ending AKP. It supports up to 99 key-groups. A key-group covers a note range with up to 4 velocity layers. AKM files are a multi configuration of up to 32 AKP preset files. The AKP files are only referenced from the AKM. Available parameters are the MIDI channel, panning, volume, transpose, fine tune and key-range. AKM files written by a Z4/Z8 contain additional Z4/Z8 parts with a higher resolution of the volume and tuning, which are used if present.
+This format uses a chunk based binary format with the ending AKP. It supports up to 99 key-groups. A key-group covers a note range with up to 4 velocity layers. AKM files are a multi configuration of up to 32 AKP preset files. The AKP files are only referenced from the AKM. Available parameters are the MIDI channel, panning, volume, transpose, fine tune and key-range. AKM files written by a Z4/Z8 contain additional Z4/Z8 parts with a higher resolution of the volume and tuning, which are used if present. The same is true for AKP files: if they were written by a Z4, Z8 or MPC4000, they are read from their Z4/Z8/MPC4000 settings, which contain up to 128 key-groups, the level of the key-groups, more filter types and the modulation of the cutoff by the modulation wheel. If the filter type is TRIPLE only the first active one of its 3 filters is converted, which is logged. AKP files are always written with the S5000/S6000 settings, which the Z8 reads as well.
 AKP files are used if destination is Preset or Preset Library. AKM files are used if destination is Performance or Performance Library.
 AKP and AKM files can be read and written. Performances are written as AKM files (Performance only, not Performance Library).
 
-Each written program is stored in its own folder together with its samples (16-bit WAV files with up to 48kHz) since the samples are only referenced by their name and need to be in the same folder as the program. The program contains no root key and no loops, they are stored in the sample chunk of the WAV files. Names of programs and samples are limited to 20 characters. A written multi (AKM) is stored in its own folder together with all its programs and samples. A multi supports up to 32 parts, the remaining instruments are dropped. Since there is no OMNI mode, instruments without a MIDI channel are set to channel 1A. Generation 3 multis contain the additional Z4/Z8 parts. Written files are not yet verified on hardware.
+Each written program is stored in its own folder together with its samples (16-bit WAV files with up to 48kHz) since the samples are only referenced by their name and need to be in the same folder as the program. The program contains no root key and no loops, they are stored in the sample chunk of the WAV files. Names of programs and samples are limited to 20 characters. A written multi (AKM) is stored in its own folder together with all its programs and samples. A multi supports up to 32 parts, the remaining instruments are dropped. Since there is no OMNI mode, instruments without a MIDI channel are set to channel 1A. Generation 3 multis contain the additional Z4/Z8 parts. Written programs and multis were verified on a Z4/Z8, but not on a S5000/S6000.
 
 ### Destination Options
 
@@ -332,6 +333,31 @@ Reads Akai MPC2000/MPC2000XL/MPC3000 programs (*.PGM). This format stores 64 'pa
 
 CD-Rom/Harddisk backups (ending with *.ISO, *.IMG or *.HFE) in MPC2000 and MPC2000XL format can be read as well.
 
+## Akai MPC5000
+
+The Akai MPC5000 has 2 program formats which reference WAV files. The samples must be in the same folder as the program. Both can be read and written. **Written programs can be loaded in the MPC 3 software but are not verified on a MPC5000. Please get in touch if you have one and can test them.**
+
+* Drum programs (*.50s) contain 64 'pads'. Each pad is assigned to 1 MIDI note and can contain up to four samples. If a pad also plays other pads ('Simultaneous Play'), their samples are mapped to the note of this pad as well.
+* Keygroup programs (*.50k) contain up to 128 keygroups. Each one covers a note range and can contain up to four samples.
+
+The level, panorama, tuning, velocity ranges, zone play (velocity, cycle, random), play mode, mute group, amplitude envelope, the influence of the velocity on the level, the low-pass filter incl. its envelope and the influence of the velocity on the cutoff and the LFO (pitch, level and filter cutoff) are converted. The transpose, tuning, level and panorama of a program are added to its samples. The loops are read from the WAV files. Programs which the MPC5000 stored in the format of the MPC1000 (*.PGM) are read with the format *Akai MPC500/MPC1000/MPC2500*. The file format is described in *documentation/design/AKAI_MPC5000_FORMAT.md*.
+
+**Several parameters are still unknown: the other filter types, the delay of the LFO, the falling saw waveform and the pitch bend range. LFOs which are synchronized to the tempo are ignored. The times of the envelopes and the speed and depth of the LFO are estimated. The slope of the filter, the amount of the filter envelope and the influence of the velocity on the level and of the modulation wheel on the LFO are derived from the structure of the files and could not be verified. Please get in touch if you have a MPC5000 and can store some programs with different parameter settings.**
+
+Each written program is stored in its own folder together with its samples (WAV files with 16-bit and up to 44.1kHz). The names of programs and samples are limited to 16 characters.
+
+### Destination Options
+
+* Program Type: *Automatic* creates a drum program if all zones cover only 1 key and not more than 64 keys are used, otherwise a keygroup program. *Keygroup program* and *Drum program* always create the selected type. On the command line use the parameter `MPC5000ProgramType` with the value 0 (automatic), 1 (keygroup) or 2 (drum).
+
+### Destination Restrictions
+
+* A keygroup or pad contains up to 4 samples. They are either selected by the velocity, overlapping ones play at the same time, or played one after the other respectively randomly. If a source combines both, only the first sample of each velocity range is used.
+* Keygroup programs: Samples with the same key range which do not fit into one keygroup or have different envelope, filter or LFO settings are put into additional keygroups which overlap. Only 128 keygroups are allowed, the remaining ones are dropped.
+* Drum programs: If a pad has more than 4 samples the additional ones are dropped. The mute group, the envelopes, the filter and the LFO of a pad are taken from its first sample. The modulation wheel is not supported. Only 64 keys can be used, the remaining ones are dropped.
+* Only low-pass filters are written. The pitch envelope and the pitch bend range are not written. There is only 1 LFO, its settings are taken from the strongest modulation. A falling saw is written as a triangle and its delay and fade-in are not written. The times of the envelopes and the speed and depth of the LFO are estimated.
+* The maximum level of a sample is 0dB. If there are louder ones, all samples are lowered to keep the balance.
+
 ## Arturia Synclavier V
 
 Arturia's Synclavier V (developed with Synclavier Digital) recreates the classic Synclavier synthesizer. Its *Export Preset* and *Export Bank* functions produce *.synx* files: ZIP archives which contain one preset file per exported preset. A preset holds up to twelve *partials* (layers); each partial can either synthesize its sound (FM plus resynthesis frames) or play a referenced sound file directly (its carrier is in *Audition* mode). Sound files are referenced by name and live in the Arturia sample pool (`/Library/Arturia/Samples/Synclavier V/` on macOS, `C:\ProgramData\Arturia\Samples\Synclavier V` on Windows) or, for imported samples, under their original absolute path.
@@ -367,7 +393,7 @@ This converter supports (split) stereo uncompressed and IEEE float 32 bit format
 
 Presets of Bitwig Studio (*.bwpreset*) which contain a *Sampler* or a *Drum Machine* device. In contrast to the Bitwig Multisample format, a preset contains the settings of the Sampler as well, e.g. its envelope and filter. The samples are stored in the preset.
 
-As a source, each Sampler in the preset becomes one multi-sample, also if it is inside of another device, e.g. an *Instrument Layer*. A Drum Machine becomes a drum kit: each pad with a Sampler becomes a group which is mapped to the note of the pad. Converted are the zones with their key and velocity ranges and crossfades, loops, tuning, gain, round robin, one-shot, the number of voices, the amplitude envelope incl. its curves, the velocity sensitivity and the filter. The pitch and the cutoff of the filter have no envelopes in the Sampler, therefore *ADSR* modulators which are assigned to these 2 parameters are converted. Not supported and logged are sliced samples, other modulators, the bell filter, the play modes except Repitch and the select ranges. Glide, effects and all other devices are ignored.
+As a source, each Sampler in the preset becomes one multi-sample, also if it is inside of another device, e.g. an *Instrument Layer*. A Drum Machine becomes a drum kit: each pad with a Sampler becomes a group which is mapped to the note of the pad. Pads which choke each other become choke groups, muted pads are not converted. Converted are the zones with their key and velocity ranges and crossfades, loops, tuning, gain, round robin, one-shot, the number of voices, the amplitude envelope incl. its curves, the velocity sensitivity and the filter. The pitch and the cutoff of the filter have no envelopes in the Sampler, therefore *ADSR* modulators which are assigned to these 2 parameters are converted. Not supported and logged are sliced samples, other modulators, the bell filter, the play modes except Repitch and the select ranges. Glide, effects and all other devices are ignored. Presets of all versions of Bitwig Studio can be read, also if the Sampler uses a SoundFont or a multi-sample file.
 
 The presets of the packages from the Bitwig website are encrypted and cannot be read. Only presets which were saved by yourself are supported.
 

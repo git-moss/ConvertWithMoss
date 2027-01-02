@@ -1,5 +1,5 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.project.format.reaper;
@@ -182,6 +182,9 @@ public class ReaperProjectSource extends AbstractProjectTask<ReaperProjectSource
 
         final List<String> lines = Files.readAllLines (sourceFile.toPath (), StandardCharsets.UTF_8);
         final Chunk rootChunk = ReaperProject.parse (lines);
+        final List<String> parameters = rootChunk.getParameters ();
+        final String version = parameters.size () > 1 ? parameters.get (1) : "Unknown";
+        this.notifier.log ("IDS_NOTIFY_PROJECT_VERSION", FORMAT_NAME, version);
 
         Referenceable.setAutoID (true);
 
@@ -190,8 +193,7 @@ public class ReaperProjectSource extends AbstractProjectTask<ReaperProjectSource
             final Project project = dawProject.getProject ();
 
             project.application.name = "Cockos Reaper (converted with " + Functions.getMessage ("TITLE") + ")";
-            final List<String> parameters = rootChunk.getParameters ();
-            project.application.version = parameters.size () > 1 ? parameters.get (1) : "Unknown";
+            project.application.version = version;
 
             convertMetadata (dawProject.getMetadata (), rootChunk);
 

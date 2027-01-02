@@ -1,5 +1,5 @@
 // Written by Jürgen Moßgraber - mossgrabers.de
-// (c) 2019-2026
+// (c) 2019-2027
 // Licensed under LGPLv3 - http://www.gnu.org/licenses/lgpl-3.0.txt
 
 package de.mossgrabers.convertwithmoss.format.bitwig;
@@ -33,10 +33,14 @@ final class BitwigUnits
     private static final double                MAXIMUM_CUTOFF   = 142.1;
 
     private static final double                MAXIMUM_VELOCITY = 127;
-    /** The velocity at which the level is the same as the one of the model. */
-    private static final double                MATCHED_VELOCITY = 64;
-    /** The amplitude at the matched velocity with the full depth: the square of the velocity. */
-    private static final double                MATCHED_LEVEL    = Math.pow (MATCHED_VELOCITY / MAXIMUM_VELOCITY, 2);
+    /** The default of Bitwig in dB, which is the full depth of the model. */
+    static final double                        FULL_SENSITIVITY = 30;
+    /**
+     * The velocity at which the full sensitivity has the same level as the full depth of the model,
+     * which is the square of the velocity.
+     */
+    private static final double                MATCHED_VELOCITY = 37.71785;
+    private static final double                MATCHED_LEVEL    = Math.pow (10, -FULL_SENSITIVITY * (1.0 - MATCHED_VELOCITY / MAXIMUM_VELOCITY) / 20.0);
     private static final double                MINIMUM_GAIN     = -96;
 
 
@@ -85,7 +89,7 @@ final class BitwigUnits
     static double depthToSensitivity (final double depth)
     {
         final double level = 1.0 - Math.clamp (depth, 0, 1) * (1.0 - MATCHED_LEVEL);
-        return -20.0 * Math.log10 (level) / (1.0 - MATCHED_VELOCITY / MAXIMUM_VELOCITY);
+        return 20.0 * Math.log10 (1.0 / level) / (1.0 - MATCHED_VELOCITY / MAXIMUM_VELOCITY);
     }
 
 
